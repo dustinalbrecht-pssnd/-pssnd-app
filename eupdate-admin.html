@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-E4UBYqyDujkiq0++6J1zSIJLs3wjJ8pXFt1jP250FUo='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-2raht5JA7AVVgYSbtMygvsBfadrpSH5ZdpTs/8TdcFY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
@@ -3093,6 +3093,7 @@ label :is(input, textarea, select) {
       import { mountAdminSeo } from './assets/admin-seo.js?v=datenschutz-seo-20261125';
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
       import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=admin-baukasten-20261128';
+      import { usesExpandedSkins } from './assets/waffenskin-katalog.js?v=skins-20261128';
       import {
         attachmentNames,
         currentAttachmentId,
@@ -5203,6 +5204,9 @@ label :is(input, textarea, select) {
         const customTitle = (item.draft.customTitle || title !== item.title.slice(0, 90).trim()) ? title : '';
         if ((customTitle || item.draft.weaponSkins) && !serverHealth?.features?.includes('loadout-designs')) {
           throw Error('Titel und Skins brauchen das Worker-Update 16.24.0. Der Entwurf bleibt im Baukasten.');
+        }
+        if (usesExpandedSkins(item.draft.weaponSkins) && !serverHealth?.features?.includes('expanded-weapon-skins')) {
+          throw Error('Dieser Skin braucht das Worker-Update 16.25.0. Der Entwurf bleibt im Baukasten.');
         }
         const useEupdateLogo = item.kind === 'sets' && name === ADMIN_AUTHOR.name && !editorImage;
         if (useEupdateLogo && !serverHealth?.features?.includes('admin-upload-logo')) {
