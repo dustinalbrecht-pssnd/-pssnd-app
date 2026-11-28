@@ -20,7 +20,7 @@ import {
   weeklyStreamerWinnerIds,
   weeklyWinnerIds,
 } from './app.js';
-import { BY, GAME, MODE, WM, art } from './katalog.js';
+import { ATTACHMENT_BY, BY, CAT, GAME, MODE, WM, art } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
 import { renderCurrentDetail } from './loadout.js';
 import { currentParam, navigate, replaceViewParam } from './navigation.js';
@@ -28,7 +28,7 @@ import { loadoutWeaponSeasons, seasonLabel, weaponSeason } from './season.js';
 import { streamerFilterKey, streamerLinks } from './creator.js';
 import { weaponProfile, weaponProfileSummary } from './waffenprofil.js';
 import { ADMIN_AUTHOR } from './admin-baukasten-kontext.js';
-import { attachmentName } from './aufsaetze.js';
+import { attachmentLanguage, attachmentName } from './aufsaetze.js';
 import { gearLabel } from './ausruestung.js';
 import { authorInitials, loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { skinDefinition } from './waffenskin-katalog.js';
@@ -81,15 +81,23 @@ function postLikeButton(item, kind) {
 }
 
 function rankSetup(loadout, weapons, full) {
+  const categoryLanguage = attachmentLanguage === 'en' ? 2 : 1;
   const rows = weapons.map(({ slot, id, weapon, skin }) => {
     const role = slot === 'primary' ? 'Primär' : 'Sekundär';
     const label = [role, weaponProfileSummary(loadout, id), skinDefinition(skin)?.name].filter(Boolean).join(' · ');
     const parts = (loadout.attachments?.[id] ?? loadout.parts?.[id] ?? [])
-      .map(part => attachmentName(part) || part?.name).filter(Boolean);
+      .map(part => {
+        const name = attachmentName(part) || part?.name;
+        if (!name) return '';
+        const partSlot = part.slot || ATTACHMENT_BY[part.id]?.slot;
+        const category = CAT.find(([key]) => key === partSlot) ??
+          (partSlot === 'mod' ? ['mod', 'Modifikation', 'Modification'] : ['', 'Aufsatz', 'Attachment']);
+        return '<span class="rank-attachment"><small>' + html(category[categoryLanguage]) + '</small>' +
+          html(name) + '</span>';
+      }).join('');
     return '<li><div class="rank-weapon-heading"><strong>' + html(weaponNames(weapon).de) +
       '</strong><span>' + html(label) + '</span></div>' +
-      (parts.length ? '<div class="rank-build-chips">' +
-        parts.map(name => '<span>' + html(name) + '</span>').join('') + '</div>' : '') + '</li>';
+      (parts ? '<div class="rank-build-chips">' + parts + '</div>' : '') + '</li>';
   });
   const gear = loadout.gear || {};
   const present = value => value && !['Keine', 'None'].includes(value);

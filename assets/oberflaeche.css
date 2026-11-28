@@ -1435,6 +1435,17 @@ body.admin-builder-embed > main {
 .rank-build-gear > span {
   border-color: var(--app-highlight-line);
 }
+.rank-build-chips > .rank-attachment {
+  display: grid;
+  gap: 1px;
+  padding-block: 4px;
+  color: var(--text);
+}
+.rank-attachment small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+}
 .app-interface .rank-copy .rank-build-note {
   display: -webkit-box;
   margin: 9px 0 1px;
