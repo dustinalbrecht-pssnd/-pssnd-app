@@ -16,6 +16,7 @@ import { clearVisitorVerification, needsVisitorVerification, visitorVerification
 import { applyPageSeo, SEO_PAGES } from './seo.js';
 import { ADMIN_BUILDER_STORAGE_KEY, inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { ownLoadoutTitle } from './loadout-gestaltung.js';
+import { usesExpandedSkins } from './waffenskin-katalog.js';
 
 const API = 'https://eupdate-server.dustin-albrecht.workers.dev';
 const COMMUNITY_REFRESH_MS = 60_000;
@@ -226,6 +227,12 @@ async function apiPost(path, payload, { keepalive = false, onSend } = {}) {
     await loadSiteConfig();
     if (siteConfig.supportsLoadoutDesigns !== true) {
       throw Error('Titel und Skins brauchen das Worker-Update 16.24.0. Dein Entwurf ist gespeichert.');
+    }
+  }
+  if (usesExpandedSkins(payload?.weaponSkins) && siteConfig.supportsExpandedWeaponSkins !== true) {
+    await loadSiteConfig();
+    if (siteConfig.supportsExpandedWeaponSkins !== true) {
+      throw Error('Dieser Skin braucht das Worker-Update 16.25.0. Dein Entwurf ist gespeichert.');
     }
   }
   const isReport = path === '/api/reports' || /^\/api\/reports\/\d+\/status$/.test(path);

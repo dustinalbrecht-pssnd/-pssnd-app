@@ -1266,6 +1266,15 @@ body.admin-builder-embed > main {
   border-radius: 12px;
   overflow: hidden;
 }
+.app-interface :is(.skin-preview, .skin-option-art) {
+  background-color: #171c25;
+  background-image:
+    radial-gradient(ellipse at 50% 52%, color-mix(in srgb, var(--skin-tone, #62718c) 23%, #171c25), transparent 72%),
+    linear-gradient(135deg, #232831, #101217 82%);
+}
+.weapon-stage img[data-skin-rendered] {
+  filter: drop-shadow(0 9px 7px #000b);
+}
 .skin-preview :is(img, svg),
 .skin-option-art :is(img, svg) {
   display: block;
@@ -1282,7 +1291,6 @@ body.admin-builder-embed > main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 12px;
   margin-bottom: 12px;
 }
@@ -1303,11 +1311,20 @@ body.admin-builder-embed > main {
   font: inherit;
 }
 #skinPreviewName {
+  margin-inline-start: auto;
   font-size: 14px;
+}
+#resetWeaponSkin {
+  min-height: 42px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+#resetWeaponSkin[aria-pressed="true"] {
+  border-color: var(--app-highlight-line);
 }
 .skin-gallery {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .skin-option {
@@ -1330,10 +1347,13 @@ body.admin-builder-embed > main {
   border-color: var(--gold);
   background: var(--app-highlight);
 }
+.skin-option:is(:hover, :focus-visible):not([aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--skin-tone) 60%, var(--app-rule));
+}
 .skin-option-art {
   display: grid;
   place-items: center;
-  height: 74px;
+  height: 86px;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1428,6 +1448,11 @@ body.admin-builder-embed > main {
 @media (max-width: 850px) {
   .app-interface .rank-art.rank-art-pair {
     height: clamp(220px, 57vw, 340px);
+  }
+}
+@media (max-width: 680px) {
+  .skin-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 520px) {

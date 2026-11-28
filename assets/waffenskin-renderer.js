@@ -1,5 +1,21 @@
 import { skinDefinition } from './waffenskin-katalog.js';
 
+const atlasUrl = new URL('./bilder/skin-materialien.webp', import.meta.url).href;
+const materials = {
+  carbon: { tile: 0, brightness: 1.85, strength: .66, size: .84 },
+  titan: { tile: 1, brightness: 1.05, strength: .61, size: 1.65 },
+  panels: { tile: 2, brightness: 1.48, strength: .60, size: 1.54 },
+  harz: { tile: 3, brightness: 1.73, strength: .68, size: 1.34 },
+  glas: { tile: 4, brightness: 1.60, strength: .74, size: 1.08 },
+  keramik: { tile: 5, brightness: 1.43, strength: .58, size: .75 },
+};
+const finishes = {
+  satin: { pigment: .82, reflect: 20, emission: 0 },
+  gloss: { pigment: .88, reflect: 49, emission: .025 },
+  polished: { pigment: .91, reflect: 82, emission: .045 },
+  neon: { pigment: .91, reflect: 43, emission: .26 },
+};
+
 function seededRandom(id) {
   let seed = 2166136261;
   for (const char of id) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
@@ -36,10 +52,195 @@ function circle(ctx, x, y, size, fill) {
   } else ctx.stroke();
 }
 
+function trace(ctx, points, color, width, glow = 0) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = glow;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function lightPool(ctx, x, y, size, color) {
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, size);
+  gradient.addColorStop(0, color + 'de');
+  gradient.addColorStop(.38, color + '78');
+  gradient.addColorStop(1, color + '00');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(x - size, y - size, size * 2, size * 2);
+}
+
 const motifs = {
+  reactor(ctx, { width, height, skin }) {
+    const { accent, color, highlight, base, phase = 0 } = skin;
+    const x = f => width * f;
+    const y = f => height * (f + phase);
+    const panel = ctx.createLinearGradient(0, y(-.38), 0, y(.21));
+    panel.addColorStop(0, highlight);
+    panel.addColorStop(.13, accent);
+    panel.addColorStop(.44, color);
+    panel.addColorStop(.62, accent);
+    panel.addColorStop(1, base);
+    polygon(ctx, [[x(-.60), y(-.37)], [x(-.32), y(-.37)], [x(-.23), y(-.23)], [x(.15), y(-.23)],
+      [x(.24), y(-.38)], [x(.54), y(-.38)], [x(.60), y(-.15)], [x(.35), y(-.14)], [x(.21), y(.11)],
+      [x(-.44), y(.11)], [x(-.49), y(-.09)], [x(-.61), y(-.09)]], panel);
+    polygon(ctx, [[x(-.36), y(-.19)], [x(.17), y(-.19)], [x(.27), y(-.07)], [x(.18), y(.06)],
+      [x(-.42), y(.06)], [x(-.49), y(-.04)]], base);
+    trace(ctx, [[x(-.55), y(-.34)], [x(-.33), y(-.34)], [x(-.24), y(-.20)], [x(.15), y(-.20)],
+      [x(.24), y(-.35)], [x(.56), y(-.35)]], highlight, height * .018, height * .034);
+    trace(ctx, [[x(-.50), y(.19)], [x(-.24), y(.19)], [x(-.15), y(.30)], [x(.11), y(.30)], [x(.19), y(.18)]],
+      accent, height * .035, height * .057);
+    for (let i = 0; i < 6; i++) {
+      const line = -.35 + i * .079;
+      polygon(ctx, [[x(line), y(-.13)], [x(line + .044), y(-.13)], [x(line + .008), y(.016)], [x(line - .036), y(.016)]],
+        i % 3 === 0 ? highlight : accent);
+    }
+    trace(ctx, [[x(.41), y(-.10)], [x(.36), y(.04)], [x(.28), y(.04)]], highlight, height * .01, height * .025);
+  },
+  livery(ctx, { width, radius, height, skin }) {
+    const { phase = 0, scale = 1, accent, color, highlight, base } = skin;
+    const x = width * (phase - .14);
+    const spread = width * (.18 + scale * .08);
+    const edge = spread * .31;
+    const coat = ctx.createLinearGradient(x - spread, -height * .2, x + spread, height * .4);
+    coat.addColorStop(0, base);
+    coat.addColorStop(.23, color);
+    coat.addColorStop(.63, accent);
+    coat.addColorStop(.76, highlight);
+    coat.addColorStop(1, color);
+    polygon(ctx, [[x - spread, -radius], [x + edge, -radius], [x + spread, radius], [x - edge, radius]], coat);
+    const start = x + edge;
+    const end = x + spread;
+    const trim = width * .018;
+    polygon(ctx, [[start + trim, -radius], [start + trim * 2, -radius], [end + trim * 2, radius], [end + trim, radius]], highlight);
+    polygon(ctx, [[start - spread * .78, -radius], [start - spread * .67, -radius],
+      [end - spread * .67, radius], [end - spread * .78, radius]], base + 'be');
+    for (let i = 0; i < 5; i++) {
+      const px = x + spread * (.64 + i * .14);
+      const py = height * .12;
+      polygon(ctx, [[px, py], [px + trim * .64, py], [px + trim * 1.4, py + height * .10],
+        [px + trim * .77, py + height * .10]], i % 2 ? accent : highlight);
+    }
+  },
+  prism(ctx, { width, height, radius, skin }) {
+    const { base, color, accent, highlight, phase = 0 } = skin;
+    const slope = skin.scale * .18;
+    const x = width * phase;
+    const glaze = ctx.createLinearGradient(x - width * slope, -height * .53, x + width * slope, height * .53);
+    glaze.addColorStop(0, color);
+    glaze.addColorStop(.20, base);
+    glaze.addColorStop(.37, accent);
+    glaze.addColorStop(.445, highlight);
+    glaze.addColorStop(.50, color);
+    glaze.addColorStop(.66, base);
+    glaze.addColorStop(.81, accent);
+    glaze.addColorStop(.87, highlight);
+    glaze.addColorStop(1, color);
+    ctx.fillStyle = glaze;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  },
+  warp(ctx, { width, height, step, skin }) {
+    const paint = ctx.createLinearGradient(-width / 2, -height * .17, width / 2, height * .24);
+    paint.addColorStop(0, skin.color);
+    paint.addColorStop(.42, skin.accent);
+    paint.addColorStop(.65, skin.highlight);
+    paint.addColorStop(1, skin.color);
+    for (const [order, dy] of [[0, -.25], [1, .02], [2, .27]]) {
+      const y = dy * height;
+      ctx.beginPath();
+      ctx.moveTo(-width, y - step * .35);
+      ctx.bezierCurveTo(-width * .25, y + height * .46, width * .15, y - height * .65, width, y + step);
+      ctx.strokeStyle = order === 1 ? paint : order === 0 ? skin.color : skin.accent;
+      ctx.lineWidth = order === 1 ? step * 1.28 : step * .14;
+      ctx.stroke();
+    }
+  },
+  marbling(ctx, { width, height, step, skin }) {
+    const paint = ctx.createLinearGradient(-width * .44, height * .2, width * .33, -height * .31);
+    paint.addColorStop(0, skin.base);
+    paint.addColorStop(.20, skin.color);
+    paint.addColorStop(.51, skin.accent);
+    paint.addColorStop(.78, skin.color);
+    paint.addColorStop(1, skin.base);
+    ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      const y = i * step * 1.74;
+      ctx.beginPath();
+      ctx.moveTo(-width * .65, y + step * 1.2);
+      ctx.bezierCurveTo(-width * .40, y - step * 4.4, width * .05, y + step * 4.9, width * .57, y - step * 1.5);
+      ctx.strokeStyle = paint;
+      ctx.lineWidth = step * (.66 + (i + 2) * .17);
+      ctx.stroke();
+      ctx.strokeStyle = skin.highlight + (i % 2 === 0 ? '93' : '56');
+      ctx.lineWidth = Math.max(1.4, step * .072);
+      ctx.stroke();
+    }
+  },
+  shock(ctx, { width, height, step, random, skin }) {
+    for (const offset of [-.24, .12, .44]) {
+      const pointCount = 12;
+      const points = Array.from({ length: pointCount }, (_, i) => [
+        width * (i / (pointCount - 1) - .56),
+        height * (offset + .24 * Math.sin(i * .62) + .24 * (random() - .5)),
+      ]);
+      trace(ctx, points, skin.color, step * .44, step * .72);
+      trace(ctx, points, skin.accent, step * .17, step * .38);
+      trace(ctx, points, skin.highlight, Math.max(1.3, step * .052));
+      for (const point of points.slice(2, -2).filter((_, i) => i % 3 === 1)) {
+        const [x, y] = point;
+        trace(ctx, [point, [x + step * .66, y - step * .72], [x + step * 1.29, y - step * 1.58]], skin.accent, step * .057, step * .15);
+      }
+    }
+  },
+  nebula(ctx, area) {
+    const { width, height, skin, random } = area;
+    for (let i = 0; i < 12; i++) {
+      const x = width * (i / 11 - .5);
+      const y = height * (.25 * Math.sin(i * .84) + (random() - .5) * .37);
+      lightPool(ctx, x, y, height * (.27 + random() * .44) * skin.scale, i % 3 === 1 ? skin.accent : skin.color);
+    }
+    motifs.stars(ctx, area);
+  },
+  camo(ctx, { width, height, step, skin, random }) {
+    for (let i = 0; i < 33; i++) {
+      const x = (random() - .5) * width * 1.18;
+      const y = (random() - .5) * height * 1.19;
+      const size = step * (.75 + random() * 1.4);
+      ctx.beginPath();
+      ctx.moveTo(x - size * 1.3, y + size * .1);
+      ctx.bezierCurveTo(x - size * .64, y - size * .7, x + size * .38, y + size * .07, x + size * 1.20, y - size * .68);
+      ctx.bezierCurveTo(x + size * 1.65, y - size * .26, x + size * .77, y + size * .8, x + size * .11, y + size * .65);
+      ctx.bezierCurveTo(x - size * .45, y + size * .55, x - size * .91, y + size * .15, x - size * 1.30, y + size * .1);
+      ctx.closePath();
+      ctx.fillStyle = [skin.base, skin.color, skin.accent, skin.highlight + 'b5'][i % 4];
+      ctx.fill();
+    }
+  },
+  spray(ctx, { width, height, step, random, skin }) {
+    for (const [index, x] of [-.34, .06, .35].entries()) {
+      lightPool(ctx, width * x, index % 2 ? -height * .23 : height * .15, height * .64, index % 2 ? skin.accent : skin.color);
+    }
+    for (let i = 0; i < 260; i++) {
+      const x = (random() - .5) * width;
+      const y = (random() - .5) * height;
+      const size = step * (i % 9 === 0 ? .16 : .035 + random() * .054);
+      circle(ctx, x, y, size, i % 2 === 0 ? skin.highlight + 'ab' : skin.accent + 'db');
+    }
+  },
   bands(ctx, { radius, step, skin }) {
     for (let x = -radius; x < radius; x += step * 2) {
-      ctx.fillStyle = skin.color;
+      const band = ctx.createLinearGradient(x, 0, x + step * skin.width, 0);
+      band.addColorStop(0, skin.accent);
+      band.addColorStop(.18, skin.highlight);
+      band.addColorStop(.49, skin.color);
+      band.addColorStop(1, skin.accent);
+      ctx.fillStyle = band;
       ctx.fillRect(x, -radius, step * skin.width, radius * 2);
       ctx.fillStyle = skin.highlight;
       ctx.fillRect(x + step * (skin.width + .1), -radius, Math.max(1, step * .03), radius * 2);
@@ -81,65 +282,6 @@ const motifs = {
       ctx.fillRect(x, y, step * .92, step * .92);
     });
   },
-  flecks(ctx, area) {
-    const { random, step, skin } = area;
-    patternGrid(area, (x, y) => {
-      circle(ctx, x + random() * step, y + random() * step, .75 + random() * step * .15,
-        random() < .42 ? skin.highlight : skin.color);
-    });
-  },
-  edges(ctx, { width, height, step, skin }) {
-    ctx.strokeStyle = skin.color;
-    ctx.lineWidth = step * .43;
-    ctx.strokeRect(-width * .49, -height * .44, width * .98, height * .88);
-    ctx.strokeStyle = skin.highlight;
-    ctx.lineWidth = Math.max(1.4, step * .07);
-    ctx.strokeRect(-width * .40, -height * .33, width * .80, height * .66);
-    for (const x of [-.25, .04, .33]) {
-      polygon(ctx, [[width * x, -height * .43], [width * x + step, -height * .43],
-        [width * x - step, height * .35], [width * x - step * 1.7, height * .35]], skin.color);
-    }
-  },
-  brush(ctx, { radius, step, random, skin }) {
-    for (let y = -radius; y < radius; y += Math.max(2, step * .21)) {
-      const x = (random() * 2 - 1) * radius;
-      ctx.globalAlpha = .13 + random() * .50;
-      ctx.fillStyle = random() < .34 ? skin.highlight : skin.color;
-      ctx.fillRect(x - radius * .55, y, radius * (.48 + random() * .90), 1 + random() * 1.6);
-    }
-    ctx.globalAlpha = 1;
-  },
-  patina(ctx, { width, height, step, random, skin }) {
-    for (let i = 0; i < 32; i++) {
-      const x = (random() - .5) * width;
-      const y = (random() - .5) * height;
-      const size = step * (.7 + random() * 2);
-      const cloud = ctx.createRadialGradient(x, y, size * .12, x, y, size);
-      cloud.addColorStop(0, (random() < .32 ? skin.highlight : skin.color) + 'bc');
-      cloud.addColorStop(1, skin.color + '00');
-      ctx.fillStyle = cloud;
-      ctx.fillRect(x - size, y - size, size * 2, size * 2);
-    }
-  },
-  iridescent(ctx, { width, height, skin }) {
-    const shine = ctx.createLinearGradient(-width * .5, -height * .4, width * .5, height * .4);
-    shine.addColorStop(0, skin.base);
-    shine.addColorStop(.3, skin.highlight);
-    shine.addColorStop(.48, skin.color);
-    shine.addColorStop(.69, skin.highlight);
-    shine.addColorStop(1, skin.color);
-    ctx.fillStyle = shine;
-    ctx.fillRect(-width, -height, width * 2, height * 2);
-  },
-  machined(ctx, area) {
-    const { step, skin } = area;
-    ctx.strokeStyle = skin.color;
-    ctx.lineWidth = 1.4;
-    patternGrid(area, (x, y) => {
-      circle(ctx, x + step * .5, y + step * .5, step * .34);
-      circle(ctx, x + step * .5, y + step * .5, step * .18, skin.highlight + '88');
-    });
-  },
   facets(ctx, area) {
     const { step, random, skin } = area;
     ctx.strokeStyle = skin.highlight + 'b5';
@@ -163,21 +305,6 @@ const motifs = {
       ctx.lineWidth = Math.min(step * (i % 3 === 0 ? .25 : .10), height / 12);
       ctx.stroke();
     }
-  },
-  aurora(ctx, { radius, width, height, skin }) {
-    const veil = ctx.createLinearGradient(0, -height * .68, 0, height * .68);
-    veil.addColorStop(0, skin.base);
-    veil.addColorStop(.36, skin.highlight);
-    veil.addColorStop(.64, skin.color);
-    veil.addColorStop(1, skin.base);
-    ctx.fillStyle = veil;
-    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    ctx.strokeStyle = skin.highlight + '68';
-    ctx.lineWidth = height * .11;
-    ctx.beginPath();
-    ctx.moveTo(-radius, height * .31);
-    ctx.bezierCurveTo(-width * .28, -height * .69, width * .14, height * .66, radius, -height * .28);
-    ctx.stroke();
   },
   cracks(ctx, area) {
     const { step, random, skin } = area;
@@ -321,17 +448,6 @@ const motifs = {
       circle(ctx, end, y + step * .06, step * .16, skin.highlight);
     });
   },
-  swirls(ctx, { width, height, step, skin }) {
-    for (let i = -4; i < 5; i++) {
-      const x = i * step * 2.28;
-      ctx.strokeStyle = i % 2 === 0 ? skin.highlight : skin.color;
-      ctx.lineWidth = step * (i % 2 === 0 ? .15 : .32);
-      ctx.beginPath();
-      ctx.moveTo(x - width * .45, -height * .52);
-      ctx.bezierCurveTo(x + step * 5, -height * .75, x - step * 4, height * .24, x + width * .35, height * .64);
-      ctx.stroke();
-    }
-  },
   hatch(ctx, area) {
     const { step, skin, random } = area;
     patternGrid(area, (x, y) => {
@@ -359,11 +475,11 @@ function drawTexture(ctx, bounds, skin) {
   ctx.translate(left + width / 2, top + height / 2);
   ctx.rotate((skin.angle || 0) * Math.PI / 180);
   const radius = Math.ceil(Math.hypot(width, height) / 2);
-  const background = ctx.createLinearGradient(0, -height / 2, 0, height / 2);
-  background.addColorStop(0, skin.color);
-  background.addColorStop(.25, skin.base);
-  background.addColorStop(.70, skin.base);
-  background.addColorStop(1, skin.color);
+  const background = ctx.createLinearGradient(-width * .38, -height * .52, width * .38, height * .45);
+  background.addColorStop(0, skin.base);
+  background.addColorStop(.34, skin.color);
+  background.addColorStop(.64, skin.base);
+  background.addColorStop(1, skin.base);
   ctx.fillStyle = background;
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   motifs[skin.pattern](ctx, {
@@ -371,6 +487,46 @@ function drawTexture(ctx, bounds, skin) {
     step: Math.max(10, height * .115) * skin.scale,
     random: seededRandom(skin.id),
   });
+  ctx.restore();
+}
+
+let atlasRequest;
+
+function materialAtlas() {
+  if (!atlasRequest) {
+    const image = new Image();
+    image.src = atlasUrl;
+    atlasRequest = image.decode().then(() => image, () => null);
+  }
+  return atlasRequest;
+}
+
+function drawMaterial(ctx, atlas, bounds, { tile, brightness, strength, size }) {
+  const { left, top, width, height } = bounds;
+  const tileWidth = atlas.naturalWidth / 3;
+  const tileHeight = atlas.naturalHeight / 2;
+  const inset = 3;
+  const sourceX = (tile % 3) * tileWidth + inset;
+  const sourceY = Math.floor(tile / 3) * tileHeight + inset;
+  const repeat = Math.max(height * size, width * .35);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, width, height);
+  ctx.clip();
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha = strength;
+  ctx.filter = 'brightness(' + brightness + ')';
+  for (let row = 0, y = top; y < top + height; row++, y += repeat) {
+    const flipY = row % 2;
+    for (let col = 0, x = left; x < left + width; col++, x += repeat) {
+      const flipX = col % 2;
+      ctx.save();
+      ctx.translate(x + flipX * repeat, y + flipY * repeat);
+      ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      ctx.drawImage(atlas, sourceX, sourceY, tileWidth - inset * 2, tileHeight - inset * 2, 0, 0, repeat, repeat);
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }
 
@@ -411,12 +567,12 @@ function opaqueBounds(pixels, width, height) {
   return right >= left ? { left, top, width: right - left + 1, height: bottom - top + 1 } : null;
 }
 
-async function surface(source) {
+async function surface(source, resolution) {
   const image = new Image();
   if (/^https?:/i.test(source)) image.crossOrigin = 'anonymous';
   image.src = source;
   await image.decode();
-  const scale = Math.min(1, 1100 / image.naturalWidth, 630 / image.naturalHeight);
+  const scale = Math.min(1, resolution / image.naturalWidth, resolution * .65 / image.naturalHeight);
   const width = Math.round(image.naturalWidth * scale);
   const height = Math.round(image.naturalHeight * scale);
   const ctx = canvas(width, height).getContext('2d', { willReadFrequently: true });
@@ -426,21 +582,27 @@ async function surface(source) {
   return { width, height, pixels, bounds };
 }
 
-async function paintSkin(source, skin) {
-  const { width, height, pixels, bounds } = await cached(sourceCache, source, 8, () => surface(source));
+async function paintSkin(source, skin, resolution) {
+  const [base, atlas] = await Promise.all([
+    cached(sourceCache, resolution + '\n' + source, 8, () => surface(source, resolution)),
+    materialAtlas(),
+  ]);
+  const { width, height, pixels, bounds } = base;
   if (!bounds) return source;
   const output = canvas(width, height);
   const ctx = output.getContext('2d', { willReadFrequently: true });
   drawTexture(ctx, bounds, skin);
+  if (atlas) drawMaterial(ctx, atlas, bounds, materials[skin.material]);
   const color = ctx.getImageData(0, 0, width, height).data;
   const result = new Uint8ClampedArray(pixels.data);
+  const { pigment, reflect, emission } = finishes[skin.finish];
   for (let index = 0; index < result.length; index += 4) {
-    const alpha = result[index + 3];
-    if (alpha === 0) continue;
-    const light = result[index] * .2126 + result[index + 1] * .7152 + result[index + 2] * .0722;
-    const shade = .35 + .95 * Math.pow(light / 255, .74);
-    const reflection = Math.max(0, light - 158) * .34;
-    const coverage = (.45 + .45 * Math.min(1, light / 62)) * (color[index + 3] / 255);
+    if (result[index + 3] === 0 || color[index + 3] === 0) continue;
+    const light = (result[index] * .2126 + result[index + 1] * .7152 + result[index + 2] * .0722) / 255;
+    const paintLight = Math.max(color[index], color[index + 1], color[index + 2]) / 255;
+    const shade = .26 + 1.03 * Math.pow(light, .59) + emission * Math.pow(paintLight, 2);
+    const reflection = reflect * Math.pow(Math.max(0, light - .30), 1.4);
+    const coverage = pigment * (.64 + .36 * Math.min(1, light * 4)) * color[index + 3] / 255;
     for (let channel = 0; channel < 3; channel++) {
       const tone = color[index + channel] * shade + reflection;
       result[index + channel] += (tone - result[index + channel]) * coverage;
@@ -450,39 +612,42 @@ async function paintSkin(source, skin) {
   return output.toDataURL('image/webp', .93);
 }
 
-export function skinnedImageSource(source, id) {
+export function skinnedImageSource(source, id, resolution = 1100) {
   const skin = skinDefinition(id);
   if (!source || !skin) return Promise.resolve(source);
-  const key = id + '\n' + source;
-  return cached(renderCache, key, 28, () => paintSkin(source, skin).catch(() => source));
+  const key = id + '\n' + resolution + '\n' + source;
+  return cached(renderCache, key, 40, () => paintSkin(source, skin, resolution).catch(() => source));
 }
 
 const seenImages = new WeakSet();
 const observers = new WeakMap();
 
-function setSkinImage(img) {
+function setSkinImage(img, resolution) {
   if (seenImages.has(img)) return;
   seenImages.add(img);
   const source = img.getAttribute('src');
-  skinnedImageSource(source, img.dataset.weaponSkin).then((result) => {
-    if (result !== source && img.isConnected && img.getAttribute('src') === source) img.src = result;
+  skinnedImageSource(source, img.dataset.weaponSkin, resolution).then((result) => {
+    if (result !== source && img.isConnected && img.getAttribute('src') === source) {
+      img.src = result;
+      img.dataset.skinRendered = '';
+    }
   });
 }
 
-export function renderWeaponSkins(root, lazy = false) {
+export function renderWeaponSkins(root, lazy = false, resolution = 1100) {
   if (!root) return;
   observers.get(root)?.disconnect();
   const images = root.querySelectorAll('img[data-weapon-skin]');
   if (!images.length) return;
   if (!lazy || typeof IntersectionObserver !== 'function') {
-    images.forEach(setSkinImage);
+    images.forEach(image => setSkinImage(image, resolution));
     return;
   }
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       observer.unobserve(entry.target);
-      setSkinImage(entry.target);
+      setSkinImage(entry.target, resolution);
     }
   }, { rootMargin: '240px' });
   observers.set(root, observer);

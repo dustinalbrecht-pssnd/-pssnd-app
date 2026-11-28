@@ -81,16 +81,11 @@ function postLikeButton(item, kind) {
 }
 
 function rankSetup(loadout, weapons, full) {
-  let remaining = 3;
-  const partMap = loadout.parts || loadout.attachments || {};
-  const partsByWeapon = weapons.map(({ id }) =>
-    (partMap[id] || []).map(part => attachmentName(part) || part.name).filter(Boolean));
-  const rows = weapons.map(({ slot, id, weapon, skin }, index) => {
+  const rows = weapons.map(({ slot, id, weapon, skin }) => {
     const role = slot === 'primary' ? 'Primär' : 'Sekundär';
     const label = [role, weaponProfileSummary(loadout, id), skinDefinition(skin)?.name].filter(Boolean).join(' · ');
-    const reserve = partsByWeapon[index + 1]?.length ? 1 : 0;
-    const parts = partsByWeapon[index].slice(0, remaining - reserve);
-    remaining -= parts.length;
+    const parts = (loadout.attachments?.[id] ?? loadout.parts?.[id] ?? [])
+      .map(part => attachmentName(part) || part?.name).filter(Boolean);
     return '<li><div class="rank-weapon-heading"><strong>' + html(weaponNames(weapon).de) +
       '</strong><span>' + html(label) + '</span></div>' +
       (parts.length ? '<div class="rank-build-chips">' +
