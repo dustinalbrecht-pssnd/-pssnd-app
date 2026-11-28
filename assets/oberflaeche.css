@@ -1482,13 +1482,20 @@ body.admin-builder-embed > main {
 .rank-build-gear > span {
   border-color: var(--app-highlight-line);
 }
-.rank-build-chips > .rank-attachment {
+.rank-equipment-heading {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.rank-build-chips > :is(.rank-attachment, .rank-equipment) {
   display: grid;
   gap: 1px;
   padding-block: 4px;
   color: var(--text);
 }
-.rank-attachment small {
+:is(.rank-attachment, .rank-equipment) small {
   color: var(--muted);
   font-size: 10px;
   font-weight: 650;

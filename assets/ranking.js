@@ -29,7 +29,7 @@ import { streamerFilterKey, streamerLinks } from './creator.js';
 import { weaponProfile, weaponProfileSummary } from './waffenprofil.js';
 import { ADMIN_AUTHOR } from './admin-baukasten-kontext.js';
 import { attachmentLanguage, attachmentName } from './aufsaetze.js';
-import { gearLabel } from './ausruestung.js';
+import { GEAR_NAMES, gearLabel } from './ausruestung.js';
 import { authorInitials, loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { skinDefinition } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
@@ -99,16 +99,15 @@ function rankSetup(loadout, weapons, full) {
       '</strong><span>' + html(label) + '</span></div>' +
       (parts ? '<div class="rank-build-chips">' + parts + '</div>' : '') + '</li>';
   });
-  const gear = loadout.gear || {};
-  const present = value => value && !['Keine', 'None'].includes(value);
-  const extra = Object.entries(gear).find(([key, value]) => /^perk\d+$/.test(key) && present(value));
-  const labels = full ? [
-    present(gear.tactical) && gearLabel('tactical', gear.tactical, loadout.mode),
-    extra && gearLabel(extra[0], extra[1], loadout.mode),
-  ].filter(Boolean) : [];
+  const equipment = full ? Object.entries(GEAR_NAMES).map(([key, category]) => {
+    const value = loadout.gear?.[key] ?? loadout[key];
+    if (typeof value !== 'string' || !value || ['Keine', 'None'].includes(value)) return '';
+    return '<span class="rank-equipment"><small>' + html(category) + '</small>' +
+      html(gearLabel(key, value, loadout.mode)) + '</span>';
+  }).join('') : '';
   return '<ul class="rank-weapon-profiles">' + rows.join('') + '</ul>' +
-    (labels.length ? '<div class="rank-build-chips rank-build-gear">' +
-      labels.map(label => '<span>' + html(label) + '</span>').join('') + '</div>' : '');
+    (equipment ? '<div><h3 class="rank-equipment-heading">Extras und Ausrüstung</h3>' +
+      '<div class="rank-build-chips rank-build-gear">' + equipment + '</div></div>' : '');
 }
 
 function rankCard({ loadout: x, weaponId }, i, weekly) {
