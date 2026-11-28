@@ -17,7 +17,7 @@
     <meta property="og:url" content="https://eupdategaming.com/ranking/">
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "eUpdateGaming", "alternateName": ["eUpdate Gaming", "eUpdate"], "url": "https://eupdategaming.com/"}</script>
     <link rel="stylesheet" href="assets/eupdate.css?v=einzelwaffen-20261127">
-    <link rel="stylesheet" href="assets/oberflaeche.css?v=aufsatz-kategorien-20261128">
+    <link rel="stylesheet" href="assets/oberflaeche.css?v=streamer-likes-20261129">
     <link rel="stylesheet" href="assets/waffenbuehne.css?v=20261128">
   </head>
   <body class="app-interface">
@@ -84,15 +84,23 @@
             Eigenes bauen</a>
         </div>
         <section class="ranking-controls" aria-label="Ranking-Filter">
-          <fieldset id="feedSetupType" class="ranking-views">
-            <legend>Ansicht</legend>
-            <div class="ranking-view-options">
-              <label><input type="radio" name="rankView" id="rankViewAll" value="auto" checked><span>Alle Setups</span></label>
-              <label><input type="radio" name="rankView" value="primary"><span>Primärwaffen</span></label>
-              <label><input type="radio" name="rankView" value="secondary"><span>Sekundärwaffen</span></label>
-              <label><input type="radio" name="rankView" value="full"><span>Ganze Loadouts</span></label>
+          <div class="rank-view-filters">
+            <fieldset id="feedSetupType" class="ranking-views">
+              <legend>Ansicht</legend>
+              <div class="ranking-view-options">
+                <label><input type="radio" name="rankView" id="rankViewAll" value="auto" checked><span>Alle Setups</span></label>
+                <label><input type="radio" name="rankView" value="primary"><span>Primärwaffen</span></label>
+                <label><input type="radio" name="rankView" value="secondary"><span>Sekundärwaffen</span></label>
+                <label><input type="radio" name="rankView" value="full"><span>Ganze Loadouts</span></label>
+              </div>
+            </fieldset>
+            <div class="rank-streamer-controls">
+              <label class="rank-streamer-toggle"><input type="checkbox" id="feedAudience"> Nur Streamer</label>
+              <label class="rank-field" hidden>Streamer<select id="feedStreamer">
+                <option value="all">Alle Streamer</option>
+              </select></label>
             </div>
-          </fieldset>
+          </div>
           <div class="rank-filter-fields">
             <label class="rank-field">Waffe<select id="feedWeapon">
               <option value="all">Alle Waffen</option>
@@ -124,13 +132,6 @@
               Weitere Filter <span id="rankExtraCount" hidden></span>
             </summary>
             <div class="rank-filter-fields rank-filter-secondary">
-              <label class="rank-field">Beiträge<select id="feedAudience">
-                <option value="all">Alle Beiträge</option>
-                <option value="creators">Nur Streamer</option>
-              </select></label>
-              <label class="rank-field" hidden>Streamer<select id="feedStreamer">
-                <option value="all">Alle Streamer</option>
-              </select></label>
               <label class="rank-field">Waffen-Season<select id="feedSeason">
                 <option value="all">Alle Seasons</option>
               </select></label>
@@ -179,12 +180,12 @@
           "./assets/navigation.js": "./assets/navigation.js?v=admin-baukasten-20261128",
           "./assets/admin-baukasten-kontext.js": "./assets/admin-baukasten-kontext.js?v=admin-baukasten-20261128",
           "./assets/katalog.js": "./assets/katalog.js?v=loadout-design-20261128",
-          "./assets/app.js": "./assets/app.js?v=skins-20261128",
+          "./assets/app.js": "./assets/app.js?v=streamer-likes-20261129",
           "./assets/bauen.js": "./assets/bauen.js?v=loadout-design-20261128",
           "./assets/bildexport.js": "./assets/bildexport.js?v=loadout-design-20261128",
           "./assets/creator.js": "./assets/creator.js?v=bedienung-20261128",
-          "./assets/loadout.js": "./assets/loadout.js?v=loadout-design-20261128",
-          "./assets/ranking.js": "./assets/ranking.js?v=aufsatz-kategorien-20261128",
+          "./assets/loadout.js": "./assets/loadout.js?v=streamer-likes-20261129",
+          "./assets/ranking.js": "./assets/ranking.js?v=streamer-likes-20261129",
           "./assets/waffenskin-katalog.js": "./assets/waffenskin-katalog.js?v=skins-20261128",
           "./assets/waffenskin-dialog.js": "./assets/waffenskin-dialog.js?v=skins-20261128",
           "./assets/waffenskin-renderer.js": "./assets/waffenskin-renderer.js?v=skins-20261128",
