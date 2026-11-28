@@ -229,6 +229,46 @@ body.app-interface {
   padding: 0;
   border: 0;
 }
+.rank-view-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+}
+.rank-streamer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.rank-streamer-controls .rank-field {
+  width: clamp(140px, 18vw, 220px);
+  max-width: 100%;
+}
+.rank-streamer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 7px 12px;
+  border: 1px solid var(--app-highlight-line);
+  border-radius: 9px;
+  background: var(--app-control);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 670;
+  cursor: pointer;
+}
+.rank-streamer-toggle input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.rank-streamer-toggle:is(:hover, :has(:checked)) {
+  background: var(--app-highlight);
+  color: var(--gold);
+}
 .ranking-views legend,
 .rank-field {
   color: var(--muted);
@@ -945,6 +985,13 @@ body.app-interface {
 }
 
 @media (max-width: 850px) {
+  .rank-view-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .rank-streamer-toggle {
+    min-height: 42px;
+  }
   .app-interface .rank-card {
     grid-template-columns: minmax(0, 1fr);
   }

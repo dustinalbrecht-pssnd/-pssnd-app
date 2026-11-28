@@ -34,8 +34,8 @@ import { authorInitials, loadoutDisplayTitle, loadoutWeapons } from './loadout-g
 import { skinDefinition } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 
-const advancedFilters = ['feedAudience', 'feedStreamer', 'feedSeason', 'feedGame'];
-const rankingFilters = ['feedWeapon', 'feedDistance', 'feedMode', ...advancedFilters];
+const advancedFilters = ['feedSeason', 'feedGame'];
+const rankingFilters = ['feedWeapon', 'feedDistance', 'feedMode', 'feedStreamer', ...advancedFilters];
 
 function rankView() {
   return el('feedSetupType')?.querySelector('input:checked')?.value || 'auto';
@@ -200,7 +200,7 @@ function weeklyLoadouts(items, onlyStreamers) {
 }
 
 function rankAudience(items) {
-  const onlyStreamers = el('feedAudience')?.value === 'creators';
+  const onlyStreamers = el('feedAudience')?.checked;
   return onlyStreamers ? items.filter((item) => item.kind === 'creators') : items;
 }
 
@@ -225,7 +225,7 @@ function redrawFeed() {
     distance = el('feedDistance')?.value || 'all',
     sort = el('feedSort').value,
     seasonFilter = el('feedSeason'),
-    onlyStreamers = el('feedAudience')?.value === 'creators';
+    onlyStreamers = el('feedAudience')?.checked;
   const meta = sort === 'meta',
     weekly = sort === 'week';
   let season = seasonFilter?.value && seasonFilter.value !== 'all' ? Number(seasonFilter.value) : undefined;
@@ -307,7 +307,7 @@ function updateFilterChips(setupType, sort) {
       '" aria-label="' + label + ' entfernen">' + label + '<span aria-hidden="true">×</span></button>';
   }).join('');
   chips.hidden = !active.length;
-  row.hidden = !active.length && setupType === 'auto' && sort === 'popular';
+  row.hidden = !active.length && !el('feedAudience')?.checked && setupType === 'auto' && sort === 'popular';
   const count = el('rankExtraCount');
   const extraCount = active.filter((field) => advancedFilters.includes(field.id)).length;
   count.hidden = !extraCount;
@@ -339,7 +339,7 @@ function renderFeed() {
   const all = rankingLoadouts();
   const audience = rankAudience(all);
   const name = el('feedStreamer');
-  const onlyStreamers = el('feedAudience')?.value === 'creators';
+  const onlyStreamers = el('feedAudience')?.checked;
   if (name) {
     name.closest('label').hidden = !onlyStreamers;
     const selectedStreamer = onlyStreamers ? name.value || 'all' : 'all';
@@ -384,7 +384,7 @@ function updateRankOptions(scope) {
 }
 
 function activateRanking() {
-  if (el('feedAudience')) el('feedAudience').value = currentParam('streamer') === '1' ? 'creators' : 'all';
+  if (el('feedAudience')) el('feedAudience').checked = currentParam('streamer') === '1';
   renderFeed();
 }
 
@@ -479,6 +479,7 @@ document.addEventListener('click', (e) => {
   if (button.id === 'resetRankFilters') {
     for (const id of [...rankingFilters, 'feedSort']) el(id).selectedIndex = 0;
     el('rankViewAll').checked = true;
+    el('feedAudience').checked = false;
     replaceViewParam('streamer', '');
     renderFeed();
     el('rankViewAll').focus();
@@ -493,7 +494,7 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'feedAudience') replaceViewParam('streamer', e.target.value === 'creators' ? '1' : '');
+  if (e.target.id === 'feedAudience') replaceViewParam('streamer', e.target.checked ? '1' : '');
   if (e.target.name === 'rankView' || ['feedAudience', 'feedGame', 'feedMode', 'feedStreamer'].includes(e.target.id)) renderFeed();
   if (['feedWeapon', 'feedDistance', 'feedSeason', 'feedSort'].includes(e.target.id)) redrawFeed();
 });

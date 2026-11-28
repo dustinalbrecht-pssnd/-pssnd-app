@@ -118,7 +118,7 @@ async function verify(siteKey, exchangeToken) {
 export function needsVisitorVerification(path, payload) {
   return path === '/api/sets' || path === '/api/creators' ||
     /^\/api\/(sets|creators)\/\d+\/comments$/.test(path) ||
-    (payload?.liked !== false && /^\/api\/(?:support|(?:sets|creators)\/\d+)\/like$/.test(path));
+    (payload?.liked !== false && path === '/api/support/like');
 }
 
 export function clearVisitorVerification() {

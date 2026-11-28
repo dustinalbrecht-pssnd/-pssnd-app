@@ -45,7 +45,7 @@ function renderCurrentDetail() {
   const back = el('view-detail').querySelector('.back-link[data-view="feed"]');
   if (back) {
     const audience = el('feedAudience');
-    const onlyStreamers = audience ? audience.value === 'creators' : streamer;
+    const onlyStreamers = audience ? audience.checked : streamer;
     back.dataset.streamerView = onlyStreamers ? '1' : '';
     back.setAttribute('href', 'ranking/' + (onlyStreamers ? '?streamer=1' : ''));
   }
