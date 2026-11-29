@@ -78,9 +78,7 @@ body.app-interface {
   transform: skew(-19deg);
 }
 .app-interface .rank-heading .head-action,
-#view-builder #publishLoadout,
-.app-interface .collectible-actions [data-download],
-#detailContent [data-download] {
+#view-builder #publishLoadout {
   padding: 8px 22px;
   border: 0;
   border-radius: 0;
@@ -89,7 +87,7 @@ body.app-interface {
   background: var(--card-yellow);
   font-weight: 750;
 }
-.app-interface :is(.head-action, #publishLoadout, .collectible-actions [data-download], #detailContent [data-download]):focus-visible {
+.app-interface :is(.head-action, #publishLoadout):focus-visible {
   box-shadow: inset 0 0 0 4px #121212;
 }
 .app-interface .rank-heading {
@@ -463,17 +461,132 @@ body.app-interface {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
-.app-interface .collectible-actions {
+.collectible-grid .collectible-card {
+  border-color: #62586e;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #08060a90;
+}
+.collectible-grid .collectible-masthead {
+  background: linear-gradient(115deg, #17131d, #111114 48%);
+}
+.collectible-grid .collectible-meta {
+  color: #d5cddd;
+  font-weight: 530;
+}
+.collectible-grid .collectible-details {
+  padding-block: 16px 20px;
+  background: linear-gradient(160deg, #1e1825, #151318 58%);
+}
+.collectible-grid .collectible-parts {
+  margin-top: clamp(8px, 1vw, 15px);
+}
+.collectible-grid .collectible-parts > div {
+  min-height: 37px;
+  align-items: center;
+  border-bottom-color: #443b4e;
+}
+.collectible-grid .collectible-parts dt {
+  color: #c4b9cd;
+}
+
+.collectible-actions {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  gap: 11px;
+  min-width: 0;
+  padding: 13px 15px 14px;
+  border-top: 1px solid #7d4cd5;
+  background: #1d1725;
+}
+.collectible-actions button {
   display: flex;
+  align-items: center;
   justify-content: center;
-  align-items: stretch;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font: 750 clamp(12px, 1.4vw, 17px)/1.1 Geist, system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
-.app-interface .collectible-actions button {
-  flex: 0 1 auto;
-}
-.app-interface .collectible-actions .like-btn {
+.collectible-actions .collectible-vote {
+  border: 1px solid #8561b8;
   color: var(--card-text);
+  background: #2b2037;
+  text-align: start;
+}
+.collectible-actions .collectible-vote[aria-pressed="true"] {
+  border-color: #c49cf9;
+  background: #432860;
+}
+.collectible-actions .collectible-vote:hover {
+  border-color: #e2c8ff;
+}
+.collectible-vote .vote-symbol {
+  flex: 0 0 auto;
+  color: #dfc4ff;
+  font: 750 29px/1 system-ui, sans-serif;
+}
+.collectible-vote-label {
+  flex: 1;
+  min-width: 0;
+}
+.collectible-like-count {
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 49px;
+  max-width: 55%;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #ede2ff;
+  background: #4a2a74;
+  text-align: center;
+}
+.collectible-like-count .vote-count {
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1;
+}
+.collectible-like-count small {
+  color: #eee4ff;
+  font-size: 10px;
+  font-weight: 650;
+}
+.collectible-save {
+  border: 1px solid #ffe94b;
+  color: var(--card-ink);
+  background: var(--card-yellow);
+}
+.collectible-save:hover {
+  background: #ffe433;
+}
+.collectible-download-icon {
+  flex: 0 0 23px;
+  font: 750 23px/.83 system-ui, sans-serif;
+  text-align: center;
+}
+.collectible-download-icon::after {
+  display: block;
+  width: 14px;
+  margin: 2px auto 0;
+  border-bottom: 2px solid;
+  content: "";
+}
+.collectible-actions .collectible-copy {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  border: 1px solid #695d73;
+  color: var(--card-text);
+  background: #26202d;
+  font-size: 14px;
+}
+.collectible-actions .collectible-copy:hover {
+  border-color: #ad8dcd;
 }
 
 .app-interface #view-builder .builder-settings {
@@ -634,7 +747,8 @@ body.app-interface {
   .collectible-picture { padding-inline: 4px; }
   .collectible-rank-heading { gap: 7px 9px; }
   .collectible-rank-heading h2 { flex: 1 1 180px; }
-  .app-interface .collectible-actions .copy-btn { min-width: 0; }
+  .collectible-grid .collectible-card { border-radius: 12px; }
+  .collectible-grid .collectible-parts > div { min-height: 34px; }
   .app-interface .build-weapon-editor .build-weapon-profile {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -643,44 +757,90 @@ body.app-interface {
   }
 }
 
+@media (max-width: 960px) {
+  .collectible-actions { gap: 7px; padding: 9px; }
+  .collectible-actions button { gap: 6px; min-height: 51px; padding: 6px; }
+  .collectible-actions .collectible-vote { gap: 5px; padding-inline: 5px; }
+  .collectible-vote .vote-symbol { font-size: 22px; }
+  .collectible-like-count { min-width: 34px; padding-inline: 2px; }
+  .collectible-like-count .vote-count { font-size: 17px; }
+}
+
 @media (min-width: 880px) {
   .collectible-grid.is-single, #view-builder .build-weapons.single-weapon {
     max-width: none;
   }
 
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-card {
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-card {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  #view-builder .build-weapons.single-weapon .collectible-card {
     grid-template-areas:
       "masthead masthead"
       "name name"
       "picture details";
     grid-template-rows: auto auto minmax(0, 1fr);
   }
+  .collectible-grid.is-single .collectible-card {
+    grid-template-areas:
+      "masthead masthead"
+      "name name"
+      "picture details"
+      "actions details";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
 
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-masthead {
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-masthead {
     grid-area: masthead;
   }
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-name {
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-name {
     grid-area: name;
+  }
+  #view-builder .build-weapons.single-weapon .collectible-name {
     margin-bottom: 0;
   }
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-art {
+  .collectible-grid.is-single .collectible-name {
+    margin-bottom: -16px;
+  }
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-art {
     grid-area: picture;
     align-content: center;
+  }
+  #view-builder .build-weapons.single-weapon .collectible-art {
     padding-top: 10px;
     min-height: clamp(255px, 25vw, 375px);
   }
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-picture {
+  .collectible-grid.is-single .collectible-art {
+    min-height: clamp(260px, 24vw, 340px);
+    padding: 28px 15px 14px;
+  }
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-picture {
     align-self: center;
+  }
+  #view-builder .build-weapons.single-weapon .collectible-picture {
     height: clamp(190px, 21vw, 315px);
   }
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-details {
+  .collectible-grid.is-single .collectible-picture {
+    height: clamp(190px, 20vw, 290px);
+    padding: 9px 6px 25px;
+  }
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-details {
     grid-area: details;
+  }
+  #view-builder .build-weapons.single-weapon .collectible-details {
     padding: clamp(14px, 1.6vw, 24px);
     border-left: 1px solid var(--card-line);
   }
-  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-parts dd {
+  .collectible-grid.is-single .collectible-details {
+    padding: clamp(26px, 3vw, 37px) clamp(14px, 1.75vw, 24px) 23px;
+    border-left: 1px solid #52445f;
+  }
+  :is(.collectible-grid.is-single, #view-builder .build-weapons.single-weapon) .collectible-parts dd {
     font-size: clamp(16px, 1.45vw, 21px);
+  }
+  .collectible-grid.is-single .collectible-parts > div {
+    grid-template-columns: minmax(80px, 32%) minmax(0, 1fr);
+    min-height: 41px;
   }
 }

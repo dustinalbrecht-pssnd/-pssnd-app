@@ -1,10 +1,12 @@
-import { html } from './app.js';
+import { html, likeBusy, likedIds, streamerLikes } from './app.js';
 import { ATTACHMENT_BY, CAT, MODE, art } from './katalog.js';
 import { attachmentLanguage, attachmentName } from './aufsaetze.js';
 import { GEAR_NAMES, gearLabel } from './ausruestung.js';
 import { weaponNames } from './katalog-abgleich.js';
 import { skinDefinition } from './waffenskin-katalog.js';
 import { weaponUnlocks } from './waffenlevel.js';
+import { seasonLabel, weaponSeason } from './season.js';
+import { weaponProfileSummary } from './waffenprofil.js';
 
 const logoUrl = new URL('./bilder/eupdate-profil.webp', import.meta.url).href;
 const roleNames = { primary: 'Primärwaffe', secondary: 'Sekundärwaffe' };
@@ -48,8 +50,48 @@ export function equipmentStrip(loadout, showEmpty = false) {
     </section>`;
 }
 
+function loadoutCardActions(loadout, { kind, weaponId, paired, copyLabel }) {
+  const streamer = kind === 'creators';
+  const id = html(loadout.id);
+  const liked = Boolean((streamer ? streamerLikes : likedIds)[loadout.id]);
+  const likes = Number(loadout.likes || 0).toLocaleString('de-DE');
+  const pending = likeBusy.has(kind + ':' + loadout.id);
+  const weaponAttr = weaponId ? ` data-loadout-weapon="${html(weaponId)}"` : '';
+  return `<div class="collectible-actions" role="group" aria-label="Loadout-Aktionen">
+    <button type="button" class="collectible-vote vote-button" ${streamer ? 'data-like-creator' : 'data-like'}="${id}"
+      aria-pressed="${liked}"${pending ? ' aria-busy="true" aria-disabled="true"' : ''}>
+      <span class="vote-symbol" aria-hidden="true">${liked ? '♥' : '♡'}</span>
+      <span class="collectible-vote-label">Loadout liken</span>
+      <span class="collectible-like-count"><strong class="vote-count">${likes}</strong><small>Likes</small></span>
+    </button>
+    <button type="button" class="collectible-save" data-download="${id}" data-download-kind="${kind}"${weaponAttr}>
+      <span class="collectible-download-icon" aria-hidden="true">↓</span><span>${paired ? 'Bilder speichern' : 'Bild speichern'}</span>
+    </button>
+    ${copyLabel ? `<button type="button" class="collectible-copy" ${streamer ? 'data-copy-creator' : 'data-copy'}="${id}"${weaponAttr}>
+      ${html(copyLabel)}</button>` : ''}
+  </div>`;
+}
+
+export function loadoutWeaponCards(loadout, weapons, { kind, weaponId, action, copyLabel, showPartUnlocks }) {
+  const paired = weapons.length === 2;
+  const controls = loadoutCardActions(loadout, { kind, weaponId, paired, copyLabel });
+  if (!weapons.length) {
+    return '<p class="empty">Waffen für dieses Loadout sind gerade nicht verfügbar.</p>' + controls;
+  }
+  const cards = weapons.map((entry, index) => {
+    const season = weaponSeason(loadout, entry.id);
+    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(loadout, entry.id)]
+      .filter(Boolean).join(' · ');
+    return collectibleCard({ ...entry, parts: loadoutParts(loadout, entry.id) }, {
+      mode: loadout.mode, author: loadout.name || 'Community', meta, action, showPartUnlocks,
+      controls: index === 0 ? controls : '',
+    });
+  }).join('');
+  return `<div class="collectible-grid${paired ? '' : ' is-single'}">${cards}</div>`;
+}
+
 export function collectibleCard({ weapon, slot, skin, parts }, options = {}) {
-  const { mode, author, meta, nameId, action, showPartUnlocks = false } = options;
+  const { mode, author, meta, nameId, action, controls = '', showPartUnlocks = false } = options;
   const role = roleNames[slot];
   const name = weaponNames(weapon)[attachmentLanguage] || 'Waffe wählen';
   const design = skinDefinition(skin);
@@ -73,6 +115,7 @@ export function collectibleCard({ weapon, slot, skin, parts }, options = {}) {
       ${requirements?.ownLevel ? `<div class="collectible-level weapon-unlocks"><strong aria-label="${html(requirements.own)}">
         <span>${requirements.ownLevel}</span><small>${html(requirements.ownLabel)}</small></strong></div>` : ''}
     </div>
+    ${controls}
     <div class="collectible-details">
       <h4>Aufsätze</h4>
       ${rows.length ? '<dl class="collectible-parts">' + rows.map(({ label, name: partName, part, unlock }) =>

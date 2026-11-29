@@ -1,14 +1,12 @@
 import { currentParam, currentView } from './navigation.js';
 import { API, communityLoaded, el, html } from './app.js';
 import { BY } from './katalog.js';
-import { avatar, badge, findRankLoadout, postLikeButton, rankPlace } from './ranking.js';
+import { avatar, badge, findRankLoadout, rankPlace } from './ranking.js';
 import { streamerLinks } from './creator.js';
 import { attachmentLanguage, languageButtons } from './aufsaetze.js';
-import { seasonLabel, weaponSeason } from './season.js';
-import { weaponProfileSummary } from './waffenprofil.js';
 import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
-import { collectibleCard, equipmentStrip, loadoutParts } from './sammelkarten.js';
+import { equipmentStrip, loadoutWeaponCards } from './sammelkarten.js';
 
 function renderCurrentDetail() {
   if (currentView() !== 'detail') return;
@@ -39,15 +37,10 @@ function renderCurrentDetail() {
   const title = loadoutDisplayTitle(x, selected?.id, attachmentLanguage);
   const place = rankPlace(x.id, kind, selected?.id);
   const weapons = loadoutWeapons(x, selected?.id);
-  const cards = weapons.map(entry => {
-    const season = weaponSeason(x, entry.id);
-    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(x, entry.id)]
-      .filter(Boolean).join(' · ');
-    return collectibleCard({ ...entry, parts: loadoutParts(x, entry.id) },
-      { mode: x.mode, author: x.name || 'Community', meta, showPartUnlocks: true });
-  }).join('');
+  const cards = loadoutWeaponCards(x, weapons, {
+    kind, weaponId: selected?.id, copyLabel: 'Im Baukasten öffnen →', showPartUnlocks: true,
+  });
   const fullButton = ' data-detail="' + x.id + '" data-detail-kind="' + kind + '"';
-  const weaponAttr = selected ? ' data-loadout-weapon="' + html(selected.id) + '"' : '';
   content.innerHTML =
     '<div class="detail-language"><span>Sprache / Language</span>' +
     languageButtons() +
@@ -64,16 +57,9 @@ function renderCurrentDetail() {
     '</b><small>PLATZIERUNG</small></div></div>' +
     (selected && full ? '<div class="detail-actions"><button class="ghost-btn"' + fullButton +
       '>Ganzes Loadout anzeigen →</button></div>' : '') +
-    (cards ? '<div class="collectible-grid' + (weapons.length === 1 ? ' is-single' : '') + '">' + cards + '</div>' :
-      '<p class="empty">Waffen für dieses Loadout sind gerade nicht verfügbar.</p>') +
+    cards +
     (selected ? '' : equipmentStrip(x, true)) +
     (!selected && (x.note || x.description) ? '<p class="creator-note">' + html(x.note || x.description) + '</p>' : '') +
-    '<div class="detail-actions">' + postLikeButton(x, kind) + '<button class="primary-btn" data-download="' +
-    x.id +
-    '" data-download-kind="' + kind + '"' + weaponAttr + '>' +
-    (selected ? 'Waffenbild herunterladen' : 'Als Bild herunterladen') + ' ↓</button>' +
-    '<button class="ghost-btn" ' + (streamer ? 'data-copy-creator' : 'data-copy') + '="' +
-    x.id + '"' + weaponAttr + '>Im Baukasten öffnen →</button></div>' +
     (API && !x.local
       ? '<div class="detail-report"><button class="text-action" data-report="' + kind + ':' + x.id + '">Loadout melden</button></div>'
       : '') +

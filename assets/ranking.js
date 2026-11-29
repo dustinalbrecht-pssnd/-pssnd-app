@@ -26,10 +26,10 @@ import { renderCurrentDetail } from './loadout.js';
 import { currentParam, navigate, replaceViewParam } from './navigation.js';
 import { seasonLabel, weaponSeason } from './season.js';
 import { streamerFilterKey, streamerLinks } from './creator.js';
-import { weaponProfile, weaponProfileSummary } from './waffenprofil.js';
+import { weaponProfile } from './waffenprofil.js';
 import { ADMIN_AUTHOR } from './admin-baukasten-kontext.js';
 import { authorInitials, loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
-import { collectibleCard, equipmentStrip, loadoutParts } from './sammelkarten.js';
+import { equipmentStrip, loadoutWeaponCards } from './sammelkarten.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 
 const advancedFilters = ['feedSeason', 'feedGame'];
@@ -66,18 +66,6 @@ function avatar(x) {
         hue + '">' + html(initials) + '</span>';
 }
 
-function postLikeButton(item, kind) {
-  const streamer = kind === 'creators';
-  const pending = likeBusy.has(kind + ':' + item.id);
-  const vote = { liked: Boolean((streamer ? streamerLikes : likedIds)[item.id]), likes: Number(item.likes || 0) };
-  return '<button type="button" class="like-btn vote-button" ' +
-    (streamer ? 'data-like-creator' : 'data-like') + '="' + item.id +
-    '" aria-label="Loadout liken" aria-pressed="' + vote.liked + '"' +
-    (pending ? ' aria-busy="true" aria-disabled="true"' : '') +
-    '><span class="vote-symbol" aria-hidden="true">' + (vote.liked ? '♥' : '♡') +
-    '</span><span class="vote-count">' + vote.likes.toLocaleString('de-DE') + '</span></button>';
-}
-
 function rankCard({ loadout: x, weaponId }, i, weekly) {
   const weapons = loadoutWeapons(x, weaponId);
   const title = loadoutDisplayTitle(x, weaponId);
@@ -88,13 +76,9 @@ function rankCard({ loadout: x, weaponId }, i, weekly) {
   const weaponAttr = weaponId ? ' data-loadout-weapon="' + html(weaponId) + '"' : '';
   const detailAttrs = ' data-detail="' + x.id + '" data-detail-kind="' + x.kind + '"' + weaponAttr;
   const note = x.note || x.description;
-  const cards = weapons.map(entry => {
-    const season = weaponSeason(x, entry.id);
-    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(x, entry.id)]
-      .filter(Boolean).join(' · ');
-    return collectibleCard({ ...entry, parts: loadoutParts(x, entry.id) },
-      { mode: x.mode, author: by, meta, action: detailAttrs });
-  }).join('');
+  const cards = loadoutWeaponCards(x, weapons, { kind: x.kind, weaponId, action: detailAttrs,
+    copyLabel: streamer && !weaponId ? 'Setup kopieren' : '',
+  });
   return `<article class="rank-card collectible-loadout${place === 1 ? ' rank-leader' : ''}">
     <header class="collectible-rank-heading">
       <span class="collectible-place" aria-label="Platz ${place}">#${place}</span>
@@ -103,17 +87,10 @@ function rankCard({ loadout: x, weaponId }, i, weekly) {
       <span class="collectible-rank-meta">${badge(x)}${streamer ? ' · Streamer' : ''}${x.local ? ' · Nur hier' : ''}</span>
       ${weekly ? `<span class="collectible-week-likes">♥ ${Number(x.weekLikes || 0).toLocaleString('de-DE')} diese Woche</span>` : ''}
     </header>
-    ${cards ? `<div class="collectible-grid${paired ? '' : ' is-single'}">${cards}</div>` :
-      '<p class="empty">Waffen für dieses Loadout sind gerade nicht verfügbar.</p>'}
+    ${cards}
     ${paired ? equipmentStrip(x, true) : ''}
     ${note ? `<p class="rank-build-note">${html(note)}</p>` : ''}
     ${streamer ? streamerLinks(x) : ''}
-    <div class="rank-actions collectible-actions">
-      ${postLikeButton(x, x.kind)}
-      <button type="button" class="copy-btn" data-download="${x.id}" data-download-kind="${x.kind}"${weaponAttr}>
-        ${weaponId ? 'Waffenbild speichern' : 'Bild speichern'} <span aria-hidden="true">↓</span></button>
-      ${streamer && !weaponId ? `<button type="button" class="copy-btn" data-copy-creator="${x.id}">Setup kopieren</button>` : ''}
-    </div>
   </article>`;
 }
 
@@ -449,7 +426,6 @@ export {
   avatar,
   badge,
   findRankLoadout,
-  postLikeButton,
   rankPlace,
   redrawFeed,
   renderFeed,
