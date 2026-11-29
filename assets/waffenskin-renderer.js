@@ -638,6 +638,95 @@ export function cardFoilSource(id, resolution = 900) {
     paintFoil(skin, resolution).catch(() => ''));
 }
 
+// The catalog illustration remains the visible texture. Its silhouette defines a
+// shallow bevel and a side surface, projected together from one fixed camera.
+function reliefFace(ctx, width, height, bevel) {
+  const image = ctx.getImageData(0, 0, width, height);
+  const pixels = image.data;
+  const distance = new Uint16Array(width * height);
+  const cap = Math.ceil(bevel * 3);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      if (pixels[i * 4 + 3] < 100) continue;
+      const up = i - width;
+      distance[i] = Math.min(cap, distance[i - 1] + 3, distance[up] + 3,
+        distance[up - 1] + 4, distance[up + 1] + 4);
+    }
+  }
+  for (let y = height - 2; y > 0; y--) {
+    for (let x = width - 2; x > 0; x--) {
+      const i = y * width + x;
+      const down = i + width;
+      distance[i] = Math.min(distance[i], distance[i + 1] + 3, distance[down] + 3,
+        distance[down - 1] + 4, distance[down + 1] + 4);
+    }
+  }
+  const levels = Array.from({ length: cap + 1 }, (_, step) => {
+    const remaining = Math.max(0, 1 - step / cap);
+    return Math.sqrt(1 - remaining * remaining) * bevel;
+  });
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      if (!distance[i] || distance[i] >= cap && distance[i - width] === cap &&
+          distance[i + width] === cap && distance[i - 1] === cap && distance[i + 1] === cap) continue;
+      const nx = (levels[distance[i - 1]] - levels[distance[i + 1]]) * .5;
+      const ny = (levels[distance[i - width]] - levels[distance[i + width]]) * .5;
+      const length = Math.hypot(nx, ny, 1);
+      const diffuse = (-.34 * nx - .60 * ny + .72) / length;
+      const contrast = Math.max(-21, Math.min(53, (diffuse - .72) * 137));
+      const pixel = i * 4;
+      for (let channel = 0; channel < 3; channel++) pixels[pixel + channel] += contrast;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+function projectWeaponArtwork(surface, bounds) {
+  const { width, height, left, top } = bounds;
+  const size = Math.max(width, height);
+  const inset = Math.ceil(size * .016) + 2;
+  const face = canvas(width + inset * 2, height + inset * 2);
+  const faceCtx = face.getContext('2d', { willReadFrequently: true });
+  faceCtx.drawImage(surface, inset - left, inset - top);
+
+  const bevel = Math.max(1.6, Math.min(6.8, size * .0068));
+  reliefFace(faceCtx, face.width, face.height, bevel);
+
+  const side = canvas(face.width, face.height);
+  const sideCtx = side.getContext('2d');
+  sideCtx.filter = 'brightness(.62) saturate(.81)';
+  sideCtx.drawImage(face, 0, 0);
+
+  const tilt = 8 * Math.PI / 180;
+  const c = Math.cos(tilt);
+  const s = Math.sin(tilt);
+  const foreshorten = .94;
+  const matrix = [c, s, -s * foreshorten, c * foreshorten];
+  const depth = Math.max(3, Math.min(size * .031, height * .135));
+  const backX = -depth * .37;
+  const backY = -depth;
+  const projectedWidth = face.width * c + face.height * s * foreshorten - backX;
+  const projectedHeight = face.width * s + face.height * c * foreshorten - backY;
+  const margin = Math.ceil(size * .014);
+  const framed = canvas(Math.ceil(projectedWidth) + 2 * margin, Math.ceil(projectedHeight) + 2 * margin);
+  const ctx = framed.getContext('2d');
+  const x = margin + face.height * s * foreshorten - backX;
+  const y = margin - backY;
+
+  // Draw the exposed side from back to front, at roughly one-pixel intervals.
+  const slices = Math.ceil(depth);
+  for (let slice = slices; slice > 0; slice--) {
+    const portion = slice / slices;
+    ctx.setTransform(...matrix, x + backX * portion, y + backY * portion);
+    ctx.drawImage(side, 0, 0);
+  }
+  ctx.setTransform(...matrix, x, y);
+  ctx.drawImage(face, 0, 0);
+  return framed;
+}
+
 async function paintWeapon(source, skin, resolution) {
   const [base, atlas] = await Promise.all([
     cached(sourceCache, resolution + '\n' + source, 16, () => surface(source, resolution)),
@@ -705,10 +794,8 @@ async function paintWeapon(source, skin, resolution) {
   }
   ctx.putImageData(new ImageData(result, width, height), 0, 0);
 
-  const margin = Math.ceil(Math.max(bounds.width, bounds.height) * .022);
-  const framed = canvas(bounds.width + margin * 2, bounds.height + margin * 2);
-  framed.getContext('2d').drawImage(output, margin - bounds.left, margin - bounds.top);
-  return framed.toDataURL('image/webp', .95);
+  if (opaquePixels >= bounds.width * bounds.height * .94) return output.toDataURL('image/webp', .95);
+  return projectWeaponArtwork(output, bounds).toDataURL('image/webp', .95);
 }
 
 export function skinnedImageSource(source, id, resolution = 1100) {

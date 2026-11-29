@@ -139,10 +139,8 @@ function fitExportImage(ctx, im, x, y, w, h, trim = true) {
 
 function drawExportWeapon(ctx, gun, x, y, width, height) {
   ctx.save();
-  ctx.translate(x + width / 2, y + height / 2);
-  ctx.rotate(5 * Math.PI / 180);
   ctx.filter = 'drop-shadow(0 12px 9px #000b)';
-  fitExportImage(ctx, gun, -width / 2, -height / 2, width, height);
+  fitExportImage(ctx, gun, x, y, width, height);
   ctx.restore();
 }
 
