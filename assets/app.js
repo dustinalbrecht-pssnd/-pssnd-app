@@ -1280,8 +1280,9 @@ function applySiteContent() {
         ' href="' + html(ad.url) + '" target="_blank" rel="noopener noreferrer sponsored"' : '';
       const media = banner && link ? '<a class="ad-banner-link"' + link + '>' + banner + '</a>' : banner;
       return '<article class="ad-card"><span class="eyebrow">Werbung</span>' + media +
-        '<strong>' + html(ad.title) + '</strong>' + (ad.text ? '<p>' + html(ad.text) + '</p>' : '') +
-        (link ? '<a' + link + '>Mehr erfahren ↗</a>' : '') + '</article>';
+        '<div class="ad-footer"><div><strong>' + html(ad.title) + '</strong>' +
+        (ad.text ? '<p>' + html(ad.text) + '</p>' : '') + '</div>' +
+        (link ? '<a class="ad-cta"' + link + '>Mehr erfahren</a>' : '') + '</div></article>';
     }).join('');
   el('advertisingContact').innerHTML = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.advertisingEmail || '')
     ? '<a href="mailto:' + html(c.advertisingEmail) + '">Werbung anfragen · Banner 1.200 × 400 px ↗</a>'

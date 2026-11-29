@@ -444,6 +444,63 @@ body.app-interface {
   padding: 5px 0 5px 8px;
 }
 
+@media (min-width: 851px) {
+  #appAdvertising {
+    width: 100%;
+    margin-inline: 0;
+  }
+  #appAdvertising .ad-card {
+    padding: 0;
+    overflow: hidden;
+    border-color: var(--app-rule);
+  }
+  #appAdvertising .ad-card > .eyebrow {
+    display: block;
+    padding: 11px 18px;
+  }
+  #appAdvertising .ad-banner {
+    margin: 0;
+    border-radius: 0;
+  }
+  #appAdvertising .ad-banner-link:focus-visible {
+    outline-offset: -3px;
+  }
+  #appAdvertising .ad-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 11px 18px;
+  }
+  #appAdvertising .ad-footer > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #appAdvertising .ad-footer strong {
+    margin: 0;
+  }
+  #appAdvertising .ad-footer p {
+    margin: 4px 0 0;
+  }
+  #appAdvertising .ad-cta {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    min-height: 38px;
+    padding: 6px 12px;
+    border: 1px solid var(--app-highlight-line);
+    border-radius: 8px;
+    background: var(--app-highlight);
+    color: var(--gold);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  #appAdvertising .ad-cta:hover {
+    border-color: var(--gold);
+  }
+}
+
 .app-interface .ranking-status-row {
   display: flex;
   flex-wrap: wrap;
