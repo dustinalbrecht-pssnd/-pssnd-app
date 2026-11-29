@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-2raht5JA7AVVgYSbtMygvsBfadrpSH5ZdpTs/8TdcFY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-h/XN1V8a32VO8on/Qxymsb845BaQAi4LuM7UlrCHIPo='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
@@ -3094,6 +3094,7 @@ label :is(input, textarea, select) {
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
       import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=admin-baukasten-20261128';
       import { usesExpandedSkins } from './assets/waffenskin-katalog.js?v=skins-20261128';
+      import { STREAMER_BIO_LIMIT, STREAMER_CHANNELS, streamerChannelUrl } from './assets/streamer-kanaele.js?v=streamerprofile-20261129';
       import {
         attachmentNames,
         currentAttachmentId,
@@ -4840,6 +4841,34 @@ label :is(input, textarea, select) {
           })
           .join('');
       }
+      function streamerProfileFields(item = {}) {
+        const supported = serverHealth?.features?.includes('streamer-profiles');
+        const profile = item.streamerProfile || item;
+        const channels = STREAMER_CHANNELS.filter(channel => supported || channel.key !== 'tiktok');
+        const links = channels.map(({ key, label, placeholder }) =>
+          `<label>${label} · optional<input name="${key}" type="url" maxlength="220" value="${esc(profile[key])}"
+            placeholder="${placeholder}"></label>`).join('');
+        const introduction = supported ? '<h3>Streamerprofil</h3>' +
+          '<label>Kanalname · optional<input name="handle" maxlength="45" placeholder="@deinname" value="' + esc(profile.handle) + '"></label>' +
+          `<label>Kurzbeschreibung · optional<textarea name="profileBio" maxlength="${STREAMER_BIO_LIMIT}">${esc(profile.profileBio)}</textarea></label>` : '';
+        return introduction + '<div class="grid">' + links + '</div>';
+      }
+
+      function readStreamerProfile(raw) {
+        const profile = {};
+        for (const key of ['handle', 'profileBio']) {
+          if (raw.has(key)) profile[key] = raw.get(key).trim();
+        }
+        for (const channel of STREAMER_CHANNELS) {
+          if (!raw.has(channel.key)) continue;
+          const entered = raw.get(channel.key).trim();
+          const url = streamerChannelUrl(channel, entered);
+          if (entered && !url) throw Error('Bitte einen gültigen HTTPS-Link für ' + channel.label + ' eintragen.');
+          profile[channel.key] = url;
+        }
+        return profile;
+      }
+
       function editPost(x) {
         editorState = { type: 'posts', item: x, busy: false };
         $('saveContent').textContent = 'Änderungen speichern';
@@ -4884,13 +4913,7 @@ label :is(input, textarea, select) {
           }).join('') : '') +
           '</div>' +
           areaField('note', 'Beschreibung', x.note) +
-          (x.kind === 'creators'
-            ? '<div class="grid">' +
-              inputField('twitch', 'Twitch · optional', x.twitch, 'url') +
-              inputField('youtube', 'YouTube · optional', x.youtube, 'url') +
-              inputField('instagram', 'Instagram · optional', x.instagram, 'url') +
-              '</div>'
-            : '') +
+          (x.kind === 'creators' ? streamerProfileFields(x) : '') +
           imageEditor(x.photo) +
           '<label class="editor-label"><input name="dmzLoot" type="checkbox" ' +
           (x.dmzLoot ? 'checked' : '') +
@@ -5002,6 +5025,15 @@ label :is(input, textarea, select) {
           }
           data.rightsAccepted = raw.has('rightsAccepted');
           data.kind = raw.get('kind') || item.kind;
+          if (item.id && data.kind === 'creators' && serverHealth?.features?.includes('streamer-profiles')) {
+            const before = item.streamerProfile || item;
+            const changes = {};
+            for (const [key, value] of Object.entries(readStreamerProfile(raw))) {
+              delete data[key];
+              if (value !== (before[key] || '')) changes[key] = value;
+            }
+            if (Object.keys(changes).length) data.streamerProfile = changes;
+          }
           data.creatorInvitationId = raw.get('creatorInvitationId') || '';
           data.status = raw.get('status') || 'pending';
           await request('/api/admin/posts' + (item.id ? '/' + item.id : ''), item.id ? 'PUT' : 'POST', data);
@@ -5158,9 +5190,7 @@ label :is(input, textarea, select) {
           selectField('status', 'Sichtbarkeit', approval, 'pending') +
           '</div>' +
           areaField('note', 'Kurzer Hinweis · optional', '') +
-          (forStreamer ? '<div class="grid">' + inputField('twitch', 'Twitch · optional', '', 'url') +
-            inputField('youtube', 'YouTube · optional', '', 'url') +
-            inputField('instagram', 'Instagram · optional', '', 'url') + '</div>' : '') +
+          (forStreamer ? streamerProfileFields() : '') +
           '<details><summary>Anderes Profilbild wählen</summary>' + imageEditor('') + '</details>' +
           '<label class="editor-label"><input type="checkbox" name="rightsAccepted" required>Ich darf diese Inhalte und das Profilbild verwenden. Bei Beiträgen für andere habe ich ihre Erlaubnis.</label>' +
           '<p id="adminUploadError" class="notice error" role="alert" hidden></p>';
@@ -5228,9 +5258,7 @@ label :is(input, textarea, select) {
             status: fields.status,
             rightsAccepted: raw.has('rightsAccepted'),
             creatorInvitationId: fields.creatorInvitationId || '',
-            twitch: fields.twitch || '',
-            youtube: fields.youtube || '',
-            instagram: fields.instagram || '',
+            ...(item.kind === 'creators' ? readStreamerProfile(raw) : {}),
             useEupdateLogo,
           });
           if (!token || editorState !== editor) return;
@@ -5611,6 +5639,7 @@ label :is(input, textarea, select) {
       });
       $('contentDialog').addEventListener('close', () => {
         $('cancelContent').textContent = 'Abbrechen';
+        $('contentEditor').onchange = null;
         if (adminPortrait) {
           adminPortrait.close();
           adminPortrait = null;
