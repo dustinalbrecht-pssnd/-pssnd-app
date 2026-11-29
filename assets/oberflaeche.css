@@ -444,6 +444,59 @@ body.app-interface {
   padding: 5px 0 5px 8px;
 }
 
+.ad-slides {
+  display: grid;
+  min-width: 0;
+}
+
+#appAdvertising .ad-slides > .ad-card {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the space of the tallest advertisement while the slides change. */
+#appAdvertising .ad-slides > .ad-card[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+
+.ad-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ad-controls button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--app-rule);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--app-panel);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ad-controls [data-ad-step] {
+  color: var(--gold);
+  font-size: 23px;
+  line-height: 1;
+}
+
+.ad-controls button:hover {
+  border-color: var(--gold);
+}
+
+.ad-position {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (min-width: 851px) {
   #appAdvertising {
     width: 100%;

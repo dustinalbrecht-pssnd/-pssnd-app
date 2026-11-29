@@ -10,7 +10,7 @@ import { applyNewsConfig, checkLive, renderLive, tick } from './news.js';
 import { attachmentLanguage, renderGunsmith } from './aufsaetze.js';
 import { weaponNames } from './katalog-abgleich.js';
 import { applyGameSettingsCopy, showGameSettings } from './einstellungen.js?v=mw4-community-20261126';
-import { BANNER_HEIGHT, BANNER_WIDTH } from './mw4-inhalte.js';
+import { createAdCarousel } from './werbeslideshow.js';
 import { countPageView } from './zugriffe.js';
 import { clearVisitorVerification, needsVisitorVerification, visitorVerification } from './community-verification.js?v=streamer-likes-20261129';
 import { applyPageSeo, SEO_PAGES } from './seo.js';
@@ -1202,6 +1202,7 @@ document.addEventListener('click', (e) => {
 });
 
 let adminTipPlatform = 'all';
+let advertisingCarousel;
 
 function applySiteContent() {
   const c = siteConfig;
@@ -1271,20 +1272,11 @@ function applySiteContent() {
       c.autoNews === false
         ? 'Die automatische Quellenprüfung ist pausiert. Angezeigt wird der zuletzt gespeicherte Stand.'
         : 'Offizielle COD- und CDL-Quellen werden auf dem verbundenen Server im eingerichteten Zeitplan geprüft. Deine eigenen Texte bleiben erhalten.';
-  const cards = managedItems('ads') || [],
-    advertising = el('appAdvertising');
-  if (advertising)
-    advertising.innerHTML = cards.map((ad) => {
-      const banner = ad.img ? '<img class="ad-banner" src="' + html(ad.img) + '" alt="' + html(ad.title) +
-        '" width="' + BANNER_WIDTH + '" height="' + BANNER_HEIGHT + '" loading="lazy">' : '';
-      const link = /^https:\/\/[^\s"<>]+$/.test(ad.url || '') ?
-        ' href="' + html(ad.url) + '" target="_blank" rel="noopener noreferrer sponsored"' : '';
-      const media = banner && link ? '<a class="ad-banner-link"' + link + '>' + banner + '</a>' : banner;
-      return '<article class="ad-card"><span class="eyebrow">Werbung</span>' + media +
-        '<div class="ad-footer"><div><strong>' + html(ad.title) + '</strong>' +
-        (ad.text ? '<p>' + html(ad.text) + '</p>' : '') + '</div>' +
-        (link ? '<a class="ad-cta"' + link + '>Mehr erfahren</a>' : '') + '</div></article>';
-    }).join('');
+  const advertising = el('appAdvertising');
+  if (advertising) {
+    advertisingCarousel ??= createAdCarousel(advertising, html);
+    advertisingCarousel(managedItems('ads') || [], viewKey === 'feed');
+  }
   el('advertisingContact').innerHTML = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.advertisingEmail || '')
     ? '<a href="mailto:' + html(c.advertisingEmail) + '">Werbung anfragen · Banner 1.200 × 400 px ↗</a>'
     : '';
