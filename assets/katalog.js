@@ -8207,15 +8207,12 @@ function conceptArt(w) {
 }
 
 function art(w, skinId = '') {
+  if (!w) return '';
   const skin = skinDefinition(skinId);
-  if (skin) {
-    return '<img src="' + html(skinArtSource(w)) + '" data-weapon-skin="' + skin.id +
-      '" alt="Eigene Konzeptgrafik ' + html(w.name + ' · ' + skin.name) + '" loading="lazy" decoding="async">';
-  }
-  const picture = naturalWeaponImage(w, conceptArt(w) || w?.img);
-  return picture
-    ? '<img src="' + picture + '" alt="Eigene Konzeptgrafik ' + html(w.name) + '" loading="lazy">'
-    : svgArt(w);
+  const picture = skinArtSource(w);
+  const description = [w.name, skin?.name].filter(Boolean).join(' · ');
+  return '<img src="' + html(picture) + '" data-weapon-skin="' + (skin?.id || '') +
+    '" alt="Eigene Konzeptgrafik ' + html(description) + '" loading="lazy" decoding="async">';
 }
 
 function skinArtSource(w) {

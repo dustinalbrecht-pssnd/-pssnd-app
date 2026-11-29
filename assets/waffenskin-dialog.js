@@ -32,6 +32,8 @@ export function chooseWeaponSkin(weapon, selected, apply) {
     el('skinPreviewName').textContent = skin?.name || 'Grunddesign';
     resetButton.setAttribute('aria-pressed', String(!skin));
     preview.style.setProperty('--skin-tone', skin?.accent || '#62718c');
+    preview.style.removeProperty('--foil-image');
+    preview.dataset.skinFoil = skin?.id || '';
     preview.innerHTML = art(weapon, choice);
     renderWeaponSkins(preview);
     for (const button of options.querySelectorAll('[data-skin-option]')) {
@@ -44,7 +46,7 @@ export function chooseWeaponSkin(weapon, selected, apply) {
     options.innerHTML = group.skins.map(skin =>
       '<button type="button" class="skin-option" data-skin-option="' + skin.id + '" aria-label="' + html(skin.name) +
       '" aria-pressed="' + (skin.id === choice) + '" style="--skin-tone:' + skin.accent +
-      '"><span class="skin-option-art weapon-stage">' +
+      '"><span class="skin-option-art weapon-stage" data-skin-foil="' + skin.id + '">' +
       art(weapon, skin.id) + '</span><span>' + html(skin.name) + '</span></button>',
     ).join('');
     renderWeaponSkins(options, true, 360);

@@ -14,7 +14,7 @@ import { BANNER_HEIGHT, BANNER_WIDTH } from './mw4-inhalte.js';
 import { countPageView } from './zugriffe.js';
 import { clearVisitorVerification, needsVisitorVerification, visitorVerification } from './community-verification.js?v=streamer-likes-20261129';
 import { applyPageSeo, SEO_PAGES } from './seo.js';
-import { ADMIN_BUILDER_STORAGE_KEY, inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
+import { ADMIN_AUTHOR, ADMIN_BUILDER_STORAGE_KEY, inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { ownLoadoutTitle } from './loadout-gestaltung.js';
 import { usesExpandedSkins } from './waffenskin-katalog.js';
 
@@ -1003,6 +1003,7 @@ function ownPosts() {
         ? 'Deine privaten Löschschlüssel bleiben auf diesem Gerät. Mit ihnen kannst du öffentliche Beiträge entfernen.'
         : 'Hier findest du deine in diesem Browser gespeicherten Loadouts. Sie sind nur auf diesem Gerät sichtbar.') +
       '</div>' +
+      '<button type="button" class="ghost-btn" data-open-private-loadouts>Meine privaten Loadouts</button>' +
       (API
         ? '<button class="ghost-btn" id="refreshOwnStatus">Status & Entscheidungen aktualisieren ↻</button>'
         : '') +
@@ -1220,7 +1221,7 @@ function applySiteContent() {
     img.classList.add('custom-logo');
   } else {
     const img = document.querySelector('.logo-disc img');
-    img.src = LOGO;
+    img.src = ADMIN_AUTHOR.image;
     img.classList.remove('custom-logo');
   }
   const activeView = document.querySelector('main > .view.active');
@@ -1261,7 +1262,7 @@ function applySiteContent() {
   for (const [selector, key] of copy)
     if (c[key]) {
       const n = document.querySelector(selector);
-      if (n) n.textContent = c[key];
+      if (n) n.textContent = key === 'rankingTitle' && c[key] === 'Eure besten Loadouts.' ? 'Ranking' : c[key];
     }
   applyGameSettingsCopy(c);
   const newsFootnote = document.querySelector('.live-footnote');
@@ -1510,7 +1511,7 @@ function updateSupportHeart(vote = supportVote(), busy = likeBusy.has('support')
 function openAppGuide() {
   const steps = [
     ['builder', 'Setup bauen und Aufsätze wählen',
-      'Wähle unter Bauen zuerst dein Setup und den Modus. Tippe auf das Waffenbild, um die Waffe zu ändern. Unter Aufsätze kannst du eine Kategorie öffnen und einen Vorschlag direkt übernehmen. Für ein ganzes Loadout wählst du zusätzlich Perks und Granaten.',
+      'Wähle unter Bauen dein Setup, den Modus und die Aufsätze. Für ein ganzes Loadout wählst du zusätzlich Perks und Granaten. Mit „Privat speichern“ legst du den Build unter „Meine Loadouts“ ab und kannst ihn später weiterbearbeiten.',
       'Zum Baukasten'],
     ['feed', 'Im Ranking filtern und speichern',
       'Wähle Primärwaffen, Sekundärwaffen oder ganze Loadouts aus. Filtere nach Waffe, Distanz oder Modus. Tippe auf ein Bild, um die Aufsätze zu sehen. Mit Bild speichern lädst du das gewählte Setup herunter.',
@@ -1564,7 +1565,7 @@ function openDataErasure() {
   modal(head('Meine Daten löschen', 'Die Löschung ist endgültig.') +
     '<p>eUpdate löscht anhand der Schlüssel dieses Browsers deine gespeicherten Loadouts, Kommentare, ' +
     'Meldungen und dein privates Feedback. Auch Likes und zuordenbare Protokolleinträge werden entfernt. ' +
-    'Anschließend löscht die App ihre gespeicherten Entwürfe und Einstellungen aus diesem Browser.</p>' +
+    'Anschließend löscht die App ihre privaten Loadouts, Entwürfe und Einstellungen aus diesem Browser.</p>' +
     '<p>Verwende für Einträge aus einem anderen Browser dort dieselbe Funktion ' + contact + '</p>' +
     '<p id="dataErasureStatus" role="status"></p><div class="dialog-actions">' +
     '<button type="button" class="ghost-btn" data-close>Abbrechen</button>' +

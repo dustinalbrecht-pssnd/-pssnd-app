@@ -1596,3 +1596,107 @@ body.admin-builder-embed > main {
     grid-column: 1 / -1;
   }
 }
+
+/* Private Loadouts and the unlock requirements of the selected attachments. */
+.builder-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.builder-heading-actions > button,
+.private-loadout-row-actions > button {
+  min-height: 42px;
+}
+#view-builder > .private-loadout-status {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#savePrivateLoadout {
+  color: var(--gold);
+  border-color: var(--app-highlight-line);
+}
+.private-loadout-list {
+  display: grid;
+  gap: 9px;
+}
+.private-loadout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 13px;
+  border: 1px solid var(--app-rule);
+  border-radius: 10px;
+  background: var(--app-panel);
+}
+.private-loadout-copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.private-loadout-copy h3 {
+  margin: 4px 0 3px;
+  font-size: 17px;
+  line-height: 1.25;
+}
+.private-loadout-copy :is(small, p) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.private-loadout-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.private-loadout-row-actions > button {
+  width: auto;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.private-loadout-row-actions > [data-private-delete] {
+  color: #ff9d9d;
+}
+.weapon-unlocks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  margin: 5px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.weapon-unlocks strong {
+  padding: 2px 7px;
+  color: var(--gold);
+  border: 1px solid var(--app-highlight-line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+}
+.weapon-unlocks .weapon-unlocks-pending {
+  font-size: 11px;
+}
+.build-weapon-unlocks {
+  margin-top: 6px;
+}
+.detail-section .weapon-unlocks {
+  margin-bottom: 9px;
+}
+.detail-attachment small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .builder-heading-actions > button,
+  .private-loadout-row-actions > button {
+    min-height: 44px;
+  }
+}

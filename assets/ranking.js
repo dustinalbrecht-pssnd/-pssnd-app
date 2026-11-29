@@ -20,18 +20,16 @@ import {
   weeklyStreamerWinnerIds,
   weeklyWinnerIds,
 } from './app.js';
-import { ATTACHMENT_BY, BY, CAT, GAME, MODE, WM, art } from './katalog.js';
+import { BY, GAME, MODE, WM } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
 import { renderCurrentDetail } from './loadout.js';
 import { currentParam, navigate, replaceViewParam } from './navigation.js';
-import { loadoutWeaponSeasons, seasonLabel, weaponSeason } from './season.js';
+import { seasonLabel, weaponSeason } from './season.js';
 import { streamerFilterKey, streamerLinks } from './creator.js';
 import { weaponProfile, weaponProfileSummary } from './waffenprofil.js';
 import { ADMIN_AUTHOR } from './admin-baukasten-kontext.js';
-import { attachmentLanguage, attachmentName } from './aufsaetze.js';
-import { GEAR_NAMES, gearLabel } from './ausruestung.js';
 import { authorInitials, loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
-import { skinDefinition } from './waffenskin-katalog.js';
+import { collectibleCard, equipmentStrip, loadoutParts } from './sammelkarten.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 
 const advancedFilters = ['feedSeason', 'feedGame'];
@@ -80,95 +78,43 @@ function postLikeButton(item, kind) {
     '</span><span class="vote-count">' + vote.likes.toLocaleString('de-DE') + '</span></button>';
 }
 
-function rankSetup(loadout, weapons, full) {
-  const categoryLanguage = attachmentLanguage === 'en' ? 2 : 1;
-  const rows = weapons.map(({ slot, id, weapon, skin }) => {
-    const role = slot === 'primary' ? 'Primär' : 'Sekundär';
-    const label = [role, weaponProfileSummary(loadout, id), skinDefinition(skin)?.name].filter(Boolean).join(' · ');
-    const parts = (loadout.attachments?.[id] ?? loadout.parts?.[id] ?? [])
-      .map(part => {
-        const name = attachmentName(part) || part?.name;
-        if (!name) return '';
-        const partSlot = part.slot || ATTACHMENT_BY[part.id]?.slot;
-        const category = CAT.find(([key]) => key === partSlot) ??
-          (partSlot === 'mod' ? ['mod', 'Modifikation', 'Modification'] : ['', 'Aufsatz', 'Attachment']);
-        return '<span class="rank-attachment"><small>' + html(category[categoryLanguage]) + '</small>' +
-          html(name) + '</span>';
-      }).join('');
-    return '<li><div class="rank-weapon-heading"><strong>' + html(weaponNames(weapon).de) +
-      '</strong><span>' + html(label) + '</span></div>' +
-      (parts ? '<div class="rank-build-chips">' + parts + '</div>' : '') + '</li>';
-  });
-  const equipment = full ? Object.entries(GEAR_NAMES).map(([key, category]) => {
-    const value = loadout.gear?.[key] ?? loadout[key];
-    if (typeof value !== 'string' || !value || ['Keine', 'None'].includes(value)) return '';
-    return '<span class="rank-equipment"><small>' + html(category) + '</small>' +
-      html(gearLabel(key, value, loadout.mode)) + '</span>';
-  }).join('') : '';
-  return '<ul class="rank-weapon-profiles">' + rows.join('') + '</ul>' +
-    (equipment ? '<div><h3 class="rank-equipment-heading">Extras und Ausrüstung</h3>' +
-      '<div class="rank-build-chips rank-build-gear">' + equipment + '</div></div>' : '');
-}
-
 function rankCard({ loadout: x, weaponId }, i, weekly) {
-  const weapons = loadoutWeapons(x, weaponId),
-    weapon = weapons[0]?.weapon || BY[weaponId || x.primary || x.secondary] || WM[0],
-    title = loadoutDisplayTitle(x, weaponId),
-    paired = weapons.length === 2,
-    n = weekly ? 1 : i + 1,
-    isTop = weekly || i === 0,
-    by = x.name || 'Community',
-    streamer = x.kind === 'creators',
-    weaponAttr = weaponId ? ' data-loadout-weapon="' + html(weaponId) + '"' : '',
-    detailAttrs = ' data-detail="' + x.id + '" data-detail-kind="' + x.kind + '"' + weaponAttr;
-  const seasons = loadoutWeaponSeasons(x)
-    .filter(([id]) => !weaponId || id === weaponId)
-    .map(([id, season]) => {
-      const slot = id === x.primary ? 'Primär' : 'Sekundär';
-      return '<span class="season-chip">' + slot + ' · ' + seasonLabel(season) + '</span>';
-    })
-    .join('');
-  const artwork = paired
-    ? weapons.map(entry => '<span class="rank-art-part">' + art(entry.weapon, entry.skin) + '</span>').join('')
-    : art(weapon, weapons[0]?.skin);
+  const weapons = loadoutWeapons(x, weaponId);
+  const title = loadoutDisplayTitle(x, weaponId);
+  const paired = weapons.length === 2;
+  const place = weekly ? 1 : i + 1;
+  const by = x.name || 'Community';
+  const streamer = x.kind === 'creators';
+  const weaponAttr = weaponId ? ' data-loadout-weapon="' + html(weaponId) + '"' : '';
+  const detailAttrs = ' data-detail="' + x.id + '" data-detail-kind="' + x.kind + '"' + weaponAttr;
   const note = x.note || x.description;
-  const media =
-    '<div class="rank-media weapon-stage"><span class="rank-number" aria-label="Platz ' + n + '">#' +
-    n +
-    '</span>' + (weekly ? '<span class="rank-heart">♥ ' + Number(x.weekLikes || 0).toLocaleString('de-DE') + ' diese Woche</span>' : '') +
-    '<button class="rank-art' + (paired ? ' rank-art-pair' : '') + '"' + detailAttrs + ' aria-label="' +
-    (weaponId ? '' : 'Loadout ') + html(title) +
-    ' öffnen">' +
-    artwork +
-    '</button></div>';
-  return (
-    '<article class="rank-card' +
-    (isTop ? ' rank-leader' : '') +
-    '">' +
-    media +
-    '<div class="rank-body"><div class="rank-copy"><div class="rank-tags"><span class="rank-tag">' +
-    badge(x) +
-    (x.local ? ' · NUR HIER' : '') +
-    '</span>' +
-    (streamer ? '<span class="rank-tag streamer-tag">Streamer</span>' : '') +
-    seasons +
-    '</div><h2><button' + detailAttrs + '>' +
-    html(title) +
-    '</button></h2><p class="rank-author">' +
-    avatar(x) +
-    '<span>von <strong>' +
-    html(by) +
-    '</strong></span></p>' + rankSetup(x, weapons, paired) +
-    (note ? '<p class="rank-build-note">' + html(note) + '</p>' : '') +
-    (streamer ? streamerLinks(x) : '') +
-    '</div><div class="rank-actions">' + postLikeButton(x, x.kind) +
-    '<button class="copy-btn" data-download="' +
-    x.id +
-    '" data-download-kind="' + x.kind + '"' + weaponAttr + '>' +
-    (weaponId ? 'Waffenbild speichern' : 'Bild speichern') + ' <span aria-hidden="true">↓</span></button>' +
-    (streamer && !weaponId ? '<button class="copy-btn" data-copy-creator="' + x.id + '">Setup kopieren</button>' : '') +
-    '</div></div></article>'
-  );
+  const cards = weapons.map(entry => {
+    const season = weaponSeason(x, entry.id);
+    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(x, entry.id)]
+      .filter(Boolean).join(' · ');
+    return collectibleCard({ ...entry, parts: loadoutParts(x, entry.id) },
+      { mode: x.mode, author: by, meta, action: detailAttrs });
+  }).join('');
+  return `<article class="rank-card collectible-loadout${place === 1 ? ' rank-leader' : ''}">
+    <header class="collectible-rank-heading">
+      <span class="collectible-place" aria-label="Platz ${place}">#${place}</span>
+      <h2><button type="button"${detailAttrs}>${html(title)}</button></h2>
+      <p class="rank-author">${avatar(x)}<span>von <strong>${html(by)}</strong></span></p>
+      <span class="collectible-rank-meta">${badge(x)}${streamer ? ' · Streamer' : ''}${x.local ? ' · Nur hier' : ''}</span>
+      ${weekly ? `<span class="collectible-week-likes">♥ ${Number(x.weekLikes || 0).toLocaleString('de-DE')} diese Woche</span>` : ''}
+    </header>
+    ${cards ? `<div class="collectible-grid${paired ? '' : ' is-single'}">${cards}</div>` :
+      '<p class="empty">Waffen für dieses Loadout sind gerade nicht verfügbar.</p>'}
+    ${paired ? equipmentStrip(x, true) : ''}
+    ${note ? `<p class="rank-build-note">${html(note)}</p>` : ''}
+    ${streamer ? streamerLinks(x) : ''}
+    <div class="rank-actions collectible-actions">
+      ${postLikeButton(x, x.kind)}
+      <button type="button" class="copy-btn" data-download="${x.id}" data-download-kind="${x.kind}"${weaponAttr}>
+        ${weaponId ? 'Waffenbild speichern' : 'Bild speichern'} <span aria-hidden="true">↓</span></button>
+      ${streamer && !weaponId ? `<button type="button" class="copy-btn" data-copy-creator="${x.id}">Setup kopieren</button>` : ''}
+    </div>
+  </article>`;
 }
 
 function matchingWeapons(loadout, slots, gun, distance) {

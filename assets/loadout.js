@@ -1,39 +1,14 @@
 import { currentParam, currentView } from './navigation.js';
 import { API, communityLoaded, el, html } from './app.js';
-import { BY, CLASS, WM, art } from './katalog.js';
-import { GEAR_NAMES, gearLabel } from './ausruestung.js';
+import { BY } from './katalog.js';
 import { avatar, badge, findRankLoadout, postLikeButton, rankPlace } from './ranking.js';
 import { streamerLinks } from './creator.js';
-import { attachmentLanguage, attachmentName, languageButtons } from './aufsaetze.js';
-import { weaponNames } from './katalog-abgleich.js';
+import { attachmentLanguage, languageButtons } from './aufsaetze.js';
 import { seasonLabel, weaponSeason } from './season.js';
 import { weaponProfileSummary } from './waffenprofil.js';
-import { loadoutDisplayTitle } from './loadout-gestaltung.js';
-import { skinDefinition, weaponSkin } from './waffenskin-katalog.js';
+import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
-
-function weaponDetail(loadout, weapon, slot) {
-  const label = slot === 'primary' ? 'Primärwaffe' : 'Sekundärwaffe';
-  const name = weaponNames(weapon)[attachmentLanguage];
-  const season = weaponSeason(loadout, weapon.id);
-  const profile = weaponProfileSummary(loadout, weapon.id);
-  const parts = (loadout.parts || loadout.attachments || {})[weapon.id] || [];
-  const skin = weaponSkin(loadout, slot);
-  return (
-    '<section class="detail-section"><div class="detail-stage weapon-stage"><span class="stage-label">' +
-    html(label + ' · ' + CLASS[weapon.cls]) +
-    (season === undefined ? '' : ' · ' + seasonLabel(season)) +
-    '</span>' + art(weapon, skin) + '<strong>' + html(name) + '</strong>' +
-    (skin ? '<span class="detail-skin-name">' + html(skinDefinition(skin).name) + '</span>' : '') +
-    (profile ? '<p class="detail-weapon-profile">' + html(profile) + '</p>' : '') +
-    '</div><div class="detail-section"><h2 class="eyebrow">Aufsätze</h2><div class="detail-chips">' +
-    (parts.length
-      ? parts.map((part) => '<span>' + html(attachmentName(part)) +
-          (part.custom ? ' <small>eigene Angabe</small>' : '') + '</span>').join('')
-      : '<span>Keine angegeben</span>') +
-    '</div></div></section>'
-  );
-}
+import { collectibleCard, equipmentStrip, loadoutParts } from './sammelkarten.js';
 
 function renderCurrentDetail() {
   if (currentView() !== 'detail') return;
@@ -63,13 +38,14 @@ function renderCurrentDetail() {
   const selected = full ? (requested === x.primary || requested === x.secondary ? BY[requested] : undefined) : primary || secondary;
   const title = loadoutDisplayTitle(x, selected?.id, attachmentLanguage);
   const place = rankPlace(x.id, kind, selected?.id);
-  const gear = selected ? [] : Object.entries(x.gear || {})
-    .filter(([key, value]) => value && GEAR_NAMES[key])
-    .map(([key, value]) => GEAR_NAMES[key] + ': ' + gearLabel(key, value, x.mode));
-  const weapons = selected
-    ? weaponDetail(x, selected, selected.id === x.primary ? 'primary' : 'secondary')
-    : weaponDetail(x, primary || WM[0], 'primary') +
-      (secondary ? weaponDetail(x, secondary, 'secondary') : '');
+  const weapons = loadoutWeapons(x, selected?.id);
+  const cards = weapons.map(entry => {
+    const season = weaponSeason(x, entry.id);
+    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(x, entry.id)]
+      .filter(Boolean).join(' · ');
+    return collectibleCard({ ...entry, parts: loadoutParts(x, entry.id) },
+      { mode: x.mode, author: x.name || 'Community', meta, showPartUnlocks: true });
+  }).join('');
   const fullButton = ' data-detail="' + x.id + '" data-detail-kind="' + kind + '"';
   const weaponAttr = selected ? ' data-loadout-weapon="' + html(selected.id) + '"' : '';
   content.innerHTML =
@@ -88,9 +64,9 @@ function renderCurrentDetail() {
     '</b><small>PLATZIERUNG</small></div></div>' +
     (selected && full ? '<div class="detail-actions"><button class="ghost-btn"' + fullButton +
       '>Ganzes Loadout anzeigen →</button></div>' : '') +
-    weapons +
-    (selected ? '' : '<div class="detail-section"><span class="eyebrow">AUSRÜSTUNG</span><p>' +
-      html(gear.join(' · ') || 'Keine angegeben') + '</p></div>') +
+    (cards ? '<div class="collectible-grid' + (weapons.length === 1 ? ' is-single' : '') + '">' + cards + '</div>' :
+      '<p class="empty">Waffen für dieses Loadout sind gerade nicht verfügbar.</p>') +
+    (selected ? '' : equipmentStrip(x, true)) +
     (!selected && (x.note || x.description) ? '<p class="creator-note">' + html(x.note || x.description) + '</p>' : '') +
     '<div class="detail-actions">' + postLikeButton(x, kind) + '<button class="primary-btn" data-download="' +
     x.id +

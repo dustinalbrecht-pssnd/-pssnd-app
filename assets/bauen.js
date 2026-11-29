@@ -61,9 +61,11 @@ import { distanceOptions, loadoutWeaponProfiles, WEAPON_DISTANCES, WEAPON_HINT_L
 import { weaponCheck } from './waffencheck.js';
 import { inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { generatedLoadoutTitle, ownLoadoutTitle } from './loadout-gestaltung.js';
-import { skinDefinition, weaponSkin } from './waffenskin-katalog.js';
+import { weaponSkin } from './waffenskin-katalog.js';
 import { chooseWeaponSkin } from './waffenskin-dialog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
+import { renderPrivateLoadoutControls } from './private-loadouts.js';
+import { collectibleCard } from './sammelkarten.js';
 
 function setGame(game) {
   if (!GAME[game]) return;
@@ -185,6 +187,7 @@ function renderPicker() {
         })
         .join('')
     : '<div class="picker-empty"><b>Keine Waffe gefunden.</b><p>Versuche einen anderen Namen oder eine andere Waffenklasse.</p></div>';
+  renderWeaponSkins(el('pickResults'), true, 480);
 }
 
 function addPart() {
@@ -248,6 +251,8 @@ function importLoadout(x, selectedId) {
   state.game = x.game;
   state.mode = x.mode;
   const b = build();
+  delete b.privateLoadoutId;
+  delete b.privateLoadoutRevision;
   const selectedSlot = selectedId && (x.primary === selectedId ? 'primary' : x.secondary === selectedId ? 'secondary' : '');
   b.setupType = selectedSlot || x.setupType || (x.primary && x.secondary ? 'full' : x.secondary ? 'secondary' : 'primary');
   b.dmzLoot = !!x.dmzLoot;
@@ -349,31 +354,22 @@ function renderWeaponCards(b) {
   ];
   if (!container.querySelector('[data-build-weapon]')) {
     container.innerHTML = slots.map(([slot, label, seasonFor]) => `
-      <article class="build-weapon-card" data-build-weapon="${slot}" aria-labelledby="${slot}WeaponName">
-        <div class="build-weapon-heading">
-          <div>
-            <span class="eyebrow">${label}</span>
-            <h3 id="${slot}WeaponName"></h3>
-            <p class="build-weapon-meta"></p>
-          </div>
+      <article class="build-weapon-editor" data-build-weapon="${slot}" aria-labelledby="${slot}WeaponName">
+        <div class="build-collectible"></div>
+        <div class="build-weapon-actions">
+          <button type="button" class="ghost-btn" data-pick="${slot}">Waffe ändern</button>
+          <button type="button" class="ghost-btn build-skin-trigger" data-pick-skin="${slot}" aria-haspopup="dialog">Skin wählen</button>
+          <button type="button" class="ghost-btn" data-attach="${slot}">
+            Aufsätze bearbeiten <span class="build-attachment-count"></span>
+          </button>
+        </div>
+        <div class="build-weapon-profile">
           <label class="weapon-season-field">
             <span>Waffen-Season</span>
             <input type="number" data-weapon-season="${slot}" min="0" max="9007199254740991"
               step="1" inputmode="numeric" aria-label="Waffen-Season ${seasonFor}"
               aria-describedby="weaponSeasonHint" placeholder="z. B. 1">
           </label>
-        </div>
-        <button class="build-weapon-art weapon-stage" type="button" data-pick="${slot}" aria-label="${label} wählen"></button>
-        <div class="build-weapon-actions">
-          <button type="button" class="ghost-btn" data-pick="${slot}">Waffe ändern</button>
-          <button type="button" class="ghost-btn" data-attach="${slot}">
-            Aufsätze <span class="build-attachment-count"></span><span aria-hidden="true">→</span>
-          </button>
-          <button type="button" class="ghost-btn build-skin-trigger" data-pick-skin="${slot}" aria-haspopup="dialog">
-            <span>Skin</span><small class="build-skin-name"></small>
-          </button>
-        </div>
-        <div class="build-weapon-profile">
           <label><span>Einsatzdistanz</span><select data-weapon-distance="${slot}" aria-label="Einsatzdistanz ${seasonFor}">
             ${distanceOptions('Distanz wählen')}
           </select></label>
@@ -386,29 +382,30 @@ function renderWeaponCards(b) {
     `).join('');
   }
 
-  for (const [slot, label] of slots) {
+  for (const [slot] of slots) {
     const card = container.querySelector('[data-build-weapon="' + slot + '"]');
     card.hidden = !active.includes(slot);
     if (card.hidden) continue;
     const w = weapon(slot);
-    const artButton = card.querySelector('.build-weapon-art');
-    const name = weaponNames(w)[attachmentLanguage];
-    el(slot + 'WeaponName').textContent = name || 'Waffe wählen';
     const parts = storedParts(w);
-    const meta = card.querySelector('.build-weapon-meta');
     const allowed = availableInMode(w, state.mode);
     const conflict = apexConflictMessage(parts);
-    meta.textContent = allowed
-      ? CLASS[w.cls].split(' · ').at(-1) + (conflict ? ' · ' + conflict : parts.some((p) => p.slot === 'apex') ? ' · Apex' : '')
+    const meta = allowed
+      ? CLASS[w.cls].split(' · ').at(-1) + (conflict ? ' · ' + conflict : parts.some(p => p.slot === 'apex') ? ' · Apex' : '')
       : (w ? 'Gesperrt in ' : 'Wähle eine freigegebene Waffe für ') + MODE[state.mode];
-    meta.classList.toggle('build-weapon-restriction', !allowed || Boolean(conflict));
+    const preview = card.querySelector('.build-collectible');
+    const markup = collectibleCard({ weapon: w, slot, skin: weaponSkin(b, slot), parts }, {
+      mode: state.mode, meta, nameId: slot + 'WeaponName', action: ' data-pick="' + slot + '"',
+    });
+    if (preview.cardMarkup !== markup) {
+      preview.innerHTML = markup;
+      preview.cardMarkup = markup;
+      renderWeaponSkins(preview);
+    }
     const attach = card.querySelector('[data-attach]');
     attach.querySelector('.build-attachment-count').textContent = standardCount(parts) + '/' + attachmentLimit();
     attach.disabled = !w;
-    const skin = weaponSkin(b, slot);
-    const skinButton = card.querySelector('[data-pick-skin]');
-    skinButton.disabled = !w;
-    skinButton.querySelector('.build-skin-name').textContent = skinDefinition(skin)?.name || 'Grunddesign';
+    card.querySelector('[data-pick-skin]').disabled = !w;
     const distance = card.querySelector('[data-weapon-distance]');
     const hint = card.querySelector('[data-weapon-hint]');
     const profile = weaponProfile(b, w?.id);
@@ -416,13 +413,7 @@ function renderWeaponCards(b) {
     if (distance !== document.activeElement) distance.value = profile.distance;
     if (hint !== document.activeElement) hint.value = profile.hint;
     card.querySelector('[data-weapon-check]').disabled = !allowed;
-    const picture = w ? art(w, skin) : '';
-    if (picture !== artButton.weaponArtwork) {
-      artButton.innerHTML = picture;
-      artButton.weaponArtwork = picture;
-      renderWeaponSkins(artButton);
-    }
-    artButton.setAttribute('aria-label', name ? label + ' ändern · ' + name : label + ' wählen');
+
   }
   renderWeaponSeasons(b);
 }
@@ -544,6 +535,7 @@ function updateTitlePlaceholder(draft) {
 
 function renderBuilder() {
   if (!el('gameSelect')) return;
+  renderPrivateLoadoutControls();
   for (const button of document.querySelectorAll('[data-audience]')) {
     const selected = button.dataset.audience === state.publisherType;
     button.classList.toggle('selected', selected);
@@ -556,6 +548,9 @@ function renderBuilder() {
   if (title && title !== document.activeElement) title.value = b.customTitle || '';
   updateTitlePlaceholder(b);
   if (el('buildSetupType')) el('buildSetupType').value = b.setupType || 'full';
+  for (const button of document.querySelectorAll('[data-build-setup]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.buildSetup === (b.setupType || 'full')));
+  }
   if (el('builderGear')) el('builderGear').hidden = setupSlots(b.setupType).length === 1;
   el('gameSelect').innerHTML = Object.entries(GAME)
     .map(
@@ -595,7 +590,7 @@ function renderBuilder() {
         <button type="button" class="equip-tile${key === 'wildcard' ? ' wildcard' : ''}" data-gear-pick="${html(key)}">
           <span class="equip-icon">${gearArtwork(key, value)}</span>
           <span class="equip-copy">
-            <small>${html(key === 'tactical' ? 'Taktik' : GEAR_NAMES[key])}</small>
+            <small>${html(GEAR_NAMES[key])}</small>
             <b>${gearLabelMarkup(key, value)}</b>
             ${unavailable ? '<small class="gear-original">Bisher: ' + gearLabelMarkup(key, previous) + ' · neu wählen</small>' : ''}
           </span>
@@ -859,6 +854,12 @@ document.addEventListener('click', (e) => {
   }
   if (button.dataset.game) {
     setGame(button.dataset.game);
+    return;
+  }
+  if (button.dataset.buildSetup) {
+    build().setupType = button.dataset.buildSetup;
+    save();
+    renderBuilder();
     return;
   }
   if (button.dataset.mode) {

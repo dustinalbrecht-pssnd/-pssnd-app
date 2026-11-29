@@ -582,54 +582,142 @@ async function surface(source, resolution) {
   return { width, height, pixels, bounds };
 }
 
-async function paintSkin(source, skin, resolution) {
+const defaultFoil = {
+  id: '', base: '#21222c', color: '#525967', highlight: '#c5cbd8', accent: '#878ea1',
+  pattern: 'bands', material: 'titan', finish: 'satin', angle: -20, scale: 1.35, width: .38,
+};
+const foilCache = new Map();
+
+async function paintFoil(skin, resolution) {
+  const { base, color, highlight, accent } = skin;
+  const width = resolution;
+  const height = Math.round(width * .53);
+  const ctx = canvas(width, height).getContext('2d');
+  const bounds = { left: 0, top: 0, width, height };
+
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalAlpha = .47;
+  drawTexture(ctx, bounds, skin);
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  ctx.translate(width * .5, height * .51);
+  ctx.rotate((-26 + (skin.angle || 0) * .22) * Math.PI / 180);
+  const radius = Math.hypot(width, height);
+  const foil = ctx.createLinearGradient(0, -height * .65, 0, height * .78);
+  foil.addColorStop(0, base + 'ea');
+  foil.addColorStop(.24, color + '62');
+  foil.addColorStop(.27, accent + '92');
+  foil.addColorStop(.43, color + '30');
+  foil.addColorStop(.46, highlight + '8a');
+  foil.addColorStop(.61, accent + '80');
+  foil.addColorStop(.63, base + 'd8');
+  foil.addColorStop(.81, color + '51');
+  foil.addColorStop(1, base + 'fe');
+  ctx.fillStyle = foil;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+
+  const atlas = await materialAtlas();
+  if (atlas) drawMaterial(ctx, atlas, bounds, materials[skin.material]);
+
+  const glow = ctx.createRadialGradient(width * .66, height * .48, 0, width * .66, height * .48, width * .7);
+  glow.addColorStop(0, highlight + '42');
+  glow.addColorStop(.32, color + '08');
+  glow.addColorStop(.78, '#0a0a14ad');
+  glow.addColorStop(1, '#0a0a14da');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+  return ctx.canvas.toDataURL('image/webp', .89);
+}
+
+export function cardFoilSource(id, resolution = 900) {
+  const skin = skinDefinition(id) || defaultFoil;
+  return cached(foilCache, skin.id + '\n' + resolution, 120, () =>
+    paintFoil(skin, resolution).catch(() => ''));
+}
+
+async function paintWeapon(source, skin, resolution) {
   const [base, atlas] = await Promise.all([
-    cached(sourceCache, resolution + '\n' + source, 8, () => surface(source, resolution)),
-    materialAtlas(),
+    cached(sourceCache, resolution + '\n' + source, 16, () => surface(source, resolution)),
+    skin ? materialAtlas() : null,
   ]);
   const { width, height, pixels, bounds } = base;
   if (!bounds) return source;
   const output = canvas(width, height);
   const ctx = output.getContext('2d', { willReadFrequently: true });
-  drawTexture(ctx, bounds, skin);
-  if (atlas) drawMaterial(ctx, atlas, bounds, materials[skin.material]);
-  const color = ctx.getImageData(0, 0, width, height).data;
-  const result = new Uint8ClampedArray(pixels.data);
-  const { pigment, reflect, emission } = finishes[skin.finish];
-  for (let index = 0; index < result.length; index += 4) {
-    if (result[index + 3] === 0 || color[index + 3] === 0) continue;
-    const light = (result[index] * .2126 + result[index + 1] * .7152 + result[index + 2] * .0722) / 255;
-    const paintLight = Math.max(color[index], color[index + 1], color[index + 2]) / 255;
-    const shade = .26 + 1.03 * Math.pow(light, .59) + emission * Math.pow(paintLight, 2);
-    const reflection = reflect * Math.pow(Math.max(0, light - .30), 1.4);
-    const coverage = pigment * (.64 + .36 * Math.min(1, light * 4)) * color[index + 3] / 255;
-    for (let channel = 0; channel < 3; channel++) {
-      const tone = color[index + channel] * shade + reflection;
-      result[index + channel] += (tone - result[index + channel]) * coverage;
+  if (skin) {
+    drawTexture(ctx, bounds, skin);
+    if (atlas) drawMaterial(ctx, atlas, bounds, materials[skin.material]);
+  }
+  const coat = skin && ctx.getImageData(0, 0, width, height).data;
+  const original = pixels.data;
+  const result = new Uint8ClampedArray(original);
+  const lighting = new Float32Array(width * height);
+  for (let index = 0; index < lighting.length; index++) {
+    const pixel = index * 4;
+    lighting[index] = (original[pixel] * .2126 + original[pixel + 1] * .7152 + original[pixel + 2] * .0722) / 255;
+  }
+  const { pigment, reflect, emission } = skin ? finishes[skin.finish] : { pigment: 0, reflect: 30, emission: 0 };
+  for (let y = bounds.top; y < bounds.top + bounds.height; y++) {
+    const keyLight = 1.02 + .20 * (1 - (y - bounds.top) / bounds.height);
+    for (let x = bounds.left; x < bounds.left + bounds.width; x++) {
+      const index = y * width + x;
+      const pixel = index * 4;
+      if (!original[pixel + 3]) continue;
+      const light = lighting[index];
+      const above = y > 0 && original[pixel - width * 4 + 3] > 96 ? lighting[index - width] : light;
+      const below = y + 1 < height && original[pixel + width * 4 + 3] > 96 ? lighting[index + width] : light;
+      const detail = (light - (above + below) / 2) * 55;
+      const specular = reflect * Math.max(0, light - .20) ** 1.5;
+      const bright = coat ? Math.max(coat[pixel], coat[pixel + 1], coat[pixel + 2]) / 255 : 0;
+      const shade = .38 + 1.02 * light ** .62 + emission * bright ** 2;
+      const coverage = coat ? pigment * (.67 + .33 * Math.min(1, light * 4)) * coat[pixel + 3] / 255 : 0;
+      for (let channel = 0; channel < 3; channel++) {
+        const unpainted = original[pixel + channel] * keyLight + detail + specular;
+        const painted = coat ? coat[pixel + channel] * shade * keyLight + detail + specular : unpainted;
+        result[pixel + channel] = unpainted + (painted - unpainted) * coverage;
+      }
     }
   }
   ctx.putImageData(new ImageData(result, width, height), 0, 0);
-  return output.toDataURL('image/webp', .93);
+
+  const margin = Math.ceil(Math.max(bounds.width, bounds.height) * .022);
+  const framed = canvas(bounds.width + margin * 2, bounds.height + margin * 2);
+  framed.getContext('2d').drawImage(output, margin - bounds.left, margin - bounds.top);
+  return framed.toDataURL('image/webp', .95);
 }
 
 export function skinnedImageSource(source, id, resolution = 1100) {
+  if (!source) return Promise.resolve(source);
   const skin = skinDefinition(id);
-  if (!source || !skin) return Promise.resolve(source);
-  const key = id + '\n' + resolution + '\n' + source;
-  return cached(renderCache, key, 40, () => paintSkin(source, skin, resolution).catch(() => source));
+  const key = (skin?.id || '') + '\n' + resolution + '\n' + source;
+  return cached(renderCache, key, 72, () => paintWeapon(source, skin, resolution).catch(() => source));
 }
 
-const seenImages = new WeakSet();
+const rendered = new WeakMap();
 const observers = new WeakMap();
 
-function setSkinImage(img, resolution) {
-  if (seenImages.has(img)) return;
-  seenImages.add(img);
-  const source = img.getAttribute('src');
-  skinnedImageSource(source, img.dataset.weaponSkin, resolution).then((result) => {
-    if (result !== source && img.isConnected && img.getAttribute('src') === source) {
-      img.src = result;
-      img.dataset.skinRendered = '';
+function renderSurface(node, resolution) {
+  if (node.matches('img')) {
+    const source = node.getAttribute('src');
+    if (!source || rendered.has(node)) return;
+    rendered.set(node, source);
+    skinnedImageSource(source, node.dataset.weaponSkin, resolution).then((result) => {
+      if (result !== source && node.isConnected && node.getAttribute('src') === source) {
+        node.src = result;
+        node.dataset.skinRendered = '';
+      }
+    });
+    return;
+  }
+  const id = node.dataset.skinFoil;
+  if (rendered.get(node) === id) return;
+  rendered.set(node, id);
+  cardFoilSource(id).then(result => {
+    if (result && node.isConnected && node.dataset.skinFoil === id) {
+      node.style.setProperty('--foil-image', 'url("' + result + '")');
     }
   });
 }
@@ -637,19 +725,20 @@ function setSkinImage(img, resolution) {
 export function renderWeaponSkins(root, lazy = false, resolution = 1100) {
   if (!root) return;
   observers.get(root)?.disconnect();
-  const images = root.querySelectorAll('img[data-weapon-skin]');
-  if (!images.length) return;
+  const nodes = root.querySelectorAll('img[data-weapon-skin], [data-skin-foil]');
+  if (root.matches?.('[data-skin-foil]')) renderSurface(root, resolution);
+  if (!nodes.length) return;
   if (!lazy || typeof IntersectionObserver !== 'function') {
-    images.forEach(image => setSkinImage(image, resolution));
+    nodes.forEach(node => renderSurface(node, resolution));
     return;
   }
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       observer.unobserve(entry.target);
-      setSkinImage(entry.target, resolution);
+      renderSurface(entry.target, resolution);
     }
   }, { rootMargin: '240px' });
   observers.set(root, observer);
-  for (const image of images) if (!seenImages.has(image)) observer.observe(image);
+  for (const node of nodes) if (!rendered.has(node)) observer.observe(node);
 }

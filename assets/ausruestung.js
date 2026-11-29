@@ -23,6 +23,7 @@ const GEAR_NAMES = {
   field: 'Feldaufrüstung',
   ammo: 'Munitions-Mod',
   cola: 'Extra-Cola',
+  wildcard: 'Wildcard',
 };
 
 const GEAR_VISUALS = [
@@ -181,7 +182,7 @@ function gearLabelMarkup(key, name) {
   return html(gearLabel(key, name))
     .replace(/Schnappschussgranate/g, 'Schnappschuss<wbr>granate')
     .replace(/Erschütterungsgranate/g, 'Erschütterungs<wbr>granate')
-    .replace(/Herzschlagsensor/g, 'Herzschlags<wbr>sensor')
+    .replace(/Herzschlagsensor/g, 'Herzschlag<wbr>sensor')
     .replace(/Bombenkommando/g, 'Bomben<wbr>kommando')
     .replace(/Stacheldrahtfalle/g, 'Stacheldraht<wbr>falle');
 }
