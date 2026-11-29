@@ -447,6 +447,7 @@ body.app-interface {
 .ad-slides {
   display: grid;
   min-width: 0;
+  isolation: isolate;
 }
 
 #appAdvertising .ad-slides > .ad-card {
@@ -459,17 +460,15 @@ body.app-interface {
 #appAdvertising .ad-slides > .ad-card[hidden] {
   display: block !important;
   visibility: hidden;
+  pointer-events: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  #appAdvertising .ad-slides > .ad-card:not([hidden]) {
-    animation: ad-appear 200ms ease-out;
-  }
+#appAdvertising .ad-slides > .ad-card:not([hidden]) {
+  z-index: 1;
+}
 
-  @keyframes ad-appear {
-    from { opacity: .65; }
-    to { opacity: 1; }
-  }
+#appAdvertising .ad-slides > .ad-outgoing[hidden] {
+  visibility: visible;
 }
 
 .ad-controls {

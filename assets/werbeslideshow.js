@@ -1,10 +1,11 @@
 import { BANNER_HEIGHT, BANNER_WIDTH } from './mw4-inhalte.js';
 
-const SLIDE_TIME = 7_000;
+const SLIDE_TIME = 3_000;
+const CROSSFADE_TIME = 550;
 
 function adMarkup(ad, escape) {
   const banner = ad.img ? '<img class="ad-banner" src="' + escape(ad.img) + '" alt="' + escape(ad.title) +
-    '" width="' + BANNER_WIDTH + '" height="' + BANNER_HEIGHT + '" loading="lazy">' : '';
+    '" width="' + BANNER_WIDTH + '" height="' + BANNER_HEIGHT + '" loading="lazy" decoding="async">' : '';
   const link = /^https:\/\/[^\s"<>]+$/.test(ad.url || '') ?
     ' href="' + escape(ad.url) + '" target="_blank" rel="noopener noreferrer sponsored"' : '';
   const media = banner && link ? '<a class="ad-banner-link"' + link + '>' + banner + '</a>' : banner;
@@ -15,12 +16,15 @@ function adMarkup(ad, escape) {
 }
 
 export function createAdCarousel(area, escape) {
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let ads = [];
   let slides = [];
   let index = 0;
   let active = false;
   let playing = true;
   let timer;
+  let fade;
+  let outgoing;
 
   function canRotate() {
     const focused = document.activeElement;
@@ -37,12 +41,45 @@ export function createAdCarousel(area, escape) {
     }, SLIDE_TIME);
   }
 
+  function preloadNeighbors() {
+    if (!active || slides.length < 2) return;
+    for (const offset of [-1, 1]) {
+      const neighbor = slides[(index + offset + slides.length) % slides.length];
+      const image = neighbor.querySelector('.ad-banner[loading="lazy"]');
+      if (!image) continue;
+      image.loading = 'eager';
+      image.decode().catch(() => {});
+    }
+  }
+
+  function finishFade() {
+    fade?.cancel();
+    outgoing?.classList.remove('ad-outgoing');
+    fade = outgoing = undefined;
+  }
+
   function show(nextIndex) {
+    const previous = slides[index];
     index = (nextIndex + slides.length) % slides.length;
+    const current = slides[index];
+    finishFade();
     slides.forEach((slide, position) => {
       slide.hidden = position !== index;
       slide.inert = slide.hidden;
     });
+    if (active && previous !== current && !document.hidden && !reducedMotion.matches && current.animate) {
+      outgoing = previous;
+      outgoing.classList.add('ad-outgoing');
+      const animation = current.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: CROSSFADE_TIME,
+        easing: 'cubic-bezier(.4, 0, .2, 1)',
+      });
+      fade = animation;
+      animation.onfinish = () => {
+        if (fade === animation) finishFade();
+      };
+    }
+    preloadNeighbors();
     const position = area.querySelector('.ad-position');
     if (position) position.textContent = 'Anzeige ' + (index + 1) + ' von ' + slides.length;
   }
@@ -71,13 +108,18 @@ export function createAdCarousel(area, escape) {
 
   area.addEventListener('focusin', schedule);
   area.addEventListener('focusout', () => queueMicrotask(schedule));
-  document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) finishFade();
+    schedule();
+  });
+  reducedMotion.addEventListener('change', finishFade);
 
   return (nextAds, isActive) => {
     const unchanged = nextAds.length === ads.length && nextAds.every((ad, position) =>
       ['id', 'img', 'url', 'title', 'text'].every(key => ad[key] === ads[position][key]));
     if (unchanged && active === isActive) return;
     active = isActive;
+    if (!active || !unchanged) finishFade();
     if (!unchanged) {
       const previousId = ads[index]?.id;
       const previousIndex = previousId == null ? -1 : nextAds.findIndex(ad => ad.id === previousId);
@@ -95,7 +137,7 @@ export function createAdCarousel(area, escape) {
         show(index);
         paintPlayback();
       }
-    }
+    } else preloadNeighbors();
     schedule();
   };
 }
