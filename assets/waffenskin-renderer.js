@@ -655,13 +655,32 @@ async function paintWeapon(source, skin, resolution) {
   const original = pixels.data;
   const result = new Uint8ClampedArray(original);
   const lighting = new Float32Array(width * height);
+  const histogram = new Uint32Array(256);
+  let opaquePixels = 0;
   for (let index = 0; index < lighting.length; index++) {
     const pixel = index * 4;
-    lighting[index] = (original[pixel] * .2126 + original[pixel + 1] * .7152 + original[pixel + 2] * .0722) / 255;
+    const intensity = original[pixel] * .2126 + original[pixel + 1] * .7152 + original[pixel + 2] * .0722;
+    lighting[index] = intensity / 255;
+    if (original[pixel + 3] > 200) {
+      histogram[Math.round(intensity)]++;
+      opaquePixels++;
+    }
   }
-  const { pigment, reflect, emission } = skin ? finishes[skin.finish] : { pigment: 0, reflect: 30, emission: 0 };
+  const percentile = (fraction) => {
+    const target = opaquePixels * fraction;
+    let total = 0;
+    for (let bin = 0; bin < histogram.length; bin++) {
+      total += histogram[bin];
+      if (total >= target) return bin / 255;
+    }
+    return 1;
+  };
+  const black = percentile(.08);
+  const range = Math.max(.24, percentile(.94) - black);
+  const { pigment, reflect, emission } = skin ? finishes[skin.finish] : { pigment: 0, reflect: 38, emission: 0 };
+
   for (let y = bounds.top; y < bounds.top + bounds.height; y++) {
-    const keyLight = 1.02 + .20 * (1 - (y - bounds.top) / bounds.height);
+    const keyLight = .97 + .13 * (1 - (y - bounds.top) / bounds.height);
     for (let x = bounds.left; x < bounds.left + bounds.width; x++) {
       const index = y * width + x;
       const pixel = index * 4;
@@ -669,15 +688,18 @@ async function paintWeapon(source, skin, resolution) {
       const light = lighting[index];
       const above = y > 0 && original[pixel - width * 4 + 3] > 96 ? lighting[index - width] : light;
       const below = y + 1 < height && original[pixel + width * 4 + 3] > 96 ? lighting[index + width] : light;
-      const detail = (light - (above + below) / 2) * 55;
-      const specular = reflect * Math.max(0, light - .20) ** 1.5;
-      const bright = coat ? Math.max(coat[pixel], coat[pixel + 1], coat[pixel + 2]) / 255 : 0;
-      const shade = .38 + 1.02 * light ** .62 + emission * bright ** 2;
-      const coverage = coat ? pigment * (.67 + .33 * Math.min(1, light * 4)) * coat[pixel + 3] / 255 : 0;
+      const left = x > 0 && original[pixel - 1] > 96 ? lighting[index - 1] : light;
+      const right = x + 1 < width && original[pixel + 7] > 96 ? lighting[index + 1] : light;
+      const detail = Math.max(-23, Math.min(23, (light - (above + below + left + right) / 4) * 102));
+      const tone = Math.max(0, Math.min(1, (light - black) / range));
+      const bevel = Math.max(0, (below - above) + (right - left) * .36) * 18;
+      const glint = Math.max(0, tone - .55) ** 2 * (reflect + 30) * 1.6 + bevel;
+      const coverage = coat ? pigment * (.46 + .24 * tone) * coat[pixel + 3] / 255 : 0;
+      const shade = .18 + .72 * tone + emission * .19;
       for (let channel = 0; channel < 3; channel++) {
-        const unpainted = original[pixel + channel] * keyLight + detail + specular;
-        const painted = coat ? coat[pixel + channel] * shade * keyLight + detail + specular : unpainted;
-        result[pixel + channel] = unpainted + (painted - unpainted) * coverage;
+        const source = original[pixel + channel] * keyLight;
+        const colored = coat ? coat[pixel + channel] * shade : source;
+        result[pixel + channel] = source + (colored - source) * coverage + detail + glint;
       }
     }
   }

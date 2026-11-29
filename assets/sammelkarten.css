@@ -643,3 +643,45 @@ body.app-interface {
     grid-column: 1/-1;
   }
 }
+
+@media (min-width: 880px) {
+  .collectible-grid.is-single, #view-builder .build-weapons.single-weapon {
+    max-width: none;
+  }
+
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas:
+      "masthead masthead"
+      "name name"
+      "picture details";
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-masthead {
+    grid-area: masthead;
+  }
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-name {
+    grid-area: name;
+    margin-bottom: 0;
+  }
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-art {
+    grid-area: picture;
+    align-content: center;
+    padding-top: 10px;
+    min-height: clamp(255px, 25vw, 375px);
+  }
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-picture {
+    align-self: center;
+    height: clamp(190px, 21vw, 315px);
+  }
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-details {
+    grid-area: details;
+    padding: clamp(14px, 1.6vw, 24px);
+    border-left: 1px solid var(--card-line);
+  }
+  :is(.collectible-grid.is-single, .build-weapons.single-weapon) .collectible-parts dd {
+    font-size: clamp(16px, 1.45vw, 21px);
+  }
+}
