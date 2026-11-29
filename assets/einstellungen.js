@@ -2,9 +2,9 @@ import { el, html, serverGet } from './app.js';
 import { settingsImageExport } from './einstellungen-bild.js?v=mw4-community-20261126';
 import { settingExplanation } from './einstellungen-hilfe.js';
 import { COPY, MENUS, PC_SOURCES, PERSONAL_FIELDS, groupName, settingValue } from './einstellungen-texte.js';
+import { appLanguage, preferredLanguage, SETTINGS_LANGUAGE_KEY as LANGUAGE_KEY } from './app-sprache.js';
 
 const HARDWARE_KEY = 'eupdate_mw4_hardware_v1';
-const LANGUAGE_KEY = 'eupdate_mw4_language_v1';
 const ICONS = {
   controller: '<path d="M7.5 8h9c2.4 0 3.7 2.1 4.4 4.4l.7 2.7c.6 2.4-1.6 3.8-3.3 2.5L15 15H9l-3.3 2.6c-1.7 1.3-3.9-.1-3.3-2.5l.7-2.7C3.8 10.1 5.1 8 7.5 8Z"/><path d="M7.7 10.2v4m-2-2h4m6.1-.4h.1m2 1.6h.1"/>',
   'mouse-keyboard': '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.2m3 0h.2m3 0h.2m3 0h.2m3 0h.2M6 14h.2M10 14h4m4 0h.2"/>',
@@ -16,8 +16,8 @@ const CHEVRON = '<span class="settings-chevron" aria-hidden="true"></span>';
 const categoryFor = (id) => id === 'accessibility' ? 'interface-hud' : id;
 const searchable = (value) => value.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss');
 
-let language = 'de';
-let copy = COPY.de;
+let language = appLanguage;
+let copy = COPY[language];
 let germanCopy = {};
 let hardware = {};
 let hardwarePersisted = true;
@@ -38,8 +38,8 @@ function personalField(id) {
 }
 
 function restorePreferences() {
+  language = preferredLanguage(LANGUAGE_KEY);
   try {
-    if (localStorage.getItem(LANGUAGE_KEY) === 'en') language = 'en';
     const saved = JSON.parse(localStorage.getItem(HARDWARE_KEY) || '{}');
     hardware = Object.fromEntries(Object.keys(PERSONAL_FIELDS)
       .filter((id) => typeof saved?.[id] === 'string')

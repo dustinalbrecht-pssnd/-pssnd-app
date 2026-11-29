@@ -57,7 +57,7 @@ import {
 } from './ausruestung.js';
 import { avatar, rankPlace, redrawFeed } from './ranking.js';
 import { loadoutWeaponSeasons, seasonLabel, weaponSeason } from './season.js';
-import { distanceOptions, loadoutWeaponProfiles, WEAPON_DISTANCES, WEAPON_HINT_LENGTH, weaponProfile } from './waffenprofil.js';
+import { distanceName, distanceOptions, loadoutWeaponProfiles, WEAPON_HINT_LENGTH, weaponProfile } from './waffenprofil.js';
 import { weaponCheck } from './waffencheck.js';
 import { inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { generatedLoadoutTitle, ownLoadoutTitle } from './loadout-gestaltung.js';
@@ -66,6 +66,7 @@ import { chooseWeaponSkin } from './waffenskin-dialog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 import { renderPrivateLoadoutControls } from './private-loadouts.js';
 import { collectibleCard } from './sammelkarten.js';
+import { appLanguage, label, text } from './app-sprache.js';
 
 function setGame(game) {
   if (!GAME[game]) return;
@@ -87,7 +88,10 @@ function setMode(mode) {
 let arsenalMode = false;
 
 function weaponPickerTools() {
-  return '<div class="weapon-picker-tools"><input id="pickSearch" class="field search" type="search" aria-label="Waffe suchen" placeholder="Waffe suchen …" autocomplete="off"><div id="pickClasses" class="class-row" role="group" aria-label="Waffenklassen"></div><p id="pickResultCount" class="picker-result-count" aria-live="polite"></p></div>';
+  const search = text('Waffe suchen', 'Search weapons');
+  return '<div class="weapon-picker-tools"><input id="pickSearch" class="field search" type="search" aria-label="' + search +
+    '" placeholder="' + search + ' …" autocomplete="off"><div id="pickClasses" class="class-row" role="group" aria-label="' +
+    text('Waffenklassen', 'Weapon classes') + '"></div><p id="pickResultCount" class="picker-result-count" aria-live="polite"></p></div>';
 }
 
 function openPicker(slot) {
@@ -96,7 +100,7 @@ function openPicker(slot) {
   picker.category = 'all';
   modal(
     head(
-      slot === 'primary' ? 'Primärwaffe wählen' : 'Zweitwaffe wählen',
+      slot === 'primary' ? text('Primärwaffe wählen', 'Choose primary weapon') : text('Zweitwaffe wählen', 'Choose secondary weapon'),
       GAME[state.game] + ' · ' + MODE[state.mode],
     ) +
       weaponPickerTools() +
@@ -111,8 +115,9 @@ function openArsenal() {
   picker.slot = setupSlots(build().setupType)[0];
   picker.category = 'all';
   modal(
-    head('Waffenübersicht', MODE[state.mode]) +
-      '<p class="arsenal-note">Waffe antippen und direkt ins Loadout übernehmen.</p>' +
+    head(label('Waffenübersicht'), MODE[state.mode]) +
+      '<p class="arsenal-note">' + text('Waffe antippen und direkt ins Loadout übernehmen.',
+        'Tap a weapon to add it to your loadout.') + '</p>' +
       weaponPickerTools() +
       '<div id="pickResults" class="weapon-options arsenal-options"></div>',
     'weapons',
@@ -126,7 +131,7 @@ function renderPicker() {
   const list = candidates(arsenalMode && bothSlots ? 'secondary' : picker.slot),
     classes = [...new Set(list.map((w) => w.cls))];
   if (arsenalMode) {
-    el('modalBody').querySelector('.dialog-head p').textContent = MODE[state.mode] + ' · ' + list.length + ' Waffen';
+    el('modalBody').querySelector('.dialog-head p').textContent = MODE[state.mode] + ' · ' + list.length + ' ' + label('Waffen');
   }
   el('pickClasses').innerHTML = ['all', ...classes]
     .map(
@@ -138,7 +143,7 @@ function renderPicker() {
         '" class="' +
         (cls === picker.category ? 'active' : '') +
         '">' +
-        (cls === 'all' ? 'Alle' : CLASS[cls].split(' · ')[0]) +
+        (cls === 'all' ? label('Alle') : label(CLASS[cls]).split(' · ')[0]) +
         '<span>' +
         list.filter((w) => cls === 'all' || w.cls === cls).length +
         '</span></button>',
@@ -151,7 +156,8 @@ function renderPicker() {
         Object.values(weaponNames(w)).some((name) => name.toLocaleLowerCase('de').includes(term)),
     );
   el('pickResultCount').textContent =
-    found.length + ' von ' + list.length + ' Waffen' + (term ? ' · Suche: ' + el('pickSearch').value : '');
+    found.length + text(' von ', ' of ') + list.length + ' ' + label('Waffen') +
+    (term ? text(' · Suche: ', ' · Search: ') + el('pickSearch').value : '');
   el('pickResults').innerHTML = found.length
     ? found
         .map((w) => {
@@ -174,19 +180,21 @@ function renderPicker() {
             '</span><span class="weapon-option-meta"><b class="weapon-name">' +
             html(weaponNames(w)[attachmentLanguage]) +
             '</b><small>' +
-            html(CLASS[w.cls]) +
-            (w.announcedOnly ? ' · offiziell erwähnt' : w.limited ? ' · Beta eingeschränkt' : '') +
+            html(label(CLASS[w.cls])) +
+            (w.announcedOnly ? text(' · offiziell erwähnt', ' · officially mentioned') :
+              w.limited ? text(' · Beta eingeschränkt', ' · restricted in beta') : '') +
             '</small><em>' +
             (selected
-              ? 'Im Loadout ✓'
+              ? text('Im Loadout ✓', 'In your loadout ✓')
               : slot === 'primary'
-                ? 'Primärwaffe wählen →'
-                : 'Sekundärwaffe wählen →') +
+                ? text('Primärwaffe wählen →', 'Choose as primary →')
+                : text('Sekundärwaffe wählen →', 'Choose as secondary →')) +
             '</em></span></button>'
           );
         })
         .join('')
-    : '<div class="picker-empty"><b>Keine Waffe gefunden.</b><p>Versuche einen anderen Namen oder eine andere Waffenklasse.</p></div>';
+    : '<div class="picker-empty"><b>' + text('Keine Waffe gefunden.', 'No weapons found.') + '</b><p>' +
+      text('Versuche einen anderen Namen oder eine andere Waffenklasse.', 'Try another name or weapon class.') + '</p></div>';
   renderWeaponSkins(el('pickResults'), true, 480);
 }
 
@@ -280,7 +288,7 @@ function importLoadout(x, selectedId) {
   save();
   renderBuilder();
   navigate('builder');
-  toast('Setup übernommen ✓');
+  toast(text('Setup übernommen ✓', 'Setup copied ✓'));
 }
 
 function payload() {
@@ -349,34 +357,35 @@ function renderWeaponCards(b) {
   const active = setupSlots(b.setupType);
   container.classList.toggle('single-weapon', active.length === 1);
   const slots = [
-    ['primary', 'Primärwaffe', 'der Primärwaffe'],
-    ['secondary', 'Sekundärwaffe', 'der Sekundärwaffe'],
+    ['primary', text('der Primärwaffe', 'for primary weapon')],
+    ['secondary', text('der Sekundärwaffe', 'for secondary weapon')],
   ];
   if (!container.querySelector('[data-build-weapon]')) {
-    container.innerHTML = slots.map(([slot, label, seasonFor]) => `
+    const hintLabel = text('Waffenhinweis', 'Weapon tip');
+    container.innerHTML = slots.map(([slot, seasonFor]) => `
       <article class="build-weapon-editor" data-build-weapon="${slot}" aria-labelledby="${slot}WeaponName">
         <div class="build-collectible"></div>
         <div class="build-weapon-actions">
-          <button type="button" class="ghost-btn" data-pick="${slot}">Waffe ändern</button>
-          <button type="button" class="ghost-btn build-skin-trigger" data-pick-skin="${slot}" aria-haspopup="dialog">Skin wählen</button>
+          <button type="button" class="ghost-btn" data-pick="${slot}">${text('Waffe ändern', 'Change weapon')}</button>
+          <button type="button" class="ghost-btn build-skin-trigger" data-pick-skin="${slot}" aria-haspopup="dialog">${label('Skin wählen')}</button>
           <button type="button" class="ghost-btn" data-attach="${slot}">
-            Aufsätze bearbeiten <span class="build-attachment-count"></span>
+            ${text('Aufsätze bearbeiten', 'Edit attachments')} <span class="build-attachment-count"></span>
           </button>
         </div>
         <div class="build-weapon-profile">
           <label class="weapon-season-field">
-            <span>Waffen-Season</span>
+            <span>${label('Waffen-Season')}</span>
             <input type="number" data-weapon-season="${slot}" min="0" max="9007199254740991"
-              step="1" inputmode="numeric" aria-label="Waffen-Season ${seasonFor}"
-              aria-describedby="weaponSeasonHint" placeholder="z. B. 1">
+              step="1" inputmode="numeric" aria-label="${label('Waffen-Season')} ${seasonFor}"
+              aria-describedby="weaponSeasonHint" placeholder="${text('z. B. 1', 'e.g. 1')}">
           </label>
-          <label><span>Einsatzdistanz</span><select data-weapon-distance="${slot}" aria-label="Einsatzdistanz ${seasonFor}">
-            ${distanceOptions('Distanz wählen')}
+          <label><span>${label('Einsatzdistanz')}</span><select data-weapon-distance="${slot}" aria-label="${label('Einsatzdistanz')} ${seasonFor}">
+            ${distanceOptions(text('Distanz wählen', 'Choose range'), '', appLanguage)}
           </select></label>
-          <label><span>Waffenhinweis <small>optional</small></span>
-            <input data-weapon-hint="${slot}" maxlength="${WEAPON_HINT_LENGTH}" aria-label="Waffenhinweis ${seasonFor}" placeholder="z. B. Schnelles Zielen">
+          <label><span>${hintLabel} <small>optional</small></span>
+            <input data-weapon-hint="${slot}" maxlength="${WEAPON_HINT_LENGTH}" aria-label="${hintLabel} ${seasonFor}" placeholder="${text('z. B. Schnelles Zielen', 'e.g. Fast aiming')}">
           </label>
-          <button class="ghost-btn weapon-check-action" type="button" data-weapon-check="${slot}">Waffe prüfen</button>
+          <button class="ghost-btn weapon-check-action" type="button" data-weapon-check="${slot}">${text('Waffe prüfen', 'Check weapon')}</button>
         </div>
       </article>
     `).join('');
@@ -455,9 +464,9 @@ function renderWeaponCheck({ panel, target, slot, source }) {
   };
   const result = weaponCheck(source, target, current.map(part => normalize(part) || part),
     resolveParts, part => Boolean(planAttachmentChange(current, part).parts));
-  const context = MODE[target.mode] + ' · ' + seasonLabel(target.season) + ' · ' + WEAPON_DISTANCES[target.distance];
+  const context = MODE[target.mode] + ' · ' + seasonLabel(target.season) + ' · ' + distanceName(target.distance, appLanguage);
   if (!result.count) {
-    panel.innerHTML = '<p class="weapon-check-context">' + html(context) + '</p><p>Für diese Waffe und Einsatzdistanz fehlen noch vergleichbare veröffentlichte Builds.</p>';
+    panel.innerHTML = '<p class="weapon-check-context">' + html(context) + '</p><p>' + text('Für diese Waffe und Einsatzdistanz fehlen noch vergleichbare veröffentlichte Builds.', 'There are no comparable published builds for this weapon and range yet.') + '</p>';
     return;
   }
   const tips = result.suggestions.map(({ part, count, current, currentCount }) => {
@@ -470,7 +479,7 @@ function renderWeaponCheck({ panel, target, slot, source }) {
     const slot = current ? label + ' · Ersetzt ' + attachmentName(current) : label;
     return '<article class="weapon-check-tip"><div><small>' + html(slot) + '</small><h3>' + html(title) +
       '</h3><p>' + html(reason) + '</p></div><button type="button" class="ghost-btn" data-apply-check-part="' +
-      html(part.id) + '">Aufsatz übernehmen</button></article>';
+      html(part.id) + '">' + text('Aufsatz übernehmen', 'Equip attachment') + '</button></article>';
   });
   const combo = result.combination.count > 1
     ? '<p class="fine-print">Die am stärksten unterstützte Kombination wird in ' + result.combination.count + ' dieser Builds gespielt.</p>' : '';
@@ -486,11 +495,11 @@ async function openWeaponCheck(slot) {
   if (!availableInMode(w, state.mode)) return;
   const distance = weaponProfile(build(), w.id).distance;
   if (!distance) {
-    toast('Wähle zuerst die Einsatzdistanz der Waffe.');
+    toast(text('Wähle zuerst die Einsatzdistanz der Waffe.', 'Choose the effective range first.'));
     document.querySelector('[data-weapon-distance="' + slot + '"]')?.focus();
     return;
   }
-  modal(head('Waffencheck', weaponNames(w)[attachmentLanguage]) + '<div id="weaponCheckResult" aria-live="polite"><p>Passende Builds werden verglichen …</p></div>');
+  modal(head(label('Waffencheck'), weaponNames(w)[attachmentLanguage]) + '<div id="weaponCheckResult" aria-live="polite"><p>' + text('Passende Builds werden verglichen …', 'Comparing matching builds …') + '</p></div>');
   const panel = el('weaponCheckResult');
   const target = { game: state.game, mode: state.mode, weaponId: w.id, distance };
   currentWeaponCheck = null;
@@ -498,7 +507,7 @@ async function openWeaponCheck(slot) {
     const [config, published] = await Promise.all([serverGet('/api/config'), serverGet('/api/sets')]);
     if (panel !== el('weaponCheckResult') || el('modal').hidden) return;
     if (!Number.isSafeInteger(config.weaponCheckSeason) || config.weaponCheckSeason < 0) {
-      panel.textContent = 'Die aktive Season für den Waffencheck wird im Adminbereich festgelegt.';
+      panel.textContent = text('Die aktive Season für den Waffencheck wird im Adminbereich festgelegt.', 'The administrator sets the active season for weapon checks.');
       return;
     }
     target.season = config.weaponCheckSeason;
@@ -506,7 +515,7 @@ async function openWeaponCheck(slot) {
     currentWeaponCheck = { panel, target, slot, source };
     renderWeaponCheck(currentWeaponCheck);
   } catch {
-    if (panel === el('weaponCheckResult')) panel.textContent = 'Der Vergleich ist gerade nicht erreichbar. Versuche es gleich noch einmal.';
+    if (panel === el('weaponCheckResult')) panel.textContent = text('Der Vergleich ist gerade nicht erreichbar. Versuche es gleich noch einmal.', 'The comparison is unavailable. Try again in a moment.');
   }
 }
 
@@ -523,7 +532,7 @@ function applyWeaponCheckPart(id) {
   save();
   renderBuilder();
   renderWeaponCheck(check);
-  toast('Aufsatz übernommen ✓');
+  toast(text('Aufsatz übernommen ✓', 'Attachment equipped ✓'));
 }
 
 function updateTitlePlaceholder(draft) {
@@ -590,9 +599,10 @@ function renderBuilder() {
         <button type="button" class="equip-tile${key === 'wildcard' ? ' wildcard' : ''}" data-gear-pick="${html(key)}">
           <span class="equip-icon">${gearArtwork(key, value)}</span>
           <span class="equip-copy">
-            <small>${html(GEAR_NAMES[key])}</small>
+            <small>${html(label(GEAR_NAMES[key]))}</small>
             <b>${gearLabelMarkup(key, value)}</b>
-            ${unavailable ? '<small class="gear-original">Bisher: ' + gearLabelMarkup(key, previous) + ' · neu wählen</small>' : ''}
+            ${unavailable ? '<small class="gear-original">' + text('Bisher: ', 'Previous: ') + gearLabelMarkup(key, previous) +
+              text(' · neu wählen', ' · choose again') + '</small>' : ''}
           </span>
         </button>`;
     })
@@ -608,11 +618,12 @@ function renderBuilder() {
   el('openArsenal').title = candidates('secondary').length + ' Waffen für ' + MODE[mode] + ' ansehen';
   el('dmzLootPanel').hidden = !(g === 'mw4' && mode === 'dmz');
   el('dmzLootPanel').innerHTML =
-    '<span class="eyebrow">DMZ · HERKUNFT DER WAFFE</span><div class="mode-tabs"><button data-dmz-loot="0" class="' +
+    '<span class="eyebrow">' + text('DMZ · HERKUNFT DER WAFFE', 'DMZ · WEAPON SOURCE') +
+    '</span><div class="mode-tabs"><button data-dmz-loot="0" class="' +
     (!b.dmzLoot ? 'active' : '') +
     '">Gunsmith · 5</button><button data-dmz-loot="1" class="' +
     (b.dmzLoot ? 'active' : '') +
-    '">Gefunden · bis 8</button></div>';
+    '">' + text('Gefunden · bis 8', 'Looted · up to 8') + '</button></div>';
 }
 
 function builderGearSlots(b) {
@@ -628,10 +639,12 @@ function pickGear(key) {
   const current = buildGearValue(build().gear, key, options);
   modal(
     head(
-      GEAR_NAMES[key] + ' wählen',
+      text(GEAR_NAMES[key] + ' wählen', 'Choose ' + label(GEAR_NAMES[key]).toLowerCase()),
       key === 'wildcard'
-        ? 'Revolverheld: 8 statt 5 Aufsätze für die Primärwaffe.'
-        : 'Freigegebene Ausrüstung für ' + MODE[state.mode] + '. Deine Auswahl wird direkt übernommen.',
+        ? text('Revolverheld: 8 statt 5 Aufsätze für die Primärwaffe.',
+          'Gunfighter allows up to eight attachments on your primary weapon.')
+        : text('Freigegebene Ausrüstung für ' + MODE[state.mode] + '. Deine Auswahl wird direkt übernommen.',
+          'Equipment available in ' + MODE[state.mode] + '. Tap an item to equip it.'),
     ) +
       '<div class="choice-grid"' + (options.length >= 8 ? ' data-wide' : '') + '>' +
       (options.includes('Keine') ? options : [...options, ''])
@@ -708,7 +721,7 @@ function publish() {
     if (!validateDraft()) return;
     const draft = payload();
     if (draft.primary === draft.secondary) {
-      toast('Wähle zwei unterschiedliche Waffen.');
+      toast(text('Wähle zwei unterschiedliche Waffen.', 'Choose two different weapons.'));
       return;
     }
     notifyAdminBuilder('prepare', {
@@ -729,7 +742,7 @@ function publish() {
   }
   if (!validateDraft()) return;
   if (!['player', 'streamer'].includes(state.publisherType)) {
-    toast('Wähle zuerst Spieler oder Streamer.');
+    toast(text('Wähle zuerst Spieler oder Streamer.', 'Choose player or streamer first.'));
     navigate('builder');
     return;
   }
@@ -745,7 +758,7 @@ function publish() {
   const publishesDirectly = siteConfig.supportsDirectLoadoutPublishing === true;
   clearCrop();
   modal(
-    head('Veröffentlichen', ownLoadoutTitle(build()) || 'Dein Setup auf einen Blick') +
+    head(label('Veröffentlichen'), ownLoadoutTitle(build()) || text('Dein Setup auf einen Blick', 'Your setup at a glance')) +
       '<div class="publish-preview"><div class="preview-image weapon-stage">' +
       art(w, weaponSkin(build(), slots[0])) +
       '</div><span class="rank-tag">' +
@@ -760,31 +773,31 @@ function publish() {
       html(weapons) +
       ' · ' +
       storedParts(w).length +
-      ' Aufsätze</p></div>' +
-      '<form id="postForm" class="form-grid"><label class="wide">Dein Name<input id="postName" class="field" maxlength="35" required placeholder="Spielername" value="' +
+      ' ' + label('Aufsätze') + '</p></div>' +
+      '<form id="postForm" class="form-grid"><label class="wide">' + text('Dein Name', 'Your name') + '<input id="postName" class="field" maxlength="35" required placeholder="' + text('Spielername', 'Player name') + '" value="' +
       html(state.lastName || '') +
-      '"></label><label class="wide">Profilbild · optional<input id="postPhoto" class="field" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
+      '"></label><label class="wide">' + text('Profilbild · optional', 'Profile photo (optional)') + '<input id="postPhoto" class="field" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
       (state.profilePhoto
         ? '<div class="wide saved-avatar">' +
           avatar({ photo: state.profilePhoto, name: state.lastName }) +
-          '<span>Dein bisheriges Foto · neues Bild zum Ändern wählen</span></div>'
+          '<span>' + text('Dein bisheriges Foto · neues Bild zum Ändern wählen', 'Choose a new image to replace your current photo') + '</span></div>'
         : '') +
-      '<div class="wide" id="cropArea" hidden><div class="crop-box" id="cropBox"><img id="cropImage" alt="Dein Fotoausschnitt"></div><div class="crop-controls"><span>−</span><input type="range" id="cropZoom" min="1" max="3" step=".02" value="1" aria-label="Profilbild zoomen"><span>＋</span></div><p class="fine-print">Mit dem Finger verschieben und mit dem Regler zoomen.</p></div>' +
-      '<label class="wide">Dein kurzer Tipp<textarea id="postNote" class="field" maxlength="180" placeholder="Wann spielst du dieses Loadout?"></textarea></label>' +
+      '<div class="wide" id="cropArea" hidden><div class="crop-box" id="cropBox"><img id="cropImage" alt="' + text('Dein Fotoausschnitt', 'Photo crop') + '"></div><div class="crop-controls"><span>−</span><input type="range" id="cropZoom" min="1" max="3" step=".02" value="1" aria-label="' + text('Profilbild zoomen', 'Zoom profile photo') + '"><span>＋</span></div><p class="fine-print">' + text('Mit dem Finger verschieben und mit dem Regler zoomen.', 'Drag the photo to reposition it and use the slider to zoom.') + '</p></div>' +
+      '<label class="wide">' + text('Dein kurzer Tipp', 'Your tip') + '<textarea id="postNote" class="field" maxlength="180" placeholder="' + text('Wann spielst du dieses Loadout?', 'When do you use this loadout?') + '"></textarea></label>' +
       privacyConfirmation() +
       (local ? '' : publicationRules()) +
       (local
         ? ''
-        : '<label class="wide consent"><input type="checkbox" name="consent" required><span>Ich willige in die öffentliche Veröffentlichung meines Spielernamens, Loadouts, Tipps und optionalen Fotos ein. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.</span></label>') +
+        : '<label class="wide consent"><input type="checkbox" name="consent" required><span>' + text('Ich willige in die öffentliche Veröffentlichung meines Spielernamens, Loadouts, Tipps und optionalen Fotos ein. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.', 'I consent to the public display of my player name, loadout, tip and optional photo. I can withdraw consent or delete my post at any time through My posts or by contacting the operator.') + '</span></label>') +
       '<button class="primary-btn wide" type="submit">' +
-      (local ? 'Auf diesem Gerät veröffentlichen' : publishesDirectly ? 'Loadout veröffentlichen' : 'Ohne Konto zur Prüfung senden') +
+      (local ? text('Auf diesem Gerät veröffentlichen', 'Publish on this device') : publishesDirectly ? text('Loadout veröffentlichen', 'Publish loadout') : text('Ohne Konto zur Prüfung senden', 'Submit for review without an account')) +
       ' →</button></form>' +
       '<p class="fine-print">' +
       (local
-        ? 'Ein öffentlicher Beitrag für alle benötigt den Community-Server. Dieser Beitrag bleibt auf diesem Gerät.'
+        ? text('Ein öffentlicher Beitrag für alle benötigt den Community-Server. Dieser Beitrag bleibt auf diesem Gerät.', 'Public posting requires a connection to the community server. This post stays on this device.')
         : publishesDirectly
-          ? 'Dein Beitrag erscheint nach erfolgreicher Besucherprüfung direkt im Ranking.'
-          : 'Nach Prüfung erscheint dein Beitrag in der Rangliste.') +
+          ? text('Dein Beitrag erscheint nach erfolgreicher Besucherprüfung direkt im Ranking.', 'Your post appears in the ranking after visitor verification.')
+          : text('Nach Prüfung erscheint dein Beitrag in der Rangliste.', 'Your post appears in the ranking after review.')) +
       '</p>',
   );
   renderWeaponSkins(el('modalBody'));
@@ -831,14 +844,14 @@ async function postLoadout(e) {
   const btn = e.target.querySelector('button[type=submit]');
   if (btn.disabled) return;
   btn.disabled = true;
-  btn.textContent = 'Wird gesendet …';
+  btn.textContent = text('Wird gesendet …', 'Sending …');
   try {
     const submission = await apiPost('/api/sets', { ...data, ...privacyReceipt(e.target) });
     finishLoadoutSubmission('sets', submission);
   } catch (err) {
     await updateChangedPrivacy(e.target, err);
     btn.disabled = false;
-    btn.textContent = 'Erneut senden';
+    btn.textContent = text('Erneut senden', 'Send again');
     toast(err.message);
   }
 }

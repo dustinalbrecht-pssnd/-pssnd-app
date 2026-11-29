@@ -7,6 +7,7 @@ import { skinDefinition } from './waffenskin-katalog.js';
 import { weaponUnlocks } from './waffenlevel.js';
 import { seasonLabel, weaponSeason } from './season.js';
 import { weaponProfileSummary } from './waffenprofil.js';
+import { appLanguage, label, locale, text } from './app-sprache.js';
 
 const logoUrl = new URL('./bilder/eupdate-profil.webp', import.meta.url).href;
 const roleNames = { primary: 'Primärwaffe', secondary: 'Sekundärwaffe' };
@@ -33,10 +34,10 @@ export function loadoutParts(loadout, id) {
 }
 
 export function loadoutEquipment(loadout) {
-  return Object.entries(GEAR_NAMES).flatMap(([key, label]) => {
+  return Object.entries(GEAR_NAMES).flatMap(([key, name]) => {
     const value = loadout.gear?.[key] ?? loadout[key];
     return typeof value === 'string' && value && !['Keine', 'None'].includes(value)
-      ? [{ key, label, value, name: gearLabel(key, value, loadout.mode) }]
+      ? [{ key, label: label(name), value, name: gearLabel(key, value, loadout.mode) }]
       : [];
   });
 }
@@ -44,9 +45,9 @@ export function loadoutEquipment(loadout) {
 export function equipmentStrip(loadout, showEmpty = false) {
   const equipment = loadoutEquipment(loadout);
   if (!equipment.length && !showEmpty) return '';
-  return `<section class="collectible-gear"><h3>Ausrüstung und Extras</h3>
+  return `<section class="collectible-gear"><h3>${label('Ausrüstung und Extras')}</h3>
     ${equipment.length ? '<dl class="gear-strip">' + equipment.map(({ label, name }) =>
-      `<div><dt>${html(label)}</dt><dd>${html(name)}</dd></div>`).join('') + '</dl>' : '<p>Keine angegeben</p>'}
+      `<div><dt>${html(label)}</dt><dd>${html(name)}</dd></div>`).join('') + '</dl>' : `<p>${text('Keine angegeben', 'None specified')}</p>`}
     </section>`;
 }
 
@@ -54,18 +55,18 @@ function loadoutCardActions(loadout, { kind, weaponId, paired, copyLabel }) {
   const streamer = kind === 'creators';
   const id = html(loadout.id);
   const liked = Boolean((streamer ? streamerLikes : likedIds)[loadout.id]);
-  const likes = Number(loadout.likes || 0).toLocaleString('de-DE');
+  const likes = Number(loadout.likes || 0).toLocaleString(locale);
   const pending = likeBusy.has(kind + ':' + loadout.id);
   const weaponAttr = weaponId ? ` data-loadout-weapon="${html(weaponId)}"` : '';
-  return `<div class="collectible-actions" role="group" aria-label="Loadout-Aktionen">
+  return `<div class="collectible-actions" role="group" aria-label="${text('Loadout-Aktionen', 'Loadout actions')}">
     <button type="button" class="collectible-vote vote-button" ${streamer ? 'data-like-creator' : 'data-like'}="${id}"
       aria-pressed="${liked}"${pending ? ' aria-busy="true" aria-disabled="true"' : ''}>
       <span class="vote-symbol" aria-hidden="true">${liked ? '♥' : '♡'}</span>
-      <span class="collectible-vote-label">Loadout liken</span>
+      <span class="collectible-vote-label">${text('Loadout liken', 'Like loadout')}</span>
       <span class="collectible-like-count"><strong class="vote-count">${likes}</strong><small>Likes</small></span>
     </button>
     <button type="button" class="collectible-save" data-download="${id}" data-download-kind="${kind}"${weaponAttr}>
-      <span class="collectible-download-icon" aria-hidden="true">↓</span><span>${paired ? 'Bilder speichern' : 'Bild speichern'}</span>
+      <span class="collectible-download-icon" aria-hidden="true">↓</span><span>${paired ? text('Bilder speichern', 'Save images') : label('Bild speichern')}</span>
     </button>
     ${copyLabel ? `<button type="button" class="collectible-copy" ${streamer ? 'data-copy-creator' : 'data-copy'}="${id}"${weaponAttr}>
       ${html(copyLabel)}</button>` : ''}
@@ -76,11 +77,12 @@ export function loadoutWeaponCards(loadout, weapons, { kind, weaponId, action, c
   const paired = weapons.length === 2;
   const controls = loadoutCardActions(loadout, { kind, weaponId, paired, copyLabel });
   if (!weapons.length) {
-    return '<p class="empty">Waffen für dieses Loadout sind gerade nicht verfügbar.</p>' + controls;
+    return `<p class="empty">${text('Waffen für dieses Loadout sind gerade nicht verfügbar.',
+      'Weapons for this loadout are currently unavailable.')}</p>` + controls;
   }
   const cards = weapons.map((entry, index) => {
     const season = weaponSeason(loadout, entry.id);
-    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(loadout, entry.id)]
+    const meta = [season === undefined ? '' : seasonLabel(season), weaponProfileSummary(loadout, entry.id, appLanguage)]
       .filter(Boolean).join(' · ');
     return collectibleCard({ ...entry, parts: loadoutParts(loadout, entry.id) }, {
       mode: loadout.mode, author: loadout.name || 'Community', meta, action, showPartUnlocks,
@@ -92,14 +94,15 @@ export function loadoutWeaponCards(loadout, weapons, { kind, weaponId, action, c
 
 export function collectibleCard({ weapon, slot, skin, parts }, options = {}) {
   const { mode, author, meta, nameId, action, controls = '', showPartUnlocks = false } = options;
-  const role = roleNames[slot];
-  const name = weaponNames(weapon)[attachmentLanguage] || 'Waffe wählen';
+  const role = label(roleNames[slot]);
+  const name = weaponNames(weapon)[attachmentLanguage] || label('Waffe wählen');
   const design = skinDefinition(skin);
   const { rows, requirements } = attachmentRows(weapon, parts);
   const unlocks = [requirements?.other, requirements?.pending].filter(Boolean);
-  const artwork = art(weapon, skin) || '<span class="collectible-no-weapon">Waffe wählen</span>';
+  const artwork = art(weapon, skin) || `<span class="collectible-no-weapon">${label('Waffe wählen')}</span>`;
+  const open = text(`${name} öffnen`, `Open ${name}`);
   const picture = action
-    ? `<button type="button" class="collectible-picture"${action} aria-label="${html(name)} öffnen">${artwork}</button>`
+    ? `<button type="button" class="collectible-picture"${action} aria-label="${html(open)}">${artwork}</button>`
     : `<div class="collectible-picture">${artwork}</div>`;
   return `<div class="collectible-card" data-card-role="${slot}">
     <div class="collectible-masthead">
@@ -109,19 +112,19 @@ export function collectibleCard({ weapon, slot, skin, parts }, options = {}) {
     </div>
     <h3 class="collectible-name"${nameId ? ` id="${nameId}"` : ''}>${html(name)}</h3>
     <div class="collectible-art" data-skin-foil="${design?.id || ''}" style="--foil-base:${design?.base || '#21222c'};--foil-color:${design?.color || '#525967'}">
-      <span class="collectible-skin">${html(design?.name || 'Grunddesign')}</span>
+      <span class="collectible-skin">${html(design?.name || label('Grunddesign'))}</span>
       ${picture}
-      ${author ? `<span class="collectible-byline">von ${html(author)}</span>` : ''}
+      ${author ? `<span class="collectible-byline">${text('von', 'by')} ${html(author)}</span>` : ''}
       ${requirements?.ownLevel ? `<div class="collectible-level weapon-unlocks"><strong aria-label="${html(requirements.own)}">
         <span>${requirements.ownLevel}</span><small>${html(requirements.ownLabel)}</small></strong></div>` : ''}
     </div>
     ${controls}
     <div class="collectible-details">
-      <h4>Aufsätze</h4>
+      <h4>${label('Aufsätze')}</h4>
       ${rows.length ? '<dl class="collectible-parts">' + rows.map(({ label, name: partName, part, unlock }) =>
         `<div${showPartUnlocks ? ' class="detail-attachment"' : ''}><dt>${html(label)}</dt><dd>${html(partName)}
-          ${showPartUnlocks ? `<small>${part.custom ? 'Eigene Angabe · ' : ''}${html(unlock)}</small>` : ''}
-        </dd></div>`).join('') + '</dl>' : '<p>Keine angegeben</p>'}
+          ${showPartUnlocks ? `<small>${part.custom ? label('Eigene Angabe') + ' · ' : ''}${html(unlock)}</small>` : ''}
+        </dd></div>`).join('') + '</dl>' : `<p>${text('Keine angegeben', 'None specified')}</p>`}
       ${unlocks.length ? `<div class="collectible-unlocks">${unlocks.map(value => `<div>${html(value)}</div>`).join('')}</div>` : ''}
     </div>
   </div>`;

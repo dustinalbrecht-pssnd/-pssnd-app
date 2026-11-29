@@ -30,6 +30,7 @@ import { weaponProfile } from './waffenprofil.js';
 import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { equipmentStrip, loadoutWeaponCards } from './sammelkarten.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
+import { appLanguage, label, locale, text } from './app-sprache.js';
 
 const advancedFilters = ['feedSeason', 'feedGame'];
 const rankingFilters = ['feedWeapon', 'feedDistance', 'feedMode', 'feedStreamer', ...advancedFilters];
@@ -53,7 +54,7 @@ function badge(x) {
 
 function rankCard({ loadout: x, weaponId }, i, weekly) {
   const weapons = loadoutWeapons(x, weaponId);
-  const title = loadoutDisplayTitle(x, weaponId);
+  const title = loadoutDisplayTitle(x, weaponId, appLanguage);
   const paired = weapons.length === 2;
   const place = weekly ? 1 : i + 1;
   const streamer = x.kind === 'creators';
@@ -61,15 +62,15 @@ function rankCard({ loadout: x, weaponId }, i, weekly) {
   const detailAttrs = ' data-detail="' + x.id + '" data-detail-kind="' + x.kind + '"' + weaponAttr;
   const note = x.note || x.description;
   const cards = loadoutWeaponCards(x, weapons, { kind: x.kind, weaponId, action: detailAttrs,
-    copyLabel: streamer && !weaponId ? 'Setup kopieren' : '',
+    copyLabel: streamer && !weaponId ? label('Setup kopieren') : '',
   });
   return `<article class="rank-card collectible-loadout${place === 1 ? ' rank-leader' : ''}">
     <header class="collectible-rank-heading">
-      <span class="collectible-place" aria-label="Platz ${place}">#${place}</span>
+      <span class="collectible-place" aria-label="${text('Platz', 'Rank')} ${place}">#${place}</span>
       <h2><button type="button"${detailAttrs}>${html(title)}</button></h2>
       ${postAuthor(x, streamer)}
-      <span class="collectible-rank-meta">${badge(x)}${streamer ? ' · Streamer' : ''}${x.local ? ' · Nur hier' : ''}</span>
-      ${weekly ? `<span class="collectible-week-likes">♥ ${Number(x.weekLikes || 0).toLocaleString('de-DE')} diese Woche</span>` : ''}
+      <span class="collectible-rank-meta">${badge(x)}${streamer ? ' · Streamer' : ''}${x.local ? text(' · Nur hier', ' · On this device') : ''}</span>
+      ${weekly ? `<span class="collectible-week-likes">♥ ${Number(x.weekLikes || 0).toLocaleString(locale)} ${text('diese Woche', 'this week')}</span>` : ''}
     </header>
     ${cards}
     ${paired ? equipmentStrip(x, true) : ''}
@@ -149,7 +150,7 @@ function redrawFeed() {
       loadout,
       weaponId: loadout.primary && loadout.secondary ? undefined : loadout.primary || loadout.secondary,
     }));
-  if (seasonFilter) seasonFilter.options[0].textContent = meta ? 'Neueste Season' : 'Alle Seasons';
+  if (seasonFilter) seasonFilter.options[0].textContent = meta ? text('Neueste Season', 'Latest season') : label('Alle Seasons');
   if (meta && season === undefined) {
     for (const result of shown) {
       if (result.season !== undefined && (season === undefined || result.season > season)) season = result.season;
@@ -164,26 +165,31 @@ function redrawFeed() {
   if (hint) {
     hint.hidden = !weekly && !meta;
     hint.textContent = weekly
-      ? 'Die meisten Likes seit Montag, 00:00 Uhr (deutsche Zeit). Bei Gleichstand teilen sich alle Gewinner Platz 1. Entfernte Likes zählen nicht.'
+      ? text('Die meisten Likes seit Montag, 00:00 Uhr (deutsche Zeit). Bei Gleichstand teilen sich alle Gewinner Platz 1. Entfernte Likes zählen nicht.',
+        'Most likes since midnight on Monday in Germany. Tied entries share first place. Removed likes are excluded.')
       : meta && season !== undefined
-        ? seasonLabel(season) + ' · Je Waffe siehst du die Setups aus den Loadouts mit den meisten Likes.'
+        ? seasonLabel(season) + text(' · Je Waffe siehst du die Setups aus den Loadouts mit den meisten Likes.',
+          ' · See the most liked setups for each weapon.')
         : '';
     if (!hint.textContent) hint.hidden = true;
   }
   const emptyTitle = weekly
-    ? 'Noch kein Wochengewinner für diese Auswahl.'
+    ? text('Noch kein Wochengewinner für diese Auswahl.', 'No weekly winner for these filters yet.')
     : meta
-      ? 'Für diese Auswahl gibt es noch keine Season-META.'
+      ? text('Für diese Auswahl gibt es noch keine Season-META.', 'There is no season META for these filters yet.')
       : showWeapons
-        ? 'Keine Waffen für diese Filter.'
-        : items.length ? 'Keine Loadouts für diese Filter.' : 'Hier ist noch kein Loadout veröffentlicht.';
+        ? text('Keine Waffen für diese Filter.', 'No weapons match these filters.')
+        : items.length ? text('Keine Loadouts für diese Filter.', 'No loadouts match these filters.')
+          : text('Hier ist noch kein Loadout veröffentlicht.', 'No loadouts have been published yet.');
   const emptyMessage = weekly
-    ? 'Es zählen nur Likes aus der laufenden Woche. Setze die Filter zurück, um die Wochengewinner zu sehen.'
+    ? text('Es zählen nur Likes aus der laufenden Woche. Setze die Filter zurück, um die Wochengewinner zu sehen.',
+      'Only likes from the current week count. Reset your filters to see the weekly winners.')
     : meta
-      ? 'Für die Season-META braucht ein Loadout eine Waffen-Season und mindestens einen Like.'
+      ? text('Für die Season-META braucht ein Loadout eine Waffen-Season und mindestens einen Like.',
+        'Season META requires a weapon season and at least one like.')
       : showWeapons
-        ? 'Ändere einen Filter oder setze die Filter zurück.'
-        : 'Wähle einen anderen Filter oder veröffentliche dein Loadout.';
+        ? text('Ändere einen Filter oder setze die Filter zurück.', 'Change a filter or reset all filters.')
+        : text('Wähle einen anderen Filter oder veröffentliche dein Loadout.', 'Try another filter or publish your own loadout.');
   visibleRank = shown;
   updateRankStats(shown, showWeapons, weekly);
   el('loadoutList').innerHTML = shown.length
@@ -193,8 +199,9 @@ function redrawFeed() {
       '</strong><p>' +
       emptyMessage +
       '</p>' + (onlyStreamers
-        ? '<button type="button" class="primary-btn" id="startStreamerLoadout">Streamer-Loadout bauen →</button>'
-        : '<button type="button" class="primary-btn" data-view="builder">Loadout bauen →</button>') + '</div>';
+        ? '<button type="button" class="primary-btn" id="startStreamerLoadout">' +
+          text('Streamer-Loadout bauen', 'Build a streamer loadout') + ' →</button>'
+        : '<button type="button" class="primary-btn" data-view="builder">' + label('Loadout bauen') + ' →</button>') + '</div>';
   renderWeaponSkins(el('loadoutList'), true);
   updateFilterChips(setupType, sort);
 }
@@ -208,8 +215,9 @@ function updateFilterChips(setupType, sort) {
   );
   chips.innerHTML = active.map((field) => {
     const label = html(field.selectedOptions[0].textContent);
+    const remove = text(label + ' entfernen', 'Remove ' + label);
     return '<button type="button" data-clear-rank-filter="' + field.id +
-      '" aria-label="' + label + ' entfernen">' + label + '<span aria-hidden="true">×</span></button>';
+      '" aria-label="' + remove + '">' + label + '<span aria-hidden="true">×</span></button>';
   }).join('');
   chips.hidden = !active.length;
   row.hidden = !active.length && !el('feedAudience')?.checked && setupType === 'auto' && sort === 'popular';
@@ -222,15 +230,15 @@ function updateFilterChips(setupType, sort) {
 function updateRankStats(results, showWeapons, weekly) {
   const count = el('loadoutCount');
   const label = showWeapons || results.some(({ weaponId }) => weaponId)
-    ? 'Treffer'
+    ? text('Treffer', results.length === 1 ? 'result' : 'results')
     : results.length === 1 ? 'Loadout' : 'Loadouts';
-  count.textContent = results.length.toLocaleString('de-DE');
+  count.textContent = results.length.toLocaleString(locale);
   count.parentElement.replaceChildren(count, ' ' + label);
   const loadouts = [...new Set(results.map(({ loadout }) => loadout))];
   el('likesCount').textContent = loadouts.reduce((sum, loadout) =>
-    sum + Number((weekly ? loadout.weekLikes : loadout.likes) || 0), 0).toLocaleString('de-DE');
+    sum + Number((weekly ? loadout.weekLikes : loadout.likes) || 0), 0).toLocaleString(locale);
   const streamers = loadouts.filter((loadout) => loadout.kind === 'creators');
-  el('creatorCount').textContent = new Set(streamers.map(streamerFilterKey).filter(Boolean)).size.toLocaleString('de-DE');
+  el('creatorCount').textContent = new Set(streamers.map(streamerFilterKey).filter(Boolean)).size.toLocaleString(locale);
 }
 
 let visibleRank = [],
@@ -252,8 +260,8 @@ function renderFeed() {
     if (selectedStreamer !== 'all' && !names.has(selectedStreamer)) {
       names.set(selectedStreamer, name.selectedOptions[0].textContent);
     }
-    name.innerHTML = '<option value="all">Alle Streamer</option>' + [...names]
-      .sort((a, b) => a[1].localeCompare(b[1], 'de'))
+    name.innerHTML = '<option value="all">' + label('Alle Streamer') + '</option>' + [...names]
+      .sort((a, b) => a[1].localeCompare(b[1], locale))
       .map(([id, label]) => '<option value="' + html(id) + '">' + html(label) + '</option>').join('');
     name.value = selectedStreamer;
   }
@@ -268,9 +276,9 @@ function updateRankOptions(scope) {
     present = new Set(scope.flatMap((x) => slots.map((slot) => x[slot])));
   if (BY[old]) present.add(old);
   weaponFilter.innerHTML =
-    '<option value="all">Alle Waffen</option>' +
+    '<option value="all">' + label('Alle Waffen') + '</option>' +
     WM.filter((w) => present.has(w.id))
-      .map((w) => '<option value="' + html(w.id) + '">' + html(weaponNames(w).de) + '</option>')
+      .map((w) => '<option value="' + html(w.id) + '">' + html(weaponNames(w)[appLanguage]) + '</option>')
       .join('');
   weaponFilter.value = BY[old] ? old : 'all';
   const seasonFilter = el('feedSeason');
@@ -279,7 +287,7 @@ function updateRankOptions(scope) {
       seasons = new Set(scope.flatMap((x) => slots.map((slot) => weaponSeason(x, x[slot]))).filter(number => number !== undefined));
     if (selected !== 'all') seasons.add(Number(selected));
     seasonFilter.innerHTML =
-      '<option value="all">Alle Seasons</option>' +
+      '<option value="all">' + label('Alle Seasons') + '</option>' +
       [...seasons]
         .sort((a, b) => b - a)
         .map((number) => '<option value="' + number + '">' + seasonLabel(number) + '</option>')

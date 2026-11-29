@@ -12,6 +12,7 @@ import { ownLoadoutTitle } from './loadout-gestaltung.js';
 import { skinDefinition, weaponSkin } from './waffenskin-katalog.js';
 import { cardFoilSource, skinnedImageSource } from './waffenskin-renderer.js';
 import { attachmentRows, loadoutEquipment, loadoutParts } from './sammelkarten.js';
+import { label, text } from './app-sprache.js';
 
 const GOLD = '#f6d906';
 const VIOLET = '#8b3dff';
@@ -21,7 +22,7 @@ const DISPLAY_FONT = 'px "Barlow Condensed", Arial, sans-serif';
 const EXPORT_WIDTH = 1080;
 const EXPORT_MARGIN = 48;
 const CONTENT_WIDTH = EXPORT_WIDTH - 2 * EXPORT_MARGIN;
-const ROLES = ['Primärwaffe', 'Sekundärwaffe', 'Ausrüstung und Extras'];
+const ROLES = ['Primärwaffe', 'Sekundärwaffe', 'Ausrüstung und Extras'].map(label);
 
 function round(ctx, x, y, w, h, r, fill, stroke) {
   ctx.beginPath();
@@ -230,12 +231,12 @@ async function exportWeaponCard(canvas, { weapon, skin, parts, mode, page, logo,
   exportTitleBand(ctx, weaponNames(weapon)[attachmentLanguage]);
   ctx.fillStyle = '#faf9f7';
   ctx.font = DISPLAY + '48' + DISPLAY_FONT;
-  ctx.fillText(skinDefinition(skin)?.name || 'Grunddesign', EXPORT_MARGIN, 393, 940);
+  ctx.fillText(skinDefinition(skin)?.name || label('Grunddesign'), EXPORT_MARGIN, 393, 940);
   drawExportWeapon(ctx, gun, 70, 408, 936, 310);
   if (author) {
     ctx.fillStyle = '#faf9f7';
     ctx.font = DISPLAY + '35' + DISPLAY_FONT;
-    ctx.fillText('von ' + author, EXPORT_MARGIN, 758, 630);
+    ctx.fillText(text('von ', 'by ') + author, EXPORT_MARGIN, 758, 630);
   }
   if (requirements?.ownLevel) {
     filledPolygon(ctx, [[839, 634], [1080, 634], [1080, stageBottom], [726, stageBottom]], page === 0 ? VIOLET : GOLD);
@@ -250,7 +251,7 @@ async function exportWeaponCard(canvas, { weapon, skin, parts, mode, page, logo,
 
   ctx.fillStyle = '#faf9f7';
   ctx.font = DISPLAY + '55' + DISPLAY_FONT;
-  ctx.fillText('AUFSÄTZE', EXPORT_MARGIN, stageBottom + 55);
+  ctx.fillText(label('Aufsätze').toUpperCase(), EXPORT_MARGIN, stageBottom + 55);
   let y = detailsTop;
   for (const [i, row] of rows.entries()) {
     ctx.font = '700 26px Geist, Arial, sans-serif';
@@ -266,7 +267,7 @@ async function exportWeaponCard(canvas, { weapon, skin, parts, mode, page, logo,
   ctx.font = '24px Geist, Arial, sans-serif';
   ctx.fillStyle = '#c1bec3';
   if (!rows.length) {
-    ctx.fillText('Keine angegeben', EXPORT_MARGIN, y + 28);
+    ctx.fillText(text('Keine angegeben', 'None specified'), EXPORT_MARGIN, y + 28);
     y += 57;
   }
   for (const [line, unlock] of unlockLines.entries()) ctx.fillText(unlock, EXPORT_MARGIN, y + 29 + line * 31);
@@ -307,7 +308,7 @@ async function exportGearCard(canvas, { gear, mode, logo, title }) {
   if (!rows.length) {
     ctx.font = '29px Geist, Arial, sans-serif';
     ctx.fillStyle = '#c1bec3';
-    ctx.fillText('Keine angegeben', EXPORT_MARGIN, y + 28);
+    ctx.fillText(text('Keine angegeben', 'None specified'), EXPORT_MARGIN, y + 28);
   }
 }
 
@@ -319,7 +320,7 @@ async function exportLoadoutImages(item = null, direct = false, weaponId) {
     item && (!b.primary || !b.secondary) ? b.primary || b.secondary : '');
   const selectedPage = chosen ? weapons.findIndex(w => w?.id === chosen) : -1;
   if (chosen ? selectedPage < 0 : weapons.some(w => !w)) {
-    toast('Waffen nicht verfügbar');
+    toast(text('Waffen nicht verfügbar', 'Weapons unavailable'));
     return;
   }
   const single = selectedPage >= 0;
@@ -356,11 +357,13 @@ async function exportLoadoutImages(item = null, direct = false, weaponId) {
   window.eupdateThreeResults = results;
   const mobile = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (single) {
+    const caption = text('Waffenbild mit Aufsätzen', 'Weapon image with attachments');
+    const action = mobile ? text('Bild sichern / teilen ↗', 'Save or share image ↗') :
+      text('Bild herunterladen ↓', 'Download image ↓');
     modal(
-      head(weaponNames(weapons[selectedPage])[attachmentLanguage], 'Waffenbild mit Aufsätzen') +
-      '<img class="export-preview" src="' + results[0].url + '" alt="Waffenbild mit Aufsätzen">' +
-      '<div class="dialog-actions"><button class="primary-btn" data-export-page="0">Bild ' +
-      (mobile ? 'sichern / teilen ↗' : 'herunterladen ↓') + '</button></div>',
+      head(weaponNames(weapons[selectedPage])[attachmentLanguage], caption) +
+      '<img class="export-preview" src="' + results[0].url + '" alt="' + caption + '">' +
+      '<div class="dialog-actions"><button class="primary-btn" data-export-page="0">' + action + '</button></div>',
     );
     if (direct && !mobile) await saveThreePage(0);
     return;
@@ -371,28 +374,35 @@ async function exportLoadoutImages(item = null, direct = false, weaponId) {
     url: URL.createObjectURL(archive),
     name: 'eupdate-loadout-3-bilder.zip',
   };
+  const action = mobile ? text('Alle 3 Bilder sichern / teilen ↗', 'Save or share all three images ↗') :
+    text('Alle 3 Bilder herunterladen ↓', 'Download all three images ↓');
+  const captions = text(
+    ['1 · Primärwaffe + Aufsätze', '2 · Sekundärwaffe + Aufsätze', '3 · Perks + Granaten'],
+    ['1 · Primary weapon + attachments', '2 · Secondary weapon + attachments', '3 · Perks + grenades'],
+  );
   modal(
-    head('Deine 3 Loadout-Bilder', 'Alle drei PNGs in voller Auflösung zusammen herunterladen oder teilen.') +
-      '<div class="dialog-actions"><button class="primary-btn" id="saveAllThreePages">Alle 3 Bilder ' +
-      (mobile ? 'sichern / teilen ↗' : 'herunterladen ↓') +
-      '</button></div><p class="fine-print">Der Download enthält alle drei PNG-Bilder in einer ZIP-Datei. Auf unterstützten Geräten kannst du die drei Bilder gemeinsam teilen.</p>' +
+    head(text('Deine 3 Loadout-Bilder', 'Your three loadout images'),
+      text('Alle drei PNGs in voller Auflösung zusammen herunterladen oder teilen.', 'Download or share all three full-resolution PNGs.')) +
+      '<div class="dialog-actions"><button class="primary-btn" id="saveAllThreePages">' + action +
+      '</button></div><p class="fine-print">' +
+      text('Der Download enthält alle drei PNG-Bilder in einer ZIP-Datei. Auf unterstützten Geräten kannst du die drei Bilder gemeinsam teilen.',
+        'The ZIP contains all three PNG images. You can share them together on supported devices.') + '</p>' +
       results
         .map(
           (r, i) =>
             '<div style="margin:18px 0"><h3>' +
-            ['1 · Primärwaffe + Aufsätze', '2 · Sekundärwaffe + Aufsätze', '3 · Perks + Granaten'][i] +
+            captions[i] +
             '</h3><img class="export-preview" src="' +
             r.url +
-            '" alt="Loadout Seite ' +
+            '" alt="' + text('Loadout Seite ', 'Loadout page ') +
             (i + 1) +
             '"><div class="dialog-actions"><button class="primary-btn" data-export-page="' +
             i +
-            '">Bild ' +
-            (i + 1) +
-            ' speichern ↗</button></div></div>',
+            '">' + text('Bild ' + (i + 1) + ' speichern ↗', 'Save image ' + (i + 1) + ' ↗') +
+            '</button></div></div>',
         )
         .join('') +
-      '<div class="dialog-actions"><button class="ghost-btn" data-close>Schließen</button></div>',
+      '<div class="dialog-actions"><button class="ghost-btn" data-close>' + label('Schließen') + '</button></div>',
   );
   if (direct && !mobile) await saveAllThreePages(false);
 }

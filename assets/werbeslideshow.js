@@ -1,4 +1,5 @@
 import { BANNER_HEIGHT, BANNER_WIDTH } from './mw4-inhalte.js';
+import { text } from './app-sprache.js';
 
 const SLIDE_TIME = 3_000;
 const CROSSFADE_TIME = 550;
@@ -9,10 +10,10 @@ function adMarkup(ad, escape) {
   const link = /^https:\/\/[^\s"<>]+$/.test(ad.url || '') ?
     ' href="' + escape(ad.url) + '" target="_blank" rel="noopener noreferrer sponsored"' : '';
   const media = banner && link ? '<a class="ad-banner-link"' + link + '>' + banner + '</a>' : banner;
-  return '<article class="ad-card"><span class="eyebrow">Werbung</span>' + media +
+  return '<article class="ad-card"><span class="eyebrow">' + text('Werbung', 'Advertisement') + '</span>' + media +
     '<div class="ad-footer"><div><strong>' + escape(ad.title) + '</strong>' +
     (ad.text ? '<p>' + escape(ad.text) + '</p>' : '') + '</div>' +
-    (link ? '<a class="ad-cta"' + link + '>Mehr erfahren</a>' : '') + '</div></article>';
+    (link ? '<a class="ad-cta"' + link + '>' + text('Mehr erfahren', 'Learn more') + '</a>' : '') + '</div></article>';
 }
 
 export function createAdCarousel(area, escape) {
@@ -81,14 +82,14 @@ export function createAdCarousel(area, escape) {
     }
     preloadNeighbors();
     const position = area.querySelector('.ad-position');
-    if (position) position.textContent = 'Anzeige ' + (index + 1) + ' von ' + slides.length;
+    if (position) position.textContent = text('Anzeige ', 'Ad ') + (index + 1) + text(' von ', ' of ') + slides.length;
   }
 
   function paintPlayback() {
     const toggle = area.querySelector('[data-ad-toggle]');
     if (!toggle) return;
-    toggle.textContent = playing ? 'Anhalten' : 'Abspielen';
-    toggle.setAttribute('aria-label', playing ? 'Anzeigenwechsel anhalten' : 'Anzeigenwechsel starten');
+    toggle.textContent = playing ? text('Anhalten', 'Pause') : text('Abspielen', 'Play');
+    toggle.setAttribute('aria-label', playing ? text('Anzeigenwechsel anhalten', 'Pause ads') : text('Anzeigenwechsel starten', 'Play ads'));
     area.querySelector('.ad-position').setAttribute('aria-live', playing ? 'off' : 'polite');
   }
 
@@ -126,10 +127,10 @@ export function createAdCarousel(area, escape) {
       ads = nextAds;
       const markup = ads.map(ad => adMarkup(ad, escape)).join('');
       area.innerHTML = ads.length > 1 ? '<div class="ad-slides">' + markup + '</div>' +
-        '<div class="ad-controls" role="group" aria-label="Werbeslideshow">' +
-        '<button type="button" data-ad-step="-1" aria-label="Vorherige Anzeige">‹</button>' +
+        '<div class="ad-controls" role="group" aria-label="' + text('Werbeslideshow', 'Ad slideshow') + '">' +
+        '<button type="button" data-ad-step="-1" aria-label="' + text('Vorherige Anzeige', 'Previous ad') + '">‹</button>' +
         '<span class="ad-position" aria-live="off" aria-atomic="true"></span>' +
-        '<button type="button" data-ad-step="1" aria-label="Nächste Anzeige">›</button>' +
+        '<button type="button" data-ad-step="1" aria-label="' + text('Nächste Anzeige', 'Next ad') + '">›</button>' +
         '<button type="button" data-ad-toggle></button></div>' : markup;
       slides = [...area.querySelectorAll('.ad-card')];
       index = Math.max(0, previousIndex);

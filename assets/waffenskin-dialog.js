@@ -1,3 +1,4 @@
+import { appLanguage, label, text } from './app-sprache.js';
 import { closeModal, el, head, html, modal } from './app.js';
 import { art } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
@@ -8,16 +9,16 @@ export function chooseWeaponSkin(weapon, selected, apply) {
   let choice = selected;
   const activeGroup = SKIN_GROUPS.find(group => group.skins.some(skin => skin.id === choice));
   modal(
-    head('Skin wählen', weaponNames(weapon).de) +
+    head(label('Skin wählen'), weaponNames(weapon)[appLanguage]) +
       '<div class="skin-preview weapon-stage" id="skinPreviewArt"></div>' +
-      '<div class="skin-gallery-toolbar"><label>Kategorie <select id="weaponSkinGroup">' +
+      '<div class="skin-gallery-toolbar"><label>' + text('Kategorie ', 'Category ') + '<select id="weaponSkinGroup">' +
       SKIN_GROUPS.map(group =>
         '<option value="' + group.id + '"' + (group === activeGroup ? ' selected' : '') + '>' +
         html(group.name) + '</option>',
-      ).join('') + '</select></label><button type="button" class="ghost-btn" id="resetWeaponSkin">Grunddesign</button>' +
+      ).join('') + '</select></label><button type="button" class="ghost-btn" id="resetWeaponSkin">' + text('Grunddesign', 'Default design') + '</button>' +
       '<strong id="skinPreviewName" aria-live="polite"></strong></div>' +
-      '<div id="weaponSkinOptions" class="skin-gallery" role="group" aria-label="Skins dieser Kategorie"></div>' +
-      '<div class="dialog-actions skin-dialog-actions"><button id="applyWeaponSkin" type="button" class="primary-btn">Skin übernehmen</button></div>',
+      '<div id="weaponSkinOptions" class="skin-gallery" role="group" aria-label="' + text('Skins dieser Kategorie', 'Skins in this category') + '"></div>' +
+      '<div class="dialog-actions skin-dialog-actions"><button id="applyWeaponSkin" type="button" class="primary-btn">' + text('Skin übernehmen', 'Apply skin') + '</button></div>',
     'skin',
   );
   const category = el('weaponSkinGroup');
@@ -29,7 +30,7 @@ export function chooseWeaponSkin(weapon, selected, apply) {
 
   function previewChoice() {
     const skin = skinDefinition(choice);
-    el('skinPreviewName').textContent = skin?.name || 'Grunddesign';
+    el('skinPreviewName').textContent = skin?.name || text('Grunddesign', 'Default design');
     resetButton.setAttribute('aria-pressed', String(!skin));
     preview.style.setProperty('--skin-tone', skin?.accent || '#62718c');
     preview.style.removeProperty('--foil-image');

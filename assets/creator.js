@@ -3,6 +3,7 @@ import { importLoadout } from './bauen.js';
 import { ADMIN_AUTHOR } from './admin-baukasten-kontext.js';
 import { authorInitials } from './loadout-gestaltung.js';
 import { STREAMER_CHANNELS, streamerChannelUrl } from './streamer-kanaele.js';
+import { text } from './app-sprache.js';
 
 function streamerFilterKey(item) {
   const name = String(item.name || item.handle || '')
@@ -26,9 +27,10 @@ function avatar(item, loading = 'lazy') {
 
 function postAuthor(item, streamer) {
   const name = html(item.name || 'Community');
-  if (!streamer) return `<p class="rank-author">${avatar(item)}<span>von <strong>${name}</strong></span></p>`;
+  if (!streamer) return `<p class="rank-author">${avatar(item)}<span>${text('von', 'by')} <strong>${name}</strong></span></p>`;
+  const open = text(`Streamerprofil von ${name} öffnen`, `Open ${name}'s streamer profile`);
   return `<p class="rank-author streamer-profile-author"><button type="button" class="streamer-profile-trigger" data-streamer-profile="${html(item.id)}"
-    aria-label="Streamerprofil von ${name} öffnen" aria-haspopup="dialog" aria-expanded="false">
+    aria-label="${open}" aria-haspopup="dialog" aria-expanded="false">
     ${avatar(item)}<strong>${name}</strong><span class="streamer-profile-chevron" aria-hidden="true"></span>
   </button></p>`;
 }
@@ -105,8 +107,8 @@ function showStreamerProfile(item, trigger) {
   }).join('');
   profileDialog.innerHTML = `<div class="streamer-profile-content">
     <header class="streamer-profile-heading">
-      <span>Streamerprofil</span>
-      <button type="button" data-close-streamer-profile aria-label="Profil schließen" autofocus>×</button>
+      <span>${text('Streamerprofil', 'Streamer profile')}</span>
+      <button type="button" data-close-streamer-profile aria-label="${text('Profil schließen', 'Close profile')}" autofocus>×</button>
     </header>
     <div class="streamer-profile-body">
       <div class="streamer-profile-identity">
@@ -115,7 +117,7 @@ function showStreamerProfile(item, trigger) {
         ${profile.handle ? `<p>${html(profile.handle)}</p>` : ''}</div>
       </div>
       ${profile.profileBio ? `<p class="streamer-profile-bio">${html(profile.profileBio)}</p>` : ''}
-      ${links ? `<nav class="streamer-profile-channels" aria-label="Kanäle">${links}</nav>` : ''}
+      ${links ? `<nav class="streamer-profile-channels" aria-label="${text('Kanäle', 'Channels')}">${links}</nav>` : ''}
     </div>
   </div>`;
   profileTrigger = trigger;

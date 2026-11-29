@@ -23,7 +23,9 @@ import { apexBlockedSlots, apexConflict } from './apex-regeln.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 
-let attachmentLanguage = localStorage.getItem('eupdate_attachment_language') === 'en' ? 'en' : 'de';
+import { ATTACHMENT_LANGUAGE_KEY, label, preferredLanguage, text } from './app-sprache.js';
+
+let attachmentLanguage = preferredLanguage(ATTACHMENT_LANGUAGE_KEY);
 
 function attachmentName(part) {
   if (!part || part.custom) return attachmentNames(part)[attachmentLanguage];
@@ -88,15 +90,15 @@ function renderGunsmith() {
     can = availableInMode(w, state.mode) && w.cls !== 'melee' && w.cls !== 'launcher';
   el('attachmentHero').innerHTML =
     '<div class="gunsmith-stage weapon-stage"><div class="slot-row"><span>' +
-    html(slot === 'primary' ? 'PRIMÄRWAFFE' : 'SEKUNDÄRWAFFE') +
+    html(slot === 'primary' ? text('PRIMÄRWAFFE', 'PRIMARY WEAPON') : text('SEKUNDÄRWAFFE', 'SECONDARY WEAPON')) +
     '</span><button data-pick="' +
     slot +
-    '">Waffe ändern →</button></div><div class="gunsmith-gun">' +
+    '">' + text('Waffe ändern →', 'Change weapon →') + '</button></div><div class="gunsmith-gun">' +
     (w ? art(w, weaponSkin(build(), slot)) : '') +
     '</div><div class="gunsmith-name"><strong>' +
-    html(weaponNames(w)[attachmentLanguage] || 'Waffe wählen') +
+    html(weaponNames(w)[attachmentLanguage] || label('Waffe wählen')) +
     '</strong><span>' +
-    html(CLASS[w?.cls]) +
+    html(label(CLASS[w?.cls])) +
     '</span></div></div>';
   renderWeaponSkins(el('attachmentHero'));
   el('gunsmithLanguage').innerHTML = languageButtons();
@@ -106,8 +108,8 @@ function renderGunsmith() {
     attachmentLimit() +
     (parts.some((p) => p.slot === 'apex') ? ' + Apex' : '');
   el('attachmentRule').textContent =
-    'Freigegebene Aufsätze für diese Waffe in ' + MODE[state.mode] +
-    '. Apex hat einen eigenen Aufsatzplatz.' + (apexConflictMessage(parts) ? ' ' + apexConflictMessage(parts) : '');
+    text('Freigegebene Aufsätze für diese Waffe in ', 'Attachments available for this weapon in ') + MODE[state.mode] +
+    text('. Apex hat einen eigenen Aufsatzplatz.', '. Apex has a dedicated attachment slot.') + (apexConflictMessage(parts) ? ' ' + apexConflictMessage(parts) : '');
   const known = knownAttachmentIds(w);
   const apex = parts.find((part) => part.slot === 'apex'),
     locked = apexBlockedSlots(apex);
@@ -135,22 +137,22 @@ function renderGunsmith() {
             '</b><small>' +
             html(
               part
-                ? attachmentName(part) + (part.custom ? ' · eigene Angabe' : '') +
-                  (lockedByApex ? ' · mit Apex gesperrt' : attachmentUnavailable(w, part, known) ? ' · gesperrt' : '')
-                : lockedByApex ? 'Gesperrt durch ' + attachmentName(apex) : available + ' passende Aufsätze',
+                ? attachmentName(part) + (part.custom ? text(' · eigene Angabe', ' · custom entry') : '') +
+                  (lockedByApex ? text(' · mit Apex gesperrt', ' · locked by Apex') : attachmentUnavailable(w, part, known) ? text(' · gesperrt', ' · unavailable') : '')
+                : lockedByApex ? text('Gesperrt durch ', 'Locked by ') + attachmentName(apex) : available + text(' passende Aufsätze', ' matching attachments'),
             ) +
             '</small></span><span class="attach-chevron">›</span></button>'
           );
         })
-        .join('') || '<div class="empty">Für diese Waffe sind in diesem Modus keine Aufsätze freigegeben.</div>'
+        .join('') || '<div class="empty">' + text('Für diese Waffe sind in diesem Modus keine Aufsätze freigegeben.', 'This weapon has no attachments available in this mode.') + '</div>'
     : '<div class="empty">' + (w && availableInMode(w, state.mode)
-      ? 'Für diese Waffe gibt es keine Gunsmith-Aufsätze.'
-      : 'Wähle eine freigegebene Waffe für diesen Modus.') + '</div>';
+      ? text('Für diese Waffe gibt es keine Gunsmith-Aufsätze.', 'This weapon has no Gunsmith attachments.')
+      : text('Wähle eine freigegebene Waffe für diesen Modus.', 'Choose a weapon available for this mode.')) + '</div>';
 }
 
-function languageButtons(label = 'Sprache für Aufsätze und Ausrüstung') {
+function languageButtons(title = 'Sprache für Aufsätze und Ausrüstung') {
   return (
-    '<div class="attachment-language" role="group" aria-label="' + html(label) + '"><button type="button" data-attachment-lang="de" aria-pressed="' +
+    '<div class="attachment-language" role="group" aria-label="' + html(label(title)) + '"><button type="button" data-attachment-lang="de" aria-pressed="' +
     (attachmentLanguage === 'de') +
     '"><svg class="language-flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#111" d="M0 0h30v7H0z"/><path fill="#d92332" d="M0 7h30v6H0z"/><path fill="#ffce00" d="M0 13h30v7H0z"/></svg> DE</button><button data-attachment-lang="en" aria-pressed="' +
     (attachmentLanguage === 'en') +
@@ -182,19 +184,19 @@ function pickAttachment(key, query = '') {
   modal(
     head(
       (attachmentLanguage === 'en' ? cat[2] : cat[1]) + ' · ' + weaponNames(w)[attachmentLanguage],
-      'Antippen genügt. Dein Aufsatz wird sofort übernommen.',
+      text('Antippen genügt. Dein Aufsatz wird sofort übernommen.', 'Tap an attachment to equip it.'),
     ) +
       languageButtons() +
-      '<label class="field-label">Aufsatz suchen<input id="attachmentSearch" class="field" type="search" placeholder="Name, Freischaltwaffe oder Stufe" autocomplete="off" value="' + html(query) + '"></label>' +
+      '<label class="field-label">' + text('Aufsatz suchen', 'Search attachments') + '<input id="attachmentSearch" class="field" type="search" placeholder="' + text('Name, Freischaltwaffe oder Stufe', 'Name, unlock weapon or level') + '" autocomplete="off" value="' + html(query) + '"></label>' +
       '<p class="fine-print" id="attachmentInfo"></p>' +
-      (availableInMode(w, state.mode) ? '<button class="custom-attachment-entry" id="addOwnAttachment">＋ Eigenen Aufsatz hinzufügen <span>Fehlt dein Aufsatz? Trage ihn hier ein.</span></button>' : '') +
+      (availableInMode(w, state.mode) ? '<button class="custom-attachment-entry" id="addOwnAttachment">' + text('＋ Eigenen Aufsatz hinzufügen ', '＋ Add a custom attachment ') + '<span>' + text('Fehlt dein Aufsatz? Trage ihn hier ein.', 'Missing an attachment? Add it here.') + '</span></button>' : '') +
       '<div id="attachmentOptions" class="attachment-options"></div>' +
-      '<div class="dialog-actions"><button class="ghost-btn" data-close>Zurück</button>' +
+      '<div class="dialog-actions"><button class="ghost-btn" data-close>' + text('Zurück', 'Back') + '</button>' +
       (storedParts(w).some((p) => p.slot === key)
-        ? '<button class="ghost-btn" id="removeSlot">Aufsatz entfernen</button>'
+        ? '<button class="ghost-btn" id="removeSlot">' + text('Aufsatz entfernen', 'Remove attachment') + '</button>'
         : '') +
       '</div>' +
-      '<p class="fine-print attachment-source"><a href="https://warzoneloadout.games/de/mw4/attachments" target="_blank" rel="noopener">Aufsatzkatalog ↗</a> · <a href="https://ggranked.com/games/call-of-duty-modern-warfare-4/meta/weapons" target="_blank" rel="noopener">Waffenlisten ↗</a></p>',
+      '<p class="fine-print attachment-source"><a href="https://warzoneloadout.games/de/mw4/attachments" target="_blank" rel="noopener">' + text('Aufsatzkatalog ↗', 'Attachment catalogue ↗') + '</a> · <a href="https://ggranked.com/games/call-of-duty-modern-warfare-4/meta/weapons" target="_blank" rel="noopener">' + text('Waffenlisten ↗', 'Weapon listings ↗') + '</a></p>',
   );
   renderAttachmentOptions();
 }
@@ -214,7 +216,7 @@ function renderAttachmentOptions() {
   const isSelected = (a) => selected?.custom !== true && (selectedId
     ? selectedId === a.id
     : selected && [a.name, a.en, a.de, ...Object.values(attachmentNames(a))].includes(selected.name));
-  el('attachmentInfo').textContent = options.length + ' freigegebene Aufsätze für ' +
+  el('attachmentInfo').textContent = options.length + text(' freigegebene Aufsätze für ', ' available attachments for ') +
     weaponNames(w)[attachmentLanguage] + ' · ' + MODE[state.mode];
   el('attachmentOptions').innerHTML = options.length
     ? options
@@ -229,19 +231,19 @@ function renderAttachmentOptions() {
             html(a.id) +
             '"><span><strong>' +
             html(attachmentNames(a)[attachmentLanguage]) +
-            '</strong><small>Freischaltung: ' +
+            '</strong><small>' + text('Freischaltung: ', 'Unlock · ') +
             html(a.unlock) +
-            ' · Stufe ' +
+            text(' · Stufe ', ' · Level ') +
             html(a.level || '–') +
-            (blocked.length ? '<br>Sperrt ' + html(categoryNames(blocked)) : '') +
-            (conflict ? '<br>Entferne zuerst die inkompatiblen Aufsätze.' : '') +
+            (blocked.length ? '<br>' + text('Sperrt ', 'Blocks ') + html(categoryNames(blocked)) : '') +
+            (conflict ? '<br>' + text('Entferne zuerst die inkompatiblen Aufsätze.', 'Remove incompatible attachments first.') : '') +
             '</small></span><span aria-hidden="true">' +
             (isSelected(a) ? '✓' : '+') +
             '</span></button>'
           );
         })
         .join('')
-    : '<div class="empty">' + (q ? 'Keine freigegebenen Aufsätze für diese Suche.' : 'Für diese Kategorie ist in diesem Modus kein Aufsatz freigegeben.') + '</div>';
+    : '<div class="empty">' + (q ? text('Keine freigegebenen Aufsätze für diese Suche.', 'No available attachments match this search.') : text('Für diese Kategorie ist in diesem Modus kein Aufsatz freigegeben.', 'No attachments in this category are available in this mode.')) + '</div>';
 }
 
 function saveCatalogAttachment(id) {
@@ -270,7 +272,7 @@ function saveSlot(value, id, custom = null) {
       .trim()
       .slice(0, 80);
   if (!name) {
-    toast('Wähle einen Aufsatz aus der Liste');
+    toast(text('Wähle einen Aufsatz aus der Liste', 'Choose an attachment from the list'));
     return;
   }
   if (!availableInMode(w, state.mode)) return;
@@ -289,7 +291,7 @@ function saveSlot(value, id, custom = null) {
   closeModal();
   renderGunsmith();
   renderBuilder();
-  toast('Aufsatz übernommen ✓');
+  toast(text('Aufsatz übernommen ✓', 'Attachment equipped ✓'));
 }
 
 function removeSlot() {
@@ -306,10 +308,10 @@ function ownAttachmentForm() {
     cat = CAT.find((c) => c[0] === activeAttachSlot),
     part = storedParts(w).find((p) => p.slot === activeAttachSlot && p.custom);
   modal(
-    head('Eigenen Aufsatz hinzufügen', weaponNames(w)[attachmentLanguage] + ' · ' + (attachmentLanguage === 'en' ? cat[2] : cat[1])) +
-      '<form id="ownAttachmentForm" class="form-grid"><label class="wide">Name · Deutsch<input class="field" name="de" maxlength="80" required value="' +
+    head(label('Eigenen Aufsatz hinzufügen'), weaponNames(w)[attachmentLanguage] + ' · ' + (attachmentLanguage === 'en' ? cat[2] : cat[1])) +
+      '<form id="ownAttachmentForm" class="form-grid"><label class="wide">' + text('Name · Deutsch', 'German name') + '<input class="field" name="de" maxlength="80" required value="' +
       html(part?.de || '') +
-      '" placeholder="Name wie im Spiel"></label><label class="wide">Name · Englisch (optional)<input class="field" name="en" maxlength="80" value="' +
+      '" placeholder="' + text('Name wie im Spiel', 'Name as shown in game') + '"></label><label class="wide">' + text('Name · Englisch (optional)', 'English name (optional)') + '<input class="field" name="en" maxlength="80" value="' +
       html(part?.en || '') +
       '" placeholder="Falls bekannt"></label><p class="wide own-part-note">Dieser Aufsatz gilt nur für dein Loadout. Er wird als eigene Angabe angezeigt. Prüfe die Verfügbarkeit und Kategorie im Spiel.</p><div class="dialog-actions wide"><button type="submit" class="primary-btn">Aufsatz übernehmen ✓</button><button type="button" class="ghost-btn" id="backOwnAttachment">Zurück</button></div></form>',
   );
@@ -336,7 +338,7 @@ document.addEventListener('click', (e) => {
   if (!button) return;
   if (button.dataset.attachmentLang) {
     attachmentLanguage = button.dataset.attachmentLang;
-    localStorage.setItem('eupdate_attachment_language', attachmentLanguage);
+    try { localStorage.setItem(ATTACHMENT_LANGUAGE_KEY, attachmentLanguage); } catch {}
     const openSearch = el('attachmentSearch');
     renderBuilder();
     renderGunsmith();

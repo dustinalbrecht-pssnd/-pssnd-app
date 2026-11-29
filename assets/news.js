@@ -1,3 +1,4 @@
+import { label, locale, text } from './app-sprache.js';
 import { API, el, html, loadSiteConfig, serverGet } from './app.js';
 
 const DATA_VERSION = '2026-10-11.16.8';
@@ -146,29 +147,29 @@ function eventDays(iso, ms = Date.now()) {
 
 function liveDate(iso) {
   return iso
-    ? new Date(iso + 'T12:00:00Z').toLocaleDateString('de-DE', {
+    ? new Date(iso + 'T12:00:00Z').toLocaleDateString(locale, {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
       })
-    : 'Datum in der Quelle';
+    : text('Datum in der Quelle', 'See source for date');
 }
 
 function eventClock(e, now = Date.now()) {
   if (e.instant) {
     const diff = Date.parse(e.instant) - now;
-    if (diff <= 0) return 'Termin erreicht';
+    if (diff <= 0) return text('Termin erreicht', 'Event date reached');
     const d = Math.floor(diff / LIVE_DAY),
       h = Math.floor(diff / 3600000) % 24,
       m = Math.floor(diff / 60000) % 60;
-    return (d ? d + ' T ' + h + ' Std' : h + ' Std') + ' ' + String(m).padStart(2, '0') + ' Min';
+    return (d ? d + text(' T ', ' d ') : '') + h + text(' Std ', ' h ') + String(m).padStart(2, '0') + text(' Min', ' min');
   }
   const d = eventDays(e.date, now);
   return d > 0
-    ? 'Noch ' + d + ' ' + (d === 1 ? 'Tag' : 'Tage')
+    ? text('Noch ' + d + ' ' + (d === 1 ? 'Tag' : 'Tage'), d + (d === 1 ? ' day left' : ' days left'))
     : d === 0
-      ? 'Heute · Startzeit prüfen'
-      : 'Termin erreicht';
+      ? text('Heute · Startzeit prüfen', 'Today · Check the start time')
+      : text('Termin erreicht', 'Event date reached');
 }
 
 function tick() {
@@ -220,12 +221,12 @@ function newsMeta(item) {
 
 function newsSource(item) {
   return '<a class="news-source-link" href="' + html(item.url) +
-    '" target="_blank" rel="noopener noreferrer">Offizielle Quelle ' + externalIcon + '</a>';
+    '" target="_blank" rel="noopener noreferrer">' + text('Offizielle Quelle ', 'Official source ') + externalIcon + '</a>';
 }
 
 function newsAiNote(item) {
   return item.aiAssisted
-    ? '<p class="news-ai-note">KI-unterstützt aufbereitet · Automatische Zusammenfassung oder Übersetzung. Fehler möglich.</p>'
+    ? '<p class="news-ai-note">' + text('KI-unterstützt aufbereitet · Automatische Zusammenfassung oder Übersetzung. Fehler möglich.', 'Prepared with AI assistance. The automatic summary or translation may contain errors.') + '</p>'
     : '';
 }
 
@@ -236,12 +237,12 @@ function newsImage(item, featured) {
 }
 
 function archiveNewsSummary(item) {
-  const text = String(item.summary || '').trim();
-  if (text.length <= 220) return '<p class="news-story-summary">' + html(text) + '</p>';
-  const firstLine = text.slice(0, 215).replace(/\s+\S*$/, '');
+  const summary = String(item.summary || '').trim();
+  if (summary.length <= 220) return '<p class="news-story-summary">' + html(summary) + '</p>';
+  const firstLine = summary.slice(0, 215).replace(/\s+\S*$/, '');
   return '<p class="news-story-summary news-excerpt">' + html(firstLine) + ' …</p>' +
     '<details class="news-read-more" data-news-url="' + html(item.url) +
-    '"><summary>Zusammenfassung lesen</summary><p class="news-story-summary">' + html(text) + '</p></details>';
+    '"><summary>' + text('Zusammenfassung lesen', 'Read summary') + '</summary><p class="news-story-summary">' + html(summary) + '</p></details>';
 }
 
 let renderedStories = '';
@@ -272,7 +273,7 @@ function renderNewsStories(items) {
         newsMeta(item) + '<h3>' + html(item.title) + '</h3>' + archiveNewsSummary(item) +
         newsAiNote(item) + newsSource(item) + '</div>' + picture + '</article>';
     }).join('')
-    : '<p class="empty">Für diese Auswahl gibt es gerade keine Meldungen.</p>';
+    : '<p class="empty">' + text('Für diese Auswahl gibt es gerade keine Meldungen.', 'No news matches these filters.') + '</p>';
   for (const details of archiveNode.querySelectorAll('.news-read-more')) {
     details.open = openStories.has(details.dataset.newsUrl);
   }
@@ -295,7 +296,7 @@ function renderLive() {
   const latestDay = allItems[0] ? articleDay(allItems[0]) : '';
   const latestDate = el('latestNewsDate');
   latestDate.hidden = !latestDay;
-  latestDate.textContent = latestDay ? 'Neueste Meldung vom ' + liveDate(latestDay) : '';
+  latestDate.textContent = latestDay ? text('Neueste Meldung vom ', 'Latest story · ') + liveDate(latestDay) : '';
   const events = LIVE_EVENTS.filter((e) =>
     e.instant ? Date.parse(e.instant) > Date.now() : eventDays(e.date) >= 0,
   ).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
@@ -306,7 +307,7 @@ function renderLive() {
         '<article class="date-card"><div class="event-date"><b>' +
         Number(e.date.slice(-2)) +
         '</b><span>' +
-        new Date(e.date + 'T12:00:00Z').toLocaleDateString('de-DE', { month: 'short' }) +
+        new Date(e.date + 'T12:00:00Z').toLocaleDateString(locale, { month: 'short' }) +
         '</span></div><div><span class="eyebrow">' +
         html(e.label) +
         '</span><h3>' +
@@ -319,11 +320,11 @@ function renderLive() {
         eventClock(e) +
         '</strong><a href="' +
         html(e.url) +
-        '" target="_blank" rel="noopener">Quelle ' + externalIcon + '</a></div></article>',
+        '" target="_blank" rel="noopener">' + text('Quelle ', 'Source ') + externalIcon + '</a></div></article>',
     )
     .join('');
   const success = liveState.lastSuccess
-    ? new Date(liveState.lastSuccess).toLocaleString('de-DE', {
+    ? new Date(liveState.lastSuccess).toLocaleString(locale, {
         timeZone: 'Europe/Berlin',
         day: '2-digit',
         month: '2-digit',
@@ -332,20 +333,20 @@ function renderLive() {
       })
     : '';
   const status = liveBusy
-    ? 'Meldungen werden geladen …'
+    ? label('Meldungen werden geladen …')
     : liveState.status === 'paused'
-      ? 'Automatische Quellenprüfung pausiert'
+      ? text('Automatische Quellenprüfung pausiert', 'Automatic source checks paused')
       : liveState.status === 'error'
-        ? 'Abruf fehlgeschlagen' + (success ? ' · Quellen zuletzt geprüft am ' + success + ' Uhr' : '')
+        ? text('Abruf fehlgeschlagen', 'Could not refresh') + (success ? text(' · Quellen zuletzt geprüft am ', ' · Last source check ') + success + text(' Uhr', '') : '')
         : success
-          ? 'Quellen geprüft am ' + success + ' Uhr'
-          : 'Die erste Quellenprüfung steht noch aus';
+          ? text('Quellen geprüft am ', 'Sources checked ') + success + text(' Uhr', '')
+          : text('Die erste Quellenprüfung steht noch aus', 'Waiting for the first source check');
   el('patchStatus').textContent = status;
   el('patchStatus').title = liveState.warning || '';
   const sources = liveState.sources || [],
     sourceTime = (value) =>
       value
-        ? new Date(value).toLocaleString('de-DE', {
+        ? new Date(value).toLocaleString(locale, {
             timeZone: 'Europe/Berlin',
             day: '2-digit',
             month: '2-digit',
@@ -363,16 +364,16 @@ function renderLive() {
             html(s.label) +
             '</a><small>' +
             html(
-              (s.ok ? 'Geprüft' : 'Abruf fehlgeschlagen') +
-                (s.checked ? ' · ' + sourceTime(s.checked) + ' Uhr' : ''),
+              (s.ok ? text('Geprüft', 'Checked') : text('Abruf fehlgeschlagen', 'Could not refresh')) +
+                (s.checked ? ' · ' + sourceTime(s.checked) + text(' Uhr', '') : ''),
             ) +
             '</small></li>',
         )
         .join('')
-    : '<li>Die Quellenübersicht erscheint nach der ersten Prüfung mit dem aktualisierten Server.</li>';
+    : '<li>' + text('Die Quellenübersicht erscheint nach der ersten Prüfung mit dem aktualisierten Server.', 'Sources appear here after the first check.') + '</li>';
 
   el('liveRefresh').disabled = liveBusy;
-  el('liveRefresh').textContent = liveBusy ? 'Lädt …' : 'Meldungen laden';
+  el('liveRefresh').textContent = liveBusy ? text('Lädt …', 'Refreshing …') : label('Meldungen laden');
   tick();
 }
 

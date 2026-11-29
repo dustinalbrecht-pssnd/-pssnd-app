@@ -1,3 +1,4 @@
+import { label, locale, text } from './app-sprache.js';
 import { build, closeModal, el, head, html, modal, save, state, toast } from './app.js';
 import { GAME, MODE } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
@@ -61,7 +62,7 @@ export function renderPrivateLoadoutControls() {
   const draft = build();
   let existing;
   try { existing = readLoadout(draft.privateLoadoutId); } catch (_) {}
-  button.textContent = existing ? 'Änderungen speichern' : 'Privat speichern';
+  button.textContent = existing ? text('Änderungen speichern', 'Save changes') : label('Privat speichern');
   status.hidden = !existing;
   status.textContent = existing ? `Du bearbeitest „${titleFor(existing.draft, existing.mode)}“` : '';
 }
@@ -69,7 +70,7 @@ export function renderPrivateLoadoutControls() {
 function savePrivateLoadout() {
   const draft = build();
   if (!loadoutWeapons(draft).length) {
-    toast('Wähle zuerst eine Waffe.');
+    toast(text('Wähle zuerst eine Waffe.', 'Choose a weapon first.'));
     return;
   }
   const previous = readLoadout(draft.privateLoadoutId);
@@ -79,7 +80,7 @@ function savePrivateLoadout() {
   draft.privateLoadoutRevision = saved.revision;
   save();
   renderPrivateLoadoutControls();
-  toast(newer ? 'Wegen einer neueren Fassung wurden deine Änderungen als Kopie gespeichert.' :
+  toast(newer ? text('Wegen einer neueren Fassung wurden deine Änderungen als Kopie gespeichert.', 'Your changes were saved as a copy because this loadout has a newer version.') :
     previous ? 'Änderungen gespeichert' : 'Unter „Meine Loadouts“ gespeichert');
 }
 
@@ -93,18 +94,18 @@ function openPrivateLoadouts() {
         <small>${html(GAME[game] + ' · ' + MODE[mode])}</small>
         <h3>${html(name)}</h3>
         ${ownLoadoutTitle(draft) && weapons ? `<p>${html(weapons)}</p>` : ''}
-        <small>${html(new Date(updated).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }))}</small>
+        <small>${html(new Date(updated).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }))}</small>
       </div>
       <div class="private-loadout-row-actions">
-        <button type="button" class="primary-btn" data-private-edit="${id}">Weiterbauen</button>
-        <button type="button" class="ghost-btn" data-private-copy="${id}">Duplizieren</button>
-        <button type="button" class="text-action" data-private-delete="${id}">Löschen</button>
+        <button type="button" class="primary-btn" data-private-edit="${id}">${text('Weiterbauen', 'Continue building')}</button>
+        <button type="button" class="ghost-btn" data-private-copy="${id}">${text('Duplizieren', 'Duplicate')}</button>
+        <button type="button" class="text-action" data-private-delete="${id}">${label('Löschen')}</button>
       </div>
     </article>`;
   }).join('');
-  modal(head('Meine Loadouts', 'Privat in diesem Browser gespeichert') +
-    (rows ? `<div class="private-loadout-list">${rows}</div>` : '<p class="empty">Du hast noch keine privaten Loadouts gespeichert.</p>') +
-    '<div class="dialog-actions"><button type="button" class="ghost-btn" data-private-new>Neues Loadout</button></div>');
+  modal(head(label('Meine Loadouts'), text('Privat in diesem Browser gespeichert', 'Saved privately in this browser')) +
+    (rows ? `<div class="private-loadout-list">${rows}</div>` : '<p class="empty">' + text('Du hast noch keine privaten Loadouts gespeichert.', 'You have no saved private loadouts yet.') + '</p>') +
+    '<div class="dialog-actions"><button type="button" class="ghost-btn" data-private-new>' + text('Neues Loadout', 'New loadout') + '</button></div>');
 }
 
 function hasUnsavedDraft(draft) {
@@ -141,7 +142,7 @@ function duplicatePrivateLoadout(item) {
   draft.customTitle = titleFor(draft, item.mode).slice(0, LOADOUT_TITLE_LENGTH - ' (Kopie)'.length).trimEnd() + ' (Kopie)';
   storeLoadout(item.game, item.mode, draft);
   openPrivateLoadouts();
-  toast('Kopie gespeichert');
+  toast(text('Kopie gespeichert', 'Copy saved'));
 }
 
 function deletePrivateLoadout(item) {
@@ -155,7 +156,7 @@ function deletePrivateLoadout(item) {
   save();
   renderPrivateLoadoutControls();
   openPrivateLoadouts();
-  toast('Privates Loadout gelöscht');
+  toast(text('Privates Loadout gelöscht', 'Private loadout deleted'));
 }
 
 document.addEventListener('click', async (event) => {
@@ -170,12 +171,12 @@ document.addEventListener('click', async (event) => {
       const item = readLoadout(button.dataset.privateEdit || button.dataset.privateCopy || button.dataset.privateDelete);
       if (!item) {
         openPrivateLoadouts();
-        toast('Dieses Loadout ist nicht mehr gespeichert.');
+        toast(text('Dieses Loadout ist nicht mehr gespeichert.', 'This loadout is no longer saved.'));
       } else if (button.dataset.privateEdit) await editPrivateLoadout(item);
       else if (button.dataset.privateCopy) duplicatePrivateLoadout(item);
       else deletePrivateLoadout(item);
     }
   } catch (_) {
-    toast('Der Browser-Speicher ist nicht verfügbar oder voll.');
+    toast(text('Der Browser-Speicher ist nicht verfügbar oder voll.', 'Browser storage is unavailable or full.'));
   }
 });

@@ -1,4 +1,5 @@
 import { ADMIN_BUILDER_PARAM, inAdminBuilder } from './admin-baukasten-kontext.js';
+import { localizeStatic } from './app-sprache.js';
 
 const routes = {
   feed: 'ranking',
@@ -19,6 +20,8 @@ let onActivate;
 function urlFor(view, params = {}) {
   const url = new URL(routes[view], siteRoot);
   url.search = new URLSearchParams(params);
+  const language = new URLSearchParams(location.search).get('lang');
+  if (!inAdminBuilder && ['de', 'en'].includes(language)) url.searchParams.set('lang', language);
   if (inAdminBuilder) url.searchParams.set(ADMIN_BUILDER_PARAM, '1');
   return url;
 }
@@ -41,6 +44,7 @@ function loadView(view) {
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       const section = page.getElementById('view-' + view);
       if (!section) throw new Error('Der Seiteninhalt konnte nicht geladen werden.');
+      localizeStatic(section);
       document.getElementById('advertisingContact').before(document.importNode(section, true));
     })();
     pendingViews.set(view, request);

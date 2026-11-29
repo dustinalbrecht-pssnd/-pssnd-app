@@ -1,6 +1,6 @@
 import { BY, MODE } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
-import { WEAPON_DISTANCES, weaponProfile } from './waffenprofil.js';
+import { distanceName, weaponProfile } from './waffenprofil.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 
 export const LOADOUT_TITLE_LENGTH = 90;
@@ -27,7 +27,7 @@ export function loadoutWeapons(loadout, selectedId) {
 export function generatedLoadoutTitle(loadout, selectedId, language = 'de') {
   const weapons = loadoutWeapons(loadout, selectedId);
   const title = weapons.map(({ weapon }) => weaponNames(weapon)[language]).join(' / ');
-  const distance = weapons.map(({ id }) => WEAPON_DISTANCES[weaponProfile(loadout, id).distance]).find(Boolean);
+  const distance = weapons.map(({ id }) => distanceName(weaponProfile(loadout, id).distance, language)).find(Boolean);
   return [title || 'Loadout', distance || (!selectedId ? MODE[loadout.mode] : '')].filter(Boolean).join(' · ');
 }
 

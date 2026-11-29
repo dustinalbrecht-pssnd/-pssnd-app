@@ -11,7 +11,7 @@ import { renderCurrentDetail } from './loadout.js';
 import { applyNewsConfig, checkLive, renderLive, tick } from './news.js';
 import { attachmentLanguage, renderGunsmith } from './aufsaetze.js';
 import { weaponNames } from './katalog-abgleich.js';
-import { applyGameSettingsCopy, showGameSettings } from './einstellungen.js?v=mw4-community-20261126';
+import { applyGameSettingsCopy, showGameSettings } from './einstellungen.js?v=app-sprache-20261129';
 import { createAdCarousel } from './werbeslideshow.js';
 import { countPageView } from './zugriffe.js';
 import { clearVisitorVerification, needsVisitorVerification, visitorVerification } from './community-verification.js?v=streamer-likes-20261129';
@@ -19,6 +19,7 @@ import { applyPageSeo, SEO_PAGES } from './seo.js';
 import { ADMIN_AUTHOR, ADMIN_BUILDER_STORAGE_KEY, inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { ownLoadoutTitle } from './loadout-gestaltung.js';
 import { usesExpandedSkins } from './waffenskin-katalog.js';
+import { appLanguage, label, locale, mountAppLanguage, text } from './app-sprache.js';
 
 const API = 'https://eupdate-server.dustin-albrecht.workers.dev';
 const COMMUNITY_REFRESH_MS = 60_000;
@@ -65,7 +66,7 @@ function save() {
   try {
     localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(state));
   } catch (_) {
-    toast('Speichern auf diesem Gerät nicht möglich');
+    toast(text('Speichern auf diesem Gerät nicht möglich', 'Could not save on this device'));
   }
 }
 
@@ -141,7 +142,7 @@ function modal(content, mode = '') {
       body.append(scroll);
     }
   }
-  dialog.setAttribute('aria-label', body.querySelector('h2')?.textContent || 'Auswahl');
+  dialog.setAttribute('aria-label', body.querySelector('h2')?.textContent || label('Auswahl'));
   el('modal').hidden = false;
   document.body.style.overflow = 'hidden';
   dialog.scrollTop = 0;
@@ -162,7 +163,7 @@ function head(title, sub = '') {
     html(title) +
     '</h2><p>' +
     html(sub) +
-    '</p></div><button class="close" data-close aria-label="Schließen">×</button></div>'
+    '</p></div><button class="close" data-close aria-label="' + label('Schließen') + '">×</button></div>'
   );
 }
 
@@ -282,25 +283,25 @@ function creatorForm() {
   const channelFields = STREAMER_CHANNELS.filter(channel => profiles || channel.key !== 'tiktok').map(channel =>
     `<label>${channel.label} · optional<input id="creator${channel.key[0].toUpperCase() + channel.key.slice(1)}" name="${channel.key}"
       class="field" type="url" maxlength="220" placeholder="${channel.placeholder}"></label>`).join('');
-  const profileBio = profiles ? `<label class="wide">Kurzbeschreibung fürs Streamerprofil · optional
-    <textarea id="creatorProfileBio" name="profileBio" class="field" maxlength="${STREAMER_BIO_LIMIT}" placeholder="Was streamst du?"></textarea></label>` : '';
+  const profileBio = profiles ? `<label class="wide">${text('Kurzbeschreibung fürs Streamerprofil · optional', 'Streamer bio (optional)')}
+    <textarea id="creatorProfileBio" name="profileBio" class="field" maxlength="${STREAMER_BIO_LIMIT}" placeholder="${text('Was streamst du?', 'What do you stream?')}"></textarea></label>` : '';
   const publishLabel = publishesDirectly
-    ? 'Streamer-Loadout veröffentlichen'
-    : 'Streamer-Loadout speichern';
+    ? text('Streamer-Loadout veröffentlichen', 'Publish streamer loadout')
+    : text('Streamer-Loadout speichern', 'Save streamer loadout');
   clearCrop();
   modal(
-    head('Streamer-Loadout zeigen', ownLoadoutTitle(build()) || 'Dein gebautes Loadout · Foto und Links sind optional') +
-      '<form id="creatorForm" class="form-grid"><label class="wide">Dein Freigabecode<input id="creatorCode" class="field" type="password" required maxlength="64" autocomplete="off" placeholder="Code von eUpdate" spellcheck="false"><small>Dein Code ordnet den Beitrag deinem Streamer-Namen zu.</small></label><label>Name<input id="creatorName" class="field" maxlength="40" required placeholder="Dein Creator-Name"></label><label>Kanalname<input id="creatorHandle" class="field" maxlength="45" placeholder="@deinname"></label><label class="wide">Kurz zum Loadout<textarea id="creatorNote" class="field" maxlength="180" placeholder="Warum nutzt du es?"></textarea></label>' + profileBio + channelFields + '<label class="wide">Dein Foto (bis 10 MB)<input class="field" id="creatorPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="wide" id="cropArea" hidden><div class="crop-box" id="cropBox"><img id="cropImage" alt="Fotoausschnitt"></div><div class="crop-controls"><span>−</span><input type="range" id="cropZoom" min="1" max="3" step=".02" value="1" aria-label="Foto zoomen"><span>＋</span></div><p class="fine-print">Bild mit dem Finger verschieben und mit dem Regler zoomen.</p></div>' +
+    head(text('Streamer-Loadout zeigen', 'Share your streamer loadout'), ownLoadoutTitle(build()) || text('Dein gebautes Loadout · Foto und Links sind optional', 'Your loadout · Photo and channel links are optional')) +
+      '<form id="creatorForm" class="form-grid"><label class="wide">' + text('Dein Freigabecode', 'Your invite code') + '<input id="creatorCode" class="field" type="password" required maxlength="64" autocomplete="off" placeholder="' + text('Code von eUpdate', 'Code from eUpdate') + '" spellcheck="false"><small>' + text('Dein Code ordnet den Beitrag deinem Streamer-Namen zu.', 'The code links this post to your streamer profile.') + '</small></label><label>Name<input id="creatorName" class="field" maxlength="40" required placeholder="' + text('Dein Creator-Name', 'Your creator name') + '"></label><label>' + text('Kanalname', 'Channel handle') + '<input id="creatorHandle" class="field" maxlength="45" placeholder="' + text('@deinname', '@yourhandle') + '"></label><label class="wide">' + text('Kurz zum Loadout', 'About this loadout') + '<textarea id="creatorNote" class="field" maxlength="180" placeholder="' + text('Warum nutzt du es?', 'Why do you use it?') + '"></textarea></label>' + profileBio + channelFields + '<label class="wide">' + text('Dein Foto (bis 10 MB)', 'Your photo (up to 10 MB)') + '<input class="field" id="creatorPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="wide" id="cropArea" hidden><div class="crop-box" id="cropBox"><img id="cropImage" alt="' + text('Fotoausschnitt', 'Photo crop') + '"></div><div class="crop-controls"><span>−</span><input type="range" id="cropZoom" min="1" max="3" step=".02" value="1" aria-label="' + text('Foto zoomen', 'Zoom photo') + '"><span>＋</span></div><p class="fine-print">' + text('Bild mit dem Finger verschieben und mit dem Regler zoomen.', 'Drag the photo to reposition it and use the slider to zoom.') + '</p></div>' +
       privacyConfirmation() +
       publicationRules() +
-      '<label class="wide consent"><input type="checkbox" name="consent" required><span>Ich darf diese Inhalte verwenden und willige in die öffentliche Veröffentlichung meines Namens, Loadouts, optionalen Fotos, meiner Kurzbeschreibung und Kanal-Links ein. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.</span></label><div class="dialog-actions wide"><button type="submit" class="primary-btn">' +
+      '<label class="wide consent"><input type="checkbox" name="consent" required><span>' + text('Ich darf diese Inhalte verwenden und willige in die öffentliche Veröffentlichung meines Namens, Loadouts, optionalen Fotos, meiner Kurzbeschreibung und Kanal-Links ein. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.', 'I have the rights to these materials and consent to the public display of my name, loadout, optional photo, short bio and channel links. I can withdraw consent or delete my post at any time through My posts or by contacting the operator.') + '</span></label><div class="dialog-actions wide"><button type="submit" class="primary-btn">' +
       publishLabel +
-      ' ↗</button><button type="button" class="ghost-btn" data-close>Zurück</button></div></form><p class="fine-print">' +
+      ' ↗</button><button type="button" class="ghost-btn" data-close>' + text('Zurück', 'Back') + '</button></div></form><p class="fine-print">' +
       (API
         ? publishesDirectly
-          ? 'Dein Beitrag erscheint nach erfolgreicher Besucherprüfung direkt im Ranking.'
-          : 'Dein Beitrag wird nach Prüfung öffentlich sichtbar.'
-        : 'Zum Veröffentlichen als Streamer muss der Community-Server verbunden sein. Dort wird dein persönlicher Code geprüft.') +
+          ? text('Dein Beitrag erscheint nach erfolgreicher Besucherprüfung direkt im Ranking.', 'Your post appears in the ranking after visitor verification.')
+          : text('Dein Beitrag wird nach Prüfung öffentlich sichtbar.', 'Your post will be public after review.')
+        : text('Zum Veröffentlichen als Streamer muss der Community-Server verbunden sein. Dort wird dein persönlicher Code geprüft.', 'Connect to the community server to publish as a streamer. The server checks your personal code.')) +
       '</p>',
   );
 }
@@ -591,7 +592,7 @@ async function refresh({ background = false, includeCatalog = true } = {}) {
   const voteRevision = communityVoteRevision;
   communityLoading = true;
   let redrawDetail = !background;
-  if (!background) setFeedStatus('Lade Community-Loadouts …');
+  if (!background) setFeedStatus(text('Lade Community-Loadouts …', 'Loading community loadouts …'));
   try {
     const view = currentView();
     const needsCatalog = includeCatalog && ['feed', 'detail', 'builder', 'attachments'].includes(view);
@@ -629,13 +630,14 @@ async function refresh({ background = false, includeCatalog = true } = {}) {
     }
     updateCommunityConnection('');
     setFeedStatus(
-      'Community · aktualisiert ' +
-        new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) +
-        ' Uhr',
+      text('Community · aktualisiert ', 'Community · updated ') +
+        new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) +
+        text(' Uhr', ''),
     );
   } catch (_) {
     if (request === communityRequest && (!background || !communityResponse)) {
-      setFeedStatus('Community gerade nicht erreichbar · bitte später neu laden');
+      setFeedStatus(text('Community gerade nicht erreichbar · bitte später neu laden',
+        'The community is unavailable. Try refreshing later.'));
       updateCommunityConnection('offline');
     }
   } finally {
@@ -727,16 +729,16 @@ function legacyUsageMarkup() {
 
 function publicationRules() {
   return (
-    '<section class="wide privacy-confirmation"><details><summary>Nutzungsregeln lesen</summary>' +
+    '<section class="wide privacy-confirmation"><details><summary>' + text('Nutzungsregeln lesen', 'Read terms of use') + '</summary>' +
     usageMarkup() +
-    '</details><label class="consent"><input type="checkbox" name="adultConfirmed" required><span>Ich bin mindestens 18 Jahre alt.</span></label><label class="consent"><input type="checkbox" name="rightsAccepted" required><span>Ich akzeptiere die Nutzungsregeln. Ich darf meine Inhalte veröffentlichen; das optionale Foto zeigt nur mich. Ich erlaube die Anzeige und den Bilddownload meines Beitrags.</span></label></section>'
+    '</details><label class="consent"><input type="checkbox" name="adultConfirmed" required><span>' + text('Ich bin mindestens 18 Jahre alt.', 'I am at least 18 years old.') + '</span></label><label class="consent"><input type="checkbox" name="rightsAccepted" required><span>' + text('Ich akzeptiere die Nutzungsregeln. Ich darf meine Inhalte veröffentlichen; das optionale Foto zeigt nur mich. Ich erlaube die Anzeige und den Bilddownload meines Beitrags.', 'I accept the terms of use. I have the right to publish these materials. The optional photo shows only me. I give permission to display my post and offer it as an image download.') + '</span></label></section>'
   );
 }
 
 function communityBlocked() {
   modal(
-    head('Die Community öffnet bald', 'Dein Loadout kannst du schon jetzt bauen.') +
-      '<p>Neue Veröffentlichungen sind noch nicht freigegeben. Dein Entwurf bleibt erhalten.</p><button class="primary-btn" data-close>Weiterbauen →</button>',
+    head(text('Die Community öffnet bald', 'The community opens soon'), text('Dein Loadout kannst du schon jetzt bauen.', 'You can build a loadout now.')) +
+      '<p>' + text('Neue Veröffentlichungen sind noch nicht freigegeben. Dein Entwurf bleibt erhalten.', 'Publishing is currently unavailable. Your draft is saved.') + '</p><button class="primary-btn" data-close>' + text('Weiterbauen →', 'Continue building →') + '</button>',
   );
 }
 
@@ -744,10 +746,10 @@ function privacyMarkup() {
   const c = siteConfig,
     email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.controllerEmail) ? c.controllerEmail : '';
   if (c.privacyTextFull === true && c.privacyText) {
-    return '<div class="legal-text"><p style="white-space: pre-line">' + html(c.privacyText) + '</p></div>';
+    return '<div class="legal-text" lang="de"><p style="white-space: pre-line">' + html(c.privacyText) + '</p></div>';
   }
   return (
-    '<div class="legal-text">' +
+    '<div class="legal-text" lang="de">' +
     (!c.legalReady
       ? '<p class="legal-draft"><b>Einrichtung noch nicht abgeschlossen.</b> Verantwortlicher, ladungsfähige Anschrift und Kontakt müssen ergänzt sein. Öffentliche Uploads und Kommentare sind bis dahin serverseitig gesperrt.</p>'
       : '') +
@@ -798,11 +800,11 @@ function noticeVersion() {
 
 function privacyConfirmation() {
   return (
-    '<section class="wide privacy-confirmation"><details class="privacy-details"><summary>Datenschutzhinweise lesen <span>⌄</span></summary><p class="fine-print">Stand: ' +
+    '<section class="wide privacy-confirmation"><details class="privacy-details"><summary>' + text('Datenschutzhinweise lesen ', 'Read the privacy notice ') + '<span>⌄</span></summary><p class="fine-print">Stand: ' +
     html(siteConfig.privacyVersion || '10.10.2026') +
     '</p>' +
     privacyMarkup() +
-    '</details><label class="consent"><input type="checkbox" name="privacyAcknowledged" required><span>Ich habe die Datenschutzhinweise zur Kenntnis genommen.</span></label><input type="hidden" name="privacyNoticeVersion" value="' +
+    '</details><label class="consent"><input type="checkbox" name="privacyAcknowledged" required><span>' + text('Ich habe die Datenschutzhinweise zur Kenntnis genommen.', 'I have read the privacy notice.') + '</span></label><input type="hidden" name="privacyNoticeVersion" value="' +
     html(noticeVersion()) +
     '"></section>'
   );
@@ -874,15 +876,15 @@ function privacyReceipt(form) {
 
 function privacy() {
   modal(
-    head('Datenschutz', 'Stand: ' + (siteConfig.privacyVersion || '10.10.2026')) +
+    head(label('Datenschutz'), text('Stand: ', 'Last updated · ') + (siteConfig.privacyVersion || '10.10.2026')) +
       privacyMarkup() +
-      '<button type="button" class="ghost-btn" data-open-data-erasure>Meine Daten löschen</button>',
+      '<button type="button" class="ghost-btn" data-open-data-erasure>' + text('Meine Daten löschen', 'Delete my data') + '</button>',
   );
 }
 
 function imprint() {
   modal(
-    head('Impressum', 'Angaben gemäß § 5 DDG') +
+    head(label('Impressum'), text('Angaben gemäß § 5 DDG', 'Information under Section 5 of the German DDG')) +
       '<div class="legal-text"><p>' +
       html(siteConfig.controllerName || 'Name noch einzutragen') +
       '<br>' +
@@ -992,24 +994,24 @@ function ownPosts() {
     comments = readLocalList(COMMENTS_KEY),
     local = localOwnedItems();
   modal(
-    head('Meine Beiträge', 'Deine Loadouts und Kommentare · ohne Konto') +
+    head(label('Meine Beiträge'), text('Deine Loadouts und Kommentare · ohne Konto', 'Your loadouts and comments · no account required')) +
       '<div class="owned-intro">' +
       (API
-        ? 'Deine privaten Löschschlüssel bleiben auf diesem Gerät. Mit ihnen kannst du öffentliche Beiträge entfernen.'
-        : 'Hier findest du deine in diesem Browser gespeicherten Loadouts. Sie sind nur auf diesem Gerät sichtbar.') +
+        ? text('Deine privaten Löschschlüssel bleiben auf diesem Gerät. Mit ihnen kannst du öffentliche Beiträge entfernen.', 'Your private deletion keys stay on this device. They let you remove your public posts.')
+        : text('Hier findest du deine in diesem Browser gespeicherten Loadouts. Sie sind nur auf diesem Gerät sichtbar.', 'These loadouts are saved in this browser and visible on this device only.')) +
       '</div>' +
-      '<button type="button" class="ghost-btn" data-open-private-loadouts>Meine privaten Loadouts</button>' +
+      '<button type="button" class="ghost-btn" data-open-private-loadouts>' + text('Meine privaten Loadouts', 'My private loadouts') + '</button>' +
       (API
-        ? '<button class="ghost-btn" id="refreshOwnStatus">Status & Entscheidungen aktualisieren ↻</button>'
+        ? '<button class="ghost-btn" id="refreshOwnStatus">' + text('Status & Entscheidungen aktualisieren ↻', 'Refresh status and decisions ↻') + '</button>'
         : '') +
-      '<h3>Auf diesem Gerät <span class="count-chip">' +
+      '<h3>' + text('Auf diesem Gerät ', 'On this device ') + '<span class="count-chip">' +
       local.length +
       '</span></h3>' +
       (local.length
         ? local.map(localOwnedRow).join('')
-        : '<p>Du hast hier noch kein Loadout gespeichert.</p><button class="primary-btn" id="buildFromOwn">Loadout bauen →</button>') +
+        : '<p>' + text('Du hast hier noch kein Loadout gespeichert.', 'You have no loadouts saved here yet.') + '</p><button class="primary-btn" id="buildFromOwn">' + text('Loadout bauen →', 'Build a loadout →') + '</button>') +
       (API || list.length
-        ? '<h3>Öffentliche Loadouts <span class="count-chip">' +
+        ? '<h3>' + text('Öffentliche Loadouts ', 'Public loadouts ') + '<span class="count-chip">' +
           list.length +
           '</span></h3>' +
           (!API
@@ -1040,10 +1042,10 @@ function ownPosts() {
                     '">Löschen</button></div>',
                 )
                 .join('')
-            : '<p>Auf diesem Gerät sind noch keine Löschschlüssel für öffentliche Loadouts gespeichert.</p>')
+            : '<p>' + text('Auf diesem Gerät sind noch keine Löschschlüssel für öffentliche Loadouts gespeichert.', 'No deletion keys for public loadouts are saved on this device.') + '</p>')
         : '') +
       (API || comments.length
-        ? '<h3>Kommentare <span class="count-chip">' +
+        ? '<h3>' + text('Kommentare ', 'Comments ') + '<span class="count-chip">' +
           comments.length +
           '</span></h3>' +
           (comments.length
@@ -1072,11 +1074,11 @@ function ownPosts() {
                     '">Löschen</button></div>',
                 )
                 .join('')
-            : '<p>Deine Kommentare erscheinen hier nach dem Absenden.</p>')
+            : '<p>' + text('Deine Kommentare erscheinen hier nach dem Absenden.', 'Your comments appear here after you submit them.') + '</p>')
         : '') +
       '<div class="dialog-actions">' +
-      (API ? '<button class="ghost-btn" id="myReports">Meine Meldungen →</button>' : '') +
-      '<button class="ghost-btn" data-close>Schließen</button></div><p class="fine-print">Lokale Loadouts und Löschschlüssel sind an diesen Browser gebunden. Nach dem Löschen der Browserdaten oder auf einem anderen Gerät stehen sie hier nicht zur Verfügung.</p>',
+      (API ? '<button class="ghost-btn" id="myReports">' + text('Meine Meldungen →', 'My reports →') + '</button>' : '') +
+      '<button class="ghost-btn" data-close>' + text('Schließen', 'Close') + '</button></div><p class="fine-print">' + text('Lokale Loadouts und Löschschlüssel sind an diesen Browser gebunden. Nach dem Löschen der Browserdaten oder auf einem anderen Gerät stehen sie hier nicht zur Verfügung.', 'Local loadouts and deletion keys are stored in this browser. Clearing your browser data removes access to them here.') + '</p>',
   );
 }
 
@@ -1140,27 +1142,27 @@ async function deleteOwn(value) {
 function openSupport() {
   modal(
     head(
-      siteConfig.supportTitle || 'eUpdate unterstützen',
-      siteConfig.supportText || 'Danke, dass du dabei bist.',
+      siteConfig.supportTitle || text('eUpdate unterstützen', 'Support eUpdate'),
+      siteConfig.supportText || text('Danke, dass du dabei bist.', 'Thanks for being here.'),
     ) +
       '<div class="stats"><div><b id="supportModalCount">' +
       displayLikeCount(supportLikes) +
       '</b><span>' +
-      (API ? 'App-Likes' : 'Dein Like auf diesem Gerät') +
+      (API ? 'App-Likes' : text('Dein Like auf diesem Gerät', 'Your like on this device')) +
       '</span></div></div><div class="dialog-actions"><button class="primary-btn" id="likeApp" aria-pressed="' +
       !!state.liked +
       '">' +
-      (state.liked ? '♥ Like entfernen' : '♡ App liken') +
+      (state.liked ? text('♥ Like entfernen', '♥ Remove like') : text('♡ App liken', '♡ Like the app')) +
       '</button>' +
       (siteConfig.paypal && /^https:\/\/(paypal\.me|www\.paypal\.com|paypal\.com)\//.test(siteConfig.paypal)
         ? '<a class="ghost-btn" href="' +
           html(siteConfig.paypal) +
-          '" target="_blank" rel="noopener noreferrer">Mit PayPal unterstützen ↗</a>'
+          '" target="_blank" rel="noopener noreferrer">' + text('Mit PayPal unterstützen ↗', 'Support with PayPal ↗') + '</a>'
         : '') +
-      '<button class="ghost-btn" id="feedbackOpen">Feedback geben</button><button class="ghost-btn" id="feedbackMine">Mein Feedback</button></div><p class="fine-print">' +
+      '<button class="ghost-btn" id="feedbackOpen">' + text('Feedback geben', 'Send feedback') + '</button><button class="ghost-btn" id="feedbackMine">' + text('Mein Feedback', 'My feedback') + '</button></div><p class="fine-print">' +
       (API
-        ? 'Dein Like zählt für alle. Tippe erneut auf das Herz, um ihn zu entfernen.'
-        : 'Der öffentliche Zähler startet nach der Serveranbindung.') +
+        ? text('Dein Like zählt für alle. Tippe erneut auf das Herz, um ihn zu entfernen.', 'Your like counts publicly. Tap the heart again to remove it.')
+        : text('Der öffentliche Zähler startet nach der Serveranbindung.', 'The public count is available when the server is connected.')) +
       '</p>',
   );
   updateSupportHeart();
@@ -1172,7 +1174,7 @@ document.addEventListener('click', (e) => {
   if (n.dataset.download) downloadRank(Number(n.dataset.download), n.dataset.downloadKind, n.dataset.loadoutWeapon);
   if (n.id === 'openPrivacy') privacy();
   if (n.id === 'openImprint') imprint();
-  if (n.id === 'openUsage') modal(head('Nutzungsregeln', 'Öffentlich teilen · ohne Konto') + usageMarkup());
+  if (n.id === 'openUsage') modal(head(label('Nutzungsregeln'), text('Öffentlich teilen · ohne Konto', 'Share publicly without an account')) + usageMarkup());
   if (n.id === 'ownPosts') ownPosts();
   if (n.id === 'refreshOwnStatus') refreshOwnStatus();
   if (n.id === 'buildFromOwn') {
@@ -1227,6 +1229,9 @@ function applySiteContent() {
   } else if (activeView?.dataset.title) {
     document.title = (c.appName || 'eUpdate') + ' · ' + activeView.dataset.title;
   }
+  if (appLanguage === 'en' && activeView?.dataset.title) {
+    document.title = (c.appName || 'eUpdate') + ' · ' + activeView.dataset.title;
+  }
   if (!communityCopyReady) return;
   if (c.appName) document.querySelector('.brand > span:last-child').firstChild.textContent = c.appName;
   for (const [view, key] of Object.entries({
@@ -1243,7 +1248,8 @@ function applySiteContent() {
     if (label) {
       const labelNode = button.querySelector('.settings-nav-label') ||
         [...button.childNodes].filter((node) => node.nodeType === 3).at(-1);
-      if (labelNode && labelNode.textContent !== label) labelNode.textContent = label;
+      if (labelNode && labelNode.textContent !== label) labelNode.textContent = appLanguage === 'en'
+        ? { feed: 'Ranking', builder: 'Build', settings: 'Settings' }[view] : label;
     }
   }
   const copy = [
@@ -1258,22 +1264,25 @@ function applySiteContent() {
   for (const [selector, key] of copy)
     if (c[key]) {
       const n = document.querySelector(selector);
-      if (n) n.textContent = key === 'rankingTitle' && c[key] === 'Eure besten Loadouts.' ? 'Ranking' : c[key];
+      if (n) n.textContent = key === 'rankingTitle' && c[key] === 'Eure besten Loadouts.' ? 'Ranking' : label(c[key]);
     }
   applyGameSettingsCopy(c);
   const newsFootnote = document.querySelector('.live-footnote');
   if (newsFootnote)
     newsFootnote.textContent =
       c.autoNews === false
-        ? 'Die automatische Quellenprüfung ist pausiert. Angezeigt wird der zuletzt gespeicherte Stand.'
-        : 'Offizielle COD- und CDL-Quellen werden auf dem verbundenen Server im eingerichteten Zeitplan geprüft. Deine eigenen Texte bleiben erhalten.';
+        ? text('Die automatische Quellenprüfung ist pausiert. Angezeigt wird der zuletzt gespeicherte Stand.',
+          'Automatic source checks are paused. The last saved news is shown.')
+        : text('Offizielle COD- und CDL-Quellen werden auf dem verbundenen Server im eingerichteten Zeitplan geprüft. Deine eigenen Texte bleiben erhalten.',
+          'Official Call of Duty and CDL sources are checked regularly.');
   const advertising = el('appAdvertising');
   if (advertising) {
     advertisingCarousel ??= createAdCarousel(advertising, html);
     advertisingCarousel(managedItems('ads') || [], viewKey === 'feed');
   }
   el('advertisingContact').innerHTML = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.advertisingEmail || '')
-    ? '<a href="mailto:' + html(c.advertisingEmail) + '">Werbung anfragen · Banner 1.200 × 400 px ↗</a>'
+    ? '<a href="mailto:' + html(c.advertisingEmail) + '">' +
+      text('Werbung anfragen · Banner 1.200 × 400 px ↗', 'Enquire about advertising · 1,200 × 400 px banner ↗') + '</a>'
     : '';
   renderBuilder();
   if (el('tipModes')) renderTips();
@@ -1460,7 +1469,7 @@ async function toggleLike(key, path, vote, show) {
 }
 
 function displayLikeCount(count) {
-  return count?.toLocaleString('de-DE') ?? '–';
+  return count?.toLocaleString(locale) ?? '–';
 }
 
 function paintVoteButton(button, vote, busy) {
@@ -1489,7 +1498,7 @@ function updateSupportHeart(vote = supportVote(), busy = likeBusy.has('support')
   const modalButton = el('likeApp');
   if (modalButton) {
     modalButton.disabled = busy;
-    modalButton.textContent = vote.liked ? '♥ Like entfernen' : '♡ App liken';
+    modalButton.textContent = vote.liked ? text('♥ Like entfernen', '♥ Remove like') : text('♡ App liken', '♡ Like the app');
     modalButton.setAttribute('aria-pressed', String(vote.liked));
     el('supportModalCount').textContent = displayLikeCount(vote.likes);
   }
@@ -1497,26 +1506,26 @@ function updateSupportHeart(vote = supportVote(), busy = likeBusy.has('support')
 
 function openAppGuide() {
   const steps = [
-    ['builder', 'Setup bauen und Aufsätze wählen',
-      'Wähle unter Bauen dein Setup, den Modus und die Aufsätze. Für ein ganzes Loadout wählst du zusätzlich Perks und Granaten. Mit „Privat speichern“ legst du den Build unter „Meine Loadouts“ ab und kannst ihn später weiterbearbeiten.',
-      'Zum Baukasten'],
-    ['feed', 'Im Ranking filtern und speichern',
-      'Wähle Primärwaffen, Sekundärwaffen oder ganze Loadouts aus. Filtere nach Waffe, Distanz oder Modus. Tippe auf ein Bild, um die Aufsätze zu sehen. Mit Bild speichern lädst du das gewählte Setup herunter.',
-      'Zum Ranking'],
-    ['settings', 'Spieleinstellungen nachschlagen',
-      'Wähle Controller oder Maus und Tastatur. Öffne einen Einstellungsbereich und tippe auf eine Zeile, um ihre Erklärung zu lesen.',
-      'Zu den Einstellungen'],
-    ['events', 'News und Patchnotes lesen',
-      'Die neueste passende Meldung steht oben. Über die Filter findest du Meldungen für deinen Modus. Jede Meldung verlinkt ihre offizielle Quelle.',
-      'Zu den News'],
-    [null, 'Likes und eigene Beiträge',
-      'Mit dem Herz oben likst du eUpdate. Mit einem Herz im Ranking bewertest du ein Loadout. Ein erneuter Tipp nimmt dein Like zurück. Unter Meine Beiträge findest du deine veröffentlichten und gespeicherten Beiträge.',
+    ['builder', text('Setup bauen und Aufsätze wählen', 'Build a setup and choose attachments'),
+      text('Wähle unter Bauen dein Setup, den Modus und die Aufsätze. Für ein ganzes Loadout wählst du zusätzlich Perks und Granaten. Mit „Privat speichern“ legst du den Build unter „Meine Loadouts“ ab und kannst ihn später weiterbearbeiten.', 'In Build, choose your setup, mode and attachments. Pick perks and grenades for a full loadout. Select Save privately to keep the build in My loadouts and edit it later.'),
+      text('Zum Baukasten', 'Open builder')],
+    ['feed', text('Im Ranking filtern und speichern', 'Filter and save builds from the ranking'),
+      text('Wähle Primärwaffen, Sekundärwaffen oder ganze Loadouts aus. Filtere nach Waffe, Distanz oder Modus. Tippe auf ein Bild, um die Aufsätze zu sehen. Mit Bild speichern lädst du das gewählte Setup herunter.', 'Browse primary weapons, secondary weapons or full loadouts. Filter by weapon, range or mode. Tap a card image to see the attachments. Select Save image to download that setup.'),
+      text('Zum Ranking', 'Open ranking')],
+    ['settings', text('Spieleinstellungen nachschlagen', 'Look up game settings'),
+      text('Wähle Controller oder Maus und Tastatur. Öffne einen Einstellungsbereich und tippe auf eine Zeile, um ihre Erklärung zu lesen.', 'Choose controller or mouse and keyboard. Open a section and tap a setting to read what it does.'),
+      text('Zu den Einstellungen', 'Open settings')],
+    ['events', text('News und Patchnotes lesen', 'Read news and patch notes'),
+      text('Die neueste passende Meldung steht oben. Über die Filter findest du Meldungen für deinen Modus. Jede Meldung verlinkt ihre offizielle Quelle.', 'The latest matching story appears first. Filter by mode to find relevant stories. Each article links to its official source.'),
+      text('Zu den News', 'Open news')],
+    [null, text('Likes und eigene Beiträge', 'Likes and your posts'),
+      text('Mit dem Herz oben likst du eUpdate. Mit einem Herz im Ranking bewertest du ein Loadout. Ein erneuter Tipp nimmt dein Like zurück. Unter Meine Beiträge findest du deine veröffentlichten und gespeicherten Beiträge.', 'Use the heart at the top to like eUpdate. Use a heart in the ranking to like a loadout. Tap again to undo a like. My posts lists the posts you have published and saved.'),
       ''],
   ];
   const active = currentView();
   const currentTopic = active === 'attachments' ? 'builder' : active === 'detail' ? 'feed' : active || 'builder';
   modal(
-    head('Anleitung', 'So nutzt du eUpdate') +
+    head(label('Anleitung'), text('So nutzt du eUpdate', 'How to use eUpdate')) +
     '<div class="app-guide">' + steps.map(([view, title, text, label]) =>
       '<details' + (currentTopic === view ? ' open' : '') + '><summary>' + title + '</summary><p>' + text + '</p>' +
       (view ? '<button class="ghost-btn" type="button" data-guide-view="' + view + '">' + label + '</button>' : '') +
@@ -1709,7 +1718,7 @@ async function openComments(kind, id) {
             publicationRules() +
             '<label class="consent comment-consent"><input type="checkbox" name="consent" required><span>Ich willige ein, dass mein Spielername und Kommentar öffentlich erscheinen. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.</span></label><div class="dialog-actions"><button class="primary-btn" type="submit">' +
             (automatic ? 'Kommentar veröffentlichen →' : 'Zur Prüfung senden →') +
-            '</button><button class="ghost-btn" type="button" data-close>Schließen</button></div><p class="fine-print">' +
+            '</button><button class="ghost-btn" type="button" data-close>' + text('Schließen', 'Close') + '</button></div><p class="fine-print">' +
             (automatic
               ? 'Unauffällige Kommentare erscheinen direkt. Auffällige warten auf Freigabe.'
               : 'Kommentare erscheinen erst nach Freigabe.') +
@@ -1791,7 +1800,7 @@ async function openComments(kind, id) {
         kind +
         ':' +
         id +
-        '">Erneut laden ↻</button><button type="button" class="ghost-btn" data-close>Schließen</button></div>',
+        '">Erneut laden ↻</button><button type="button" class="ghost-btn" data-close>' + text('Schließen', 'Close') + '</button></div>',
       'comments',
     );
   }
@@ -1884,26 +1893,30 @@ function reportForm(value = 'page') {
   const pageReport = kind === 'page';
   if (!pageReport && (!['comments', 'sets', 'creators'].includes(kind) || !Number.isSafeInteger(id) || id < 1)) return;
   const inApp = siteConfig.reportContactMode === 'in-app';
-  const name = kind === 'comments' ? 'Kommentar' : kind === 'creators' ? 'Streamer-Loadout' : 'Community-Loadout';
-  modal(head('Inhalt melden', 'Deine Meldung geht privat an eUpdate.') +
+  const name = kind === 'comments' ? text('Kommentar', 'Comment') : kind === 'creators' ? 'Streamer-Loadout' : 'Community-Loadout';
+  modal(head(label('Inhalt melden'), text('Deine Meldung geht privat an eUpdate.', 'Your report is sent privately to eUpdate.')) +
     `<form id="reportForm" class="form-grid" data-kind="${kind}" data-target="${pageReport ? 0 : id}">
-      ${pageReport ? `<label class="wide">Genauer Link zum Inhalt<input type="url" class="field" name="location"
+      ${pageReport ? `<label class="wide">${text('Genauer Link zum Inhalt', 'Direct link to the content')}<input type="url" class="field" name="location"
         value="${html(location.href)}" maxlength="600" required></label>` : `<p class="wide report-target">${name} #${id}</p>`}
       <label>Name<input class="field" name="name" maxlength="60" required autocomplete="name"></label>
       ${inApp ? '' : '<label>E-Mail<input class="field" name="email" type="email" maxlength="254" required autocomplete="email"></label>'}
       <label class="wide consent comment-consent"><input type="checkbox" name="childProtection">
-        <span>Die Meldung betrifft sexualisierte Gewalt gegen Kinder. ${inApp
-          ? 'Du kannst in diesem Fall deinen Namen weglassen.' : 'Name und E-Mail können in diesem Fall frei bleiben.'}</span></label>
-      <label class="wide">Was ist rechtswidrig oder problematisch?
+        <span>${text('Die Meldung betrifft sexualisierte Gewalt gegen Kinder.', 'This report concerns child sexual abuse.')} ${inApp
+          ? text('Du kannst in diesem Fall deinen Namen weglassen.', 'You may leave your name blank in this case.')
+          : text('Name und E-Mail können in diesem Fall frei bleiben.', 'You may leave your name and email blank in this case.')}</span></label>
+      <label class="wide">${text('Was ist rechtswidrig oder problematisch?', 'What is illegal or concerning?')}
         <textarea class="field" name="reason" minlength="10" maxlength="1500" required
-          placeholder="Beschreibe den Inhalt und begründe deine Meldung."></textarea>
-        ${inApp ? '<small>Für die Begründung genügen die Angaben zum gemeldeten Inhalt.</small>' : ''}</label>
+          placeholder="${text('Beschreibe den Inhalt und begründe deine Meldung.', 'Describe the content and explain why you are reporting it.')}"></textarea>
+        ${inApp ? `<small>${text('Für die Begründung genügen die Angaben zum gemeldeten Inhalt.',
+          'You only need to provide details about the content you are reporting.')}</small>` : ''}</label>
       <label class="wide consent comment-consent"><input type="checkbox" name="goodFaith" required>
-        <span>Meine Angaben sind nach bestem Wissen richtig und vollständig. <button type="button" id="openPrivacy">Datenschutz</button></span></label>
-      <div class="dialog-actions wide"><button type="submit" class="primary-btn">Meldung senden</button>
-        <button type="button" class="ghost-btn" data-close>Schließen</button></div>
-    </form><p class="fine-print">Du findest die Bestätigung und Entscheidung unter „Meine Meldungen“.${!inApp && siteConfig.reportEmailProvider
-      ? ' Bei Angabe einer E-Mail-Adresse erhältst du beides auch per E-Mail.' : ''}</p>`);
+        <span>${text('Meine Angaben sind nach bestem Wissen richtig und vollständig.', 'To the best of my knowledge, this information is accurate and complete.')}
+          <button type="button" id="openPrivacy">${label('Datenschutz')}</button></span></label>
+      <div class="dialog-actions wide"><button type="submit" class="primary-btn">${text('Meldung senden', 'Send report')}</button>
+        <button type="button" class="ghost-btn" data-close>${label('Schließen')}</button></div>
+    </form><p class="fine-print">${text('Du findest die Bestätigung und Entscheidung unter „Meine Meldungen“.',
+      'Find the confirmation and decision in My reports.')}${!inApp && siteConfig.reportEmailProvider
+      ? text(' Bei Angabe einer E-Mail-Adresse erhältst du beides auch per E-Mail.', ' If you provide an email address, you will also receive both by email.') : ''}</p>`);
   const form = el('reportForm');
   form.elements.childProtection.addEventListener('change', () => {
     const required = !form.elements.childProtection.checked;
@@ -1936,7 +1949,7 @@ async function submitReport(event) {
     list.unshift(entry);
     if (!writeLocalList(REPORTS_KEY, list)) temporaryReports.unshift(entry);
     myReports();
-    toast('Meldung eingegangen.');
+    toast(text('Meldung eingegangen.', 'Report received.'));
   } catch (error) {
     button.disabled = false;
     toast(error.message);
@@ -1981,7 +1994,7 @@ function myReports() {
           html(siteConfig.controllerEmail) +
           '">Betreiber kontaktieren ↗</a>'
         : '') +
-      '<div class="dialog-actions"><button class="ghost-btn" data-report="page">Seiteninhalt melden</button><button class="ghost-btn" id="ownPosts">Meine Beiträge</button><button class="ghost-btn" data-close>Schließen</button></div>',
+      '<div class="dialog-actions"><button class="ghost-btn" data-report="page">Seiteninhalt melden</button><button class="ghost-btn" id="ownPosts">Meine Beiträge</button><button class="ghost-btn" data-close>' + text('Schließen', 'Close') + '</button></div>',
   );
 }
 
@@ -2065,7 +2078,7 @@ function currentTermsVersion() {
 
 function usageMarkup() {
   return (
-    '<div class="legal-text" style="white-space:pre-line">' +
+    '<div class="legal-text" lang="de" style="white-space:pre-line">' +
     html(
       siteConfig.termsText ||
         BASE_TERMS +
@@ -2114,6 +2127,7 @@ function checkTermsGate() {
   }
   const wasHidden = gate.hidden;
   entryAcceptance = null;
+  el('termsText').lang = 'de';
   el('termsText').textContent = siteConfig.termsText || BASE_TERMS;
   el('entryTermsAccepted').checked = false;
   gate.hidden = false;
@@ -2140,14 +2154,14 @@ el('entryTermsForm').addEventListener('submit', async (e) => {
       receipt = { version: x.termsVersion, acceptedAt: x.acceptedAt, serverRecorded: true };
     }
     if (version !== currentTermsVersion())
-      throw Object.assign(Error('Die Bedingungen wurden geändert. Bitte erneut bestätigen.'), {
+      throw Object.assign(Error(text('Die Bedingungen wurden geändert. Bitte erneut bestätigen.', 'The terms have changed. Please accept the new version.')), {
         status: 409,
       });
     entryAcceptance = receipt;
     try {
       localStorage.setItem(TERMS_KEY, JSON.stringify(receipt));
     } catch {
-      toast('Die Bestätigung gilt für diesen Tab. Der Browser konnte sie nicht speichern.');
+      toast(text('Die Bestätigung gilt für diesen Tab. Der Browser konnte sie nicht speichern.', 'Acceptance applies to this tab. The browser could not save it.'));
     }
     checkTermsGate();
     el('termsGate').hidden = true;
@@ -2165,7 +2179,7 @@ el('entryTermsForm').addEventListener('submit', async (e) => {
 el('declineEntryTerms').onclick = () => {
   el('entryTermsAccepted').checked = false;
   el('termsError').textContent =
-    'Die App bleibt geschlossen. Datenschutz, Impressum, Löschen und Meldungen kannst du weiterhin öffnen.';
+    text('Die App bleibt geschlossen. Datenschutz, Impressum, Löschen und Meldungen kannst du weiterhin öffnen.', 'The app stays closed. The privacy policy, legal notice, deletion and reporting are still available.');
 };
 
 el('entryPrivacy').onclick = privacy;
@@ -2237,10 +2251,11 @@ function start() {
     startAdminBuilder();
     return;
   }
+  mountAppLanguage();
   const reportLink = document.createElement('button');
   reportLink.type = 'button';
   reportLink.dataset.report = 'page';
-  reportLink.textContent = 'Inhalt melden';
+  reportLink.textContent = label('Inhalt melden');
   document.querySelector('.legal-footer #myReports')?.before(reportLink);
   checkTermsGate();
   if (!API) supportLikes = state.liked ? 1 : 0;
@@ -2253,7 +2268,7 @@ function start() {
   try {
     if (sessionStorage.getItem('eupdate_data_erasure_done') === '1') {
       sessionStorage.removeItem('eupdate_data_erasure_done');
-      toast('Deine zugeordneten Daten wurden gelöscht.');
+      toast(text('Deine zugeordneten Daten wurden gelöscht.', 'The data linked to this device has been deleted.'));
     }
   } catch {}
   setInterval(() => { if (currentView() === 'events' && !document.hidden) tick(); }, 1000);

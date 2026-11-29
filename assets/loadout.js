@@ -7,6 +7,7 @@ import { attachmentLanguage, languageButtons } from './aufsaetze.js';
 import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 import { equipmentStrip, loadoutWeaponCards } from './sammelkarten.js';
+import { label, text } from './app-sprache.js';
 
 function renderCurrentDetail() {
   if (currentView() !== 'detail') return;
@@ -25,7 +26,7 @@ function renderCurrentDetail() {
   if (!x) {
     content.innerHTML =
       '<p class="empty">' +
-      (communityLoaded || !id ? 'Dieses Loadout ist gerade nicht verfügbar.' : 'Loadout wird geladen …') +
+      (communityLoaded || !id ? text('Dieses Loadout ist gerade nicht verfügbar.', 'This loadout is currently unavailable.') : label('Loadout wird geladen …')) +
       '</p>';
     return;
   }
@@ -38,11 +39,11 @@ function renderCurrentDetail() {
   const place = rankPlace(x.id, kind, selected?.id);
   const weapons = loadoutWeapons(x, selected?.id);
   const cards = loadoutWeaponCards(x, weapons, {
-    kind, weaponId: selected?.id, copyLabel: 'Im Baukasten öffnen →', showPartUnlocks: true,
+    kind, weaponId: selected?.id, copyLabel: text('Im Baukasten öffnen →', 'Open in builder →'), showPartUnlocks: true,
   });
   const fullButton = ' data-detail="' + x.id + '" data-detail-kind="' + kind + '"';
   content.innerHTML =
-    '<div class="detail-language"><span>Sprache / Language</span>' +
+    '<div class="detail-language"><span>' + text('Sprache / Language', 'Attachment language') + '</span>' +
     languageButtons() +
     '</div><div class="detail-top"><div><span class="eyebrow">' +
     badge(x) +
@@ -50,16 +51,17 @@ function renderCurrentDetail() {
     html(title) +
     '</h1>' + postAuthor(x, streamer) + '</div><div class="detail-place"><b>' +
     (place ? '#' + place : '—') +
-    '</b><small>PLATZIERUNG</small></div></div>' +
+    '</b><small>' + text('PLATZIERUNG', 'RANK') + '</small></div></div>' +
     (selected && full ? '<div class="detail-actions"><button class="ghost-btn"' + fullButton +
-      '>Ganzes Loadout anzeigen →</button></div>' : '') +
+      '>' + text('Ganzes Loadout anzeigen →', 'View full loadout →') + '</button></div>' : '') +
     cards +
     (selected ? '' : equipmentStrip(x, true)) +
     (!selected && (x.note || x.description) ? '<p class="creator-note">' + html(x.note || x.description) + '</p>' : '') +
     (API && !x.local
-      ? '<div class="detail-report"><button class="text-action" data-report="' + kind + ':' + x.id + '">Loadout melden</button></div>'
+      ? '<div class="detail-report"><button class="text-action" data-report="' + kind + ':' + x.id + '">' + label('Loadout melden') + '</button></div>'
       : '') +
-    (x.local ? '<p class="fine-print">Dieser Beitrag ist nur auf diesem Gerät gespeichert.</p>' : '');
+    (x.local ? '<p class="fine-print">' + text('Dieser Beitrag ist nur auf diesem Gerät gespeichert.',
+      'This loadout is saved on this device only.') + '</p>' : '');
   renderWeaponSkins(content);
 }
 
