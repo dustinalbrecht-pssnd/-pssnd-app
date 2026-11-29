@@ -27,7 +27,7 @@ function avatar(item, loading = 'lazy') {
 function postAuthor(item, streamer) {
   const name = html(item.name || 'Community');
   if (!streamer) return `<p class="rank-author">${avatar(item)}<span>von <strong>${name}</strong></span></p>`;
-  return `<p class="rank-author"><button type="button" class="streamer-profile-trigger" data-streamer-profile="${html(item.id)}"
+  return `<p class="rank-author streamer-profile-author"><button type="button" class="streamer-profile-trigger" data-streamer-profile="${html(item.id)}"
     aria-label="Streamerprofil von ${name} öffnen" aria-haspopup="dialog" aria-expanded="false">
     ${avatar(item)}<strong>${name}</strong><span class="streamer-profile-chevron" aria-hidden="true"></span>
   </button></p>`;
@@ -104,17 +104,19 @@ function showStreamerProfile(item, trigger) {
       <span class="streamer-channel-external" aria-hidden="true"></span></a>`;
   }).join('');
   profileDialog.innerHTML = `<div class="streamer-profile-content">
-    <div class="streamer-profile-heading">
+    <header class="streamer-profile-heading">
       <span>Streamerprofil</span>
       <button type="button" data-close-streamer-profile aria-label="Profil schließen" autofocus>×</button>
+    </header>
+    <div class="streamer-profile-body">
+      <div class="streamer-profile-identity">
+        ${avatar(item, 'eager')}
+        <div><h2 id="streamerProfileName">${html(item.name || 'Streamer')}</h2>
+        ${profile.handle ? `<p>${html(profile.handle)}</p>` : ''}</div>
+      </div>
+      ${profile.profileBio ? `<p class="streamer-profile-bio">${html(profile.profileBio)}</p>` : ''}
+      ${links ? `<nav class="streamer-profile-channels" aria-label="Kanäle">${links}</nav>` : ''}
     </div>
-    <div class="streamer-profile-identity">
-      ${avatar(item, 'eager')}
-      <div><h2 id="streamerProfileName">${html(item.name || 'Streamer')}</h2>
-      ${profile.handle ? `<p>${html(profile.handle)}</p>` : ''}</div>
-    </div>
-    ${profile.profileBio ? `<p class="streamer-profile-bio">${html(profile.profileBio)}</p>` : ''}
-    ${links ? `<nav class="streamer-profile-channels" aria-label="Kanäle">${links}</nav>` : ''}
   </div>`;
   profileTrigger = trigger;
   trigger.setAttribute('aria-controls', profileDialog.id);
