@@ -461,6 +461,17 @@ body.app-interface {
   visibility: hidden;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  #appAdvertising .ad-slides > .ad-card:not([hidden]) {
+    animation: ad-appear 200ms ease-out;
+  }
+
+  @keyframes ad-appear {
+    from { opacity: .65; }
+    to { opacity: 1; }
+  }
+}
+
 .ad-controls {
   display: flex;
   flex-wrap: wrap;

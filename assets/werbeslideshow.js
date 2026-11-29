@@ -15,20 +15,17 @@ function adMarkup(ad, escape) {
 }
 
 export function createAdCarousel(area, escape) {
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const hover = matchMedia('(hover: hover)');
   let ads = [];
   let slides = [];
   let index = 0;
   let active = false;
-  let playing = !motion.matches;
+  let playing = true;
   let timer;
 
   function canRotate() {
     const focused = document.activeElement;
     return active && playing && slides.length > 1 && !document.hidden &&
-      !(hover.matches && area.matches(':hover')) &&
-      (!area.contains(focused) || focused.matches('[data-ad-toggle]'));
+      !(slides[index]?.contains(focused) && focused.matches(':focus-visible'));
   }
 
   function schedule() {
@@ -64,27 +61,17 @@ export function createAdCarousel(area, escape) {
     if (button.hasAttribute('data-ad-toggle')) {
       playing = !playing;
       paintPlayback();
-      schedule();
     } else if (button.dataset.adStep) {
-      playing = false;
-      paintPlayback();
       show(index + Number(button.dataset.adStep));
-      schedule();
+    } else {
+      return;
     }
+    schedule();
   });
 
-  area.addEventListener('mouseenter', schedule);
-  area.addEventListener('mouseleave', schedule);
   area.addEventListener('focusin', schedule);
   area.addEventListener('focusout', () => queueMicrotask(schedule));
   document.addEventListener('visibilitychange', schedule);
-  motion.addEventListener('change', () => {
-    if (motion.matches) {
-      playing = false;
-      paintPlayback();
-      schedule();
-    }
-  });
 
   return (nextAds, isActive) => {
     const unchanged = nextAds.length === ads.length && nextAds.every((ad, position) =>
