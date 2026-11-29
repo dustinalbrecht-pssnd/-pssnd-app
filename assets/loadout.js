@@ -1,8 +1,8 @@
 import { currentParam, currentView } from './navigation.js';
 import { API, communityLoaded, el, html } from './app.js';
 import { BY } from './katalog.js';
-import { avatar, badge, findRankLoadout, rankPlace } from './ranking.js';
-import { streamerLinks } from './creator.js';
+import { badge, findRankLoadout, rankPlace } from './ranking.js';
+import { postAuthor } from './creator.js';
 import { attachmentLanguage, languageButtons } from './aufsaetze.js';
 import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
@@ -48,11 +48,7 @@ function renderCurrentDetail() {
     badge(x) +
     '</span><h1>' +
     html(title) +
-    '</h1><p class="rank-author">' +
-    avatar(x) +
-    '<span>von <strong>' +
-    html(x.name || 'Community') +
-    '</strong></span></p>' + (streamer ? streamerLinks(x) : '') + '</div><div class="detail-place"><b>' +
+    '</h1>' + postAuthor(x, streamer) + '</div><div class="detail-place"><b>' +
     (place ? '#' + place : '—') +
     '</b><small>PLATZIERUNG</small></div></div>' +
     (selected && full ? '<div class="detail-actions"><button class="ghost-btn"' + fullButton +

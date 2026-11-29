@@ -4,7 +4,9 @@ import { importLoadout, payload, postLoadout, renderBuilder, validateDraft } fro
 import { currentParam, currentView, navigate, startNavigation } from './navigation.js';
 import { GEAR_NAMES, managedItems } from './ausruestung.js';
 import { availableInMode } from './mw4-ausruestung.js';
-import { activateRanking, avatar, renderFeed, setFeedStatus, updateCommunityConnection } from './ranking.js';
+import { activateRanking, renderFeed, setFeedStatus, updateCommunityConnection } from './ranking.js';
+import { avatar, closeStreamerProfile } from './creator.js';
+import { STREAMER_BIO_LIMIT, STREAMER_CHANNELS, streamerChannelUrl } from './streamer-kanaele.js';
 import { renderCurrentDetail } from './loadout.js';
 import { applyNewsConfig, checkLive, renderLive, tick } from './news.js';
 import { attachmentLanguage, renderGunsmith } from './aufsaetze.js';
@@ -276,16 +278,22 @@ function creatorForm() {
     return;
   }
   const publishesDirectly = siteConfig.supportsDirectLoadoutPublishing === true;
+  const profiles = siteConfig.supportsStreamerProfiles === true;
+  const channelFields = STREAMER_CHANNELS.filter(channel => profiles || channel.key !== 'tiktok').map(channel =>
+    `<label>${channel.label} · optional<input id="creator${channel.key[0].toUpperCase() + channel.key.slice(1)}" name="${channel.key}"
+      class="field" type="url" maxlength="220" placeholder="${channel.placeholder}"></label>`).join('');
+  const profileBio = profiles ? `<label class="wide">Kurzbeschreibung fürs Streamerprofil · optional
+    <textarea id="creatorProfileBio" name="profileBio" class="field" maxlength="${STREAMER_BIO_LIMIT}" placeholder="Was streamst du?"></textarea></label>` : '';
   const publishLabel = publishesDirectly
     ? 'Streamer-Loadout veröffentlichen'
     : 'Streamer-Loadout speichern';
   clearCrop();
   modal(
     head('Streamer-Loadout zeigen', ownLoadoutTitle(build()) || 'Dein gebautes Loadout · Foto und Links sind optional') +
-      '<form id="creatorForm" class="form-grid"><label class="wide">Dein Freigabecode<input id="creatorCode" class="field" type="password" required maxlength="64" autocomplete="off" placeholder="Code von eUpdate" spellcheck="false"><small>Dein Code ordnet den Beitrag deinem Streamer-Namen zu.</small></label><label>Name<input id="creatorName" class="field" maxlength="40" required placeholder="Dein Creator-Name"></label><label>Kanalname<input id="creatorHandle" class="field" maxlength="45" placeholder="@deinname"></label><label class="wide">Kurz zum Loadout<textarea id="creatorNote" class="field" maxlength="180" placeholder="Warum nutzt du es?"></textarea></label><label>YouTube · optional<input id="creatorYoutube" class="field" type="url" placeholder="https://youtube.com/@…"></label><label>Twitch · optional<input id="creatorTwitch" class="field" type="url" placeholder="https://twitch.tv/…"></label><label class="wide">Instagram · optional<input id="creatorInstagram" class="field" type="url" placeholder="https://instagram.com/…"></label><label class="wide">Dein Foto (bis 10 MB)<input class="field" id="creatorPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="wide" id="cropArea" hidden><div class="crop-box" id="cropBox"><img id="cropImage" alt="Fotoausschnitt"></div><div class="crop-controls"><span>−</span><input type="range" id="cropZoom" min="1" max="3" step=".02" value="1" aria-label="Foto zoomen"><span>＋</span></div><p class="fine-print">Bild mit dem Finger verschieben und mit dem Regler zoomen.</p></div>' +
+      '<form id="creatorForm" class="form-grid"><label class="wide">Dein Freigabecode<input id="creatorCode" class="field" type="password" required maxlength="64" autocomplete="off" placeholder="Code von eUpdate" spellcheck="false"><small>Dein Code ordnet den Beitrag deinem Streamer-Namen zu.</small></label><label>Name<input id="creatorName" class="field" maxlength="40" required placeholder="Dein Creator-Name"></label><label>Kanalname<input id="creatorHandle" class="field" maxlength="45" placeholder="@deinname"></label><label class="wide">Kurz zum Loadout<textarea id="creatorNote" class="field" maxlength="180" placeholder="Warum nutzt du es?"></textarea></label>' + profileBio + channelFields + '<label class="wide">Dein Foto (bis 10 MB)<input class="field" id="creatorPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="wide" id="cropArea" hidden><div class="crop-box" id="cropBox"><img id="cropImage" alt="Fotoausschnitt"></div><div class="crop-controls"><span>−</span><input type="range" id="cropZoom" min="1" max="3" step=".02" value="1" aria-label="Foto zoomen"><span>＋</span></div><p class="fine-print">Bild mit dem Finger verschieben und mit dem Regler zoomen.</p></div>' +
       privacyConfirmation() +
       publicationRules() +
-      '<label class="wide consent"><input type="checkbox" name="consent" required><span>Ich darf diese Inhalte verwenden und willige in die öffentliche Veröffentlichung meines Namens, Loadouts, optionalen Fotos und meiner Kanal-Links ein. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.</span></label><div class="dialog-actions wide"><button type="submit" class="primary-btn">' +
+      '<label class="wide consent"><input type="checkbox" name="consent" required><span>Ich darf diese Inhalte verwenden und willige in die öffentliche Veröffentlichung meines Namens, Loadouts, optionalen Fotos, meiner Kurzbeschreibung und Kanal-Links ein. Widerruf und Löschung sind jederzeit über „Meine Beiträge“ oder den Betreiberkontakt möglich.</span></label><div class="dialog-actions wide"><button type="submit" class="primary-btn">' +
       publishLabel +
       ' ↗</button><button type="button" class="ghost-btn" data-close>Zurück</button></div></form><p class="fine-print">' +
       (API
@@ -295,16 +303,6 @@ function creatorForm() {
         : 'Zum Veröffentlichen als Streamer muss der Community-Server verbunden sein. Dort wird dein persönlicher Code geprüft.') +
       '</p>',
   );
-}
-
-function validateSocial(raw, hosts) {
-  if (!raw) return '';
-  try {
-    const u = new URL(raw);
-    return u.protocol === 'https:' && hosts.includes(u.hostname) ? u.href.slice(0, 180) : '';
-  } catch (_) {
-    return '';
-  }
 }
 
 function cropStyle() {
@@ -372,20 +370,16 @@ async function submitCreator(e) {
     toast('Die Community ist noch geschlossen.');
     return;
   }
-  const links = {
-    youtube: validateSocial(el('creatorYoutube').value.trim(), [
-      'youtube.com',
-      'www.youtube.com',
-      'youtu.be',
-    ]),
-    twitch: validateSocial(el('creatorTwitch').value.trim(), ['twitch.tv', 'www.twitch.tv']),
-    instagram: validateSocial(el('creatorInstagram').value.trim(), ['instagram.com', 'www.instagram.com']),
-  };
-  for (const id of ['youtube', 'twitch', 'instagram'])
-    if (el('creator' + id[0].toUpperCase() + id.slice(1)).value.trim() && !links[id]) {
-      toast('Bitte gültige HTTPS-Kanal-Links eintragen');
-      return;
-    }
+  const fields = new FormData(e.target);
+  const links = {};
+  for (const channel of STREAMER_CHANNELS) {
+    const value = fields.get(channel.key)?.trim();
+    if (!value) continue;
+    const url = streamerChannelUrl(channel, value);
+    if (!url) return toast('Bitte einen gültigen HTTPS-Link für ' + channel.label + ' eintragen.');
+    links[channel.key] = url;
+  }
+  const profileBio = fields.get('profileBio')?.trim();
   const btn = e.target.querySelector('button[type=submit]');
   if (btn.disabled) return;
   btn.disabled = true;
@@ -400,6 +394,7 @@ async function submitCreator(e) {
         handle: el('creatorHandle').value.trim().slice(0, 45),
         note: el('creatorNote').value.trim().slice(0, 180),
         photo,
+        ...(profileBio ? { profileBio } : {}),
         ...links,
       };
     const submission = await apiPost('/api/creators', {
@@ -2196,6 +2191,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function activateView(view) {
+  closeStreamerProfile();
   document.body.classList.toggle('builder-view', view === 'builder');
   arrangeHeader();
   if (view === 'feed') activateRanking();

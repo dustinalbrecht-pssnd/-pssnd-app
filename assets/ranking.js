@@ -25,10 +25,9 @@ import { weaponNames } from './katalog-abgleich.js';
 import { renderCurrentDetail } from './loadout.js';
 import { currentParam, navigate, replaceViewParam } from './navigation.js';
 import { seasonLabel, weaponSeason } from './season.js';
-import { streamerFilterKey, streamerLinks } from './creator.js';
+import { avatar, postAuthor, streamerFilterKey } from './creator.js';
 import { weaponProfile } from './waffenprofil.js';
-import { ADMIN_AUTHOR } from './admin-baukasten-kontext.js';
-import { authorInitials, loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
+import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
 import { equipmentStrip, loadoutWeaponCards } from './sammelkarten.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 
@@ -52,26 +51,11 @@ function badge(x) {
   return html((GAME[x.game] || 'COD') + ' · ' + (MODE[x.mode] || ''));
 }
 
-function avatar(x) {
-  if (x.authorLogo === ADMIN_AUTHOR.logo) {
-    return '<img class="post-avatar eupdate-author-avatar" src="' + html(ADMIN_AUTHOR.image) + '" alt="" loading="lazy" decoding="async">';
-  }
-  const src = x.photo || '',
-    safe =
-      /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src) || /^https:\/\/[^\s"<>]+$/.test(src);
-  const { initials, hue } = authorInitials(x.name);
-  return safe
-    ? '<img class="post-avatar" src="' + html(src) + '" alt="" loading="lazy" decoding="async">'
-    : '<span class="post-avatar fallback-avatar author-initials" aria-hidden="true" style="--author-hue:' +
-        hue + '">' + html(initials) + '</span>';
-}
-
 function rankCard({ loadout: x, weaponId }, i, weekly) {
   const weapons = loadoutWeapons(x, weaponId);
   const title = loadoutDisplayTitle(x, weaponId);
   const paired = weapons.length === 2;
   const place = weekly ? 1 : i + 1;
-  const by = x.name || 'Community';
   const streamer = x.kind === 'creators';
   const weaponAttr = weaponId ? ' data-loadout-weapon="' + html(weaponId) + '"' : '';
   const detailAttrs = ' data-detail="' + x.id + '" data-detail-kind="' + x.kind + '"' + weaponAttr;
@@ -83,14 +67,13 @@ function rankCard({ loadout: x, weaponId }, i, weekly) {
     <header class="collectible-rank-heading">
       <span class="collectible-place" aria-label="Platz ${place}">#${place}</span>
       <h2><button type="button"${detailAttrs}>${html(title)}</button></h2>
-      <p class="rank-author">${avatar(x)}<span>von <strong>${html(by)}</strong></span></p>
+      ${postAuthor(x, streamer)}
       <span class="collectible-rank-meta">${badge(x)}${streamer ? ' · Streamer' : ''}${x.local ? ' · Nur hier' : ''}</span>
       ${weekly ? `<span class="collectible-week-likes">♥ ${Number(x.weekLikes || 0).toLocaleString('de-DE')} diese Woche</span>` : ''}
     </header>
     ${cards}
     ${paired ? equipmentStrip(x, true) : ''}
     ${note ? `<p class="rank-build-note">${html(note)}</p>` : ''}
-    ${streamer ? streamerLinks(x) : ''}
   </article>`;
 }
 
