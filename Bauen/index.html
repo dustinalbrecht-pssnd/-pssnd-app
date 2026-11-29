@@ -16,7 +16,7 @@
     <meta property="og:description" content="Erstelle dein MW4-Loadout mit Primärwaffe, Sekundärwaffe, Aufsätzen und Ausrüstung. Wähle die Einsatzdistanz und speichere deinen Build als Bild.">
     <meta property="og:url" content="https://eupdategaming.com/Bauen/">
     <link rel="stylesheet" href="assets/eupdate.css?v=einzelwaffen-20261127">
-    <link rel="stylesheet" href="assets/oberflaeche.css?v=desktop-werbebanner-20261129">
+    <link rel="stylesheet" href="assets/oberflaeche.css?v=private-loadouts-20261129">
     <link rel="stylesheet" href="assets/waffenbuehne.css?v=20261128">
   </head>
   <body class="app-interface builder-view">
@@ -75,11 +75,15 @@
       <section class="view active" id="view-builder" data-title="Bauen">
         <div class="page-heading builder-heading">
           <h1>Loadout bauen<span class="title-dot">.</span></h1>
-          <button id="openArsenal" class="arsenal-button" type="button">
-            <span id="arsenalCount" class="arsenal-label">Waffenübersicht</span><span class="arsenal-short">Arsenal</span>
-            <span aria-hidden="true">→</span>
-          </button>
+          <div class="builder-heading-actions">
+            <button id="openPrivateLoadouts" class="ghost-btn" type="button" data-open-private-loadouts hidden>Meine Loadouts</button>
+            <button id="openArsenal" class="arsenal-button" type="button">
+              <span id="arsenalCount" class="arsenal-label">Waffenübersicht</span><span class="arsenal-short">Arsenal</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </div>
+        <p id="privateLoadoutStatus" class="private-loadout-status" aria-live="polite" hidden></p>
         <div class="builder-settings">
           <label class="builder-setting">
             <span>Setup</span>
@@ -127,6 +131,7 @@
           <div id="gearSlots" class="equipment-grid"></div>
         </div>
         <div class="loadout-actions">
+          <button class="ghost-btn" id="savePrivateLoadout" type="button" hidden>Privat speichern</button>
           <button class="ghost-btn" id="shareLoadout" type="button">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v13m-5-5 5 5 5-5M5 17v4h14v-4"></path>
@@ -160,12 +165,14 @@
           "./assets/navigation.js": "./assets/navigation.js?v=admin-baukasten-20261128",
           "./assets/admin-baukasten-kontext.js": "./assets/admin-baukasten-kontext.js?v=admin-baukasten-20261128",
           "./assets/katalog.js": "./assets/katalog.js?v=loadout-design-20261128",
-          "./assets/app.js": "./assets/app.js?v=desktop-werbebanner-20261129",
-          "./assets/bauen.js": "./assets/bauen.js?v=loadout-design-20261128",
-          "./assets/bildexport.js": "./assets/bildexport.js?v=loadout-design-20261128",
+          "./assets/app.js": "./assets/app.js?v=private-loadouts-20261129",
+          "./assets/private-loadouts.js": "./assets/private-loadouts.js?v=private-loadouts-20261129",
+          "./assets/waffenlevel.js": "./assets/waffenlevel.js?v=private-loadouts-20261129",
+          "./assets/bauen.js": "./assets/bauen.js?v=private-loadouts-20261129",
+          "./assets/bildexport.js": "./assets/bildexport.js?v=private-loadouts-20261129",
           "./assets/creator.js": "./assets/creator.js?v=bedienung-20261128",
-          "./assets/loadout.js": "./assets/loadout.js?v=streamer-likes-20261129",
-          "./assets/ranking.js": "./assets/ranking.js?v=ranking-ausruestung-20261129",
+          "./assets/loadout.js": "./assets/loadout.js?v=private-loadouts-20261129",
+          "./assets/ranking.js": "./assets/ranking.js?v=private-loadouts-20261129",
           "./assets/waffenskin-katalog.js": "./assets/waffenskin-katalog.js?v=skins-20261128",
           "./assets/waffenskin-dialog.js": "./assets/waffenskin-dialog.js?v=skins-20261128",
           "./assets/waffenskin-renderer.js": "./assets/waffenskin-renderer.js?v=skins-20261128",
