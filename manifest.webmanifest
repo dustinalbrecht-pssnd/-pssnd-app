@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "eUpdate · Dein COD-Update",
+  "short_name": "eUpdate",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#09090D",
+  "theme_color": "#09090D",
+  "description": "Meta, Waffencheck, Comeback und Streamer für Call of Duty.",
+  "icons": [
+    { "src": "assets/bilder/eupdate-2/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/bilder/eupdate-2/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Waffencheck", "url": "Bauen/" },
+    { "name": "Comeback", "url": "Comeback/" }
+  ]
+}

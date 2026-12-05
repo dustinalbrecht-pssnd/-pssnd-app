@@ -3,9 +3,9 @@
     <meta charset="utf-8">
     <base href="../">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta name="theme-color" content="#121212">
-    <meta name="eupdate-revision" content="datenschutz-seo-20261125">
-    <meta name="eupdate-version" content="2026-11-25.16.13.0">
+    <meta name="theme-color" content="#09090D">
+    <meta name="eupdate-revision" content="eupdate-2.4.0">
+    <meta name="eupdate-version" content="2.4.0">
     <meta name="referrer" content="no-referrer">
     <title>eUpdateGaming – MW4 Waffenaufsätze</title>
     <meta name="description" content="Entdecke Optiken, Läufe, Mündungen und weitere Aufsätze für MW4. Wähle die passenden Teile für deine Waffe und übernimm sie in dein Loadout.">
@@ -20,8 +20,14 @@
     <link rel="stylesheet" href="assets/waffenbuehne.css?v=20261128">
     <link rel="stylesheet" href="assets/sammelkarten.css?v=logo-sprache-20261129">
     <link rel="stylesheet" href="assets/streamer-profile.css?v=streamerprofil-mobil-20261129">
+    <link rel="stylesheet" href="assets/eupdate-2.css?v=2.3.0">
+    <link rel="stylesheet" href="assets/bubble.css?v=2.4.0">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="assets/bilder/eupdate-profil.webp">
+    <link rel="apple-touch-icon" href="assets/bilder/eupdate-2/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
   </head>
-  <body class="app-interface">
+  <body class="app-interface eupdate-v2">
     <section id="termsGate" class="terms-gate" hidden="" role="dialog" aria-modal="true" aria-labelledby="termsHeading">
       <div class="terms-shell">
         <div class="terms-brand">eUpdate.</div>
@@ -46,16 +52,8 @@
       </div>
     </section>
     <header class="topbar">
-      <a class="brand" data-view="feed" aria-label="eUpdate Rangliste" href="ranking/"><span class="logo-disc"><img src="assets/bilder/eupdate-profil.webp" alt=""></span><span>eUpdate<small>LOADOUTS AUS DER COMMUNITY</small></span></a>
-      <nav class="bottom-nav" aria-label="Hauptmenü">
-        <a data-view="feed" href="ranking/"><span class="nav-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M10 4h12v9a6 6 0 0 1-4.5 5.8V23H23v4H9v-4h5.5v-4.2A6 6 0 0 1 10 13V4Z"></path>
-              <path d="M8 6H4v5a7 7 0 0 0 5 6v-3a4 4 0 0 1-2-3V9h1V6Zm16 0h4v5a7 7 0 0 1-5 6v-3a4 4 0 0 0 2-3V9h-1V6Z"></path></svg></span>Ranking</a><a data-view="builder" href="Bauen/" class="active" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
-              <path fill-rule="evenodd" d="M23 3a7 7 0 0 0-7 8c.1.8.4 1.6.8 2.3L5 25a3 3 0 0 0 4.2 4.2L21 17.5A7 7 0 0 0 30 10l-4.6 3-4.2-4.2L24 3h-1ZM7 25.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z"></path>
-              <path d="m6 4 5 5-2 2-5-5 2-2Zm3 9 2-2 3 3-2 2-3-3Z"></path></svg></span>Bauen</a><a data-view="settings" href="Einstellungen/"><span class="nav-icon settings-nav-icon" aria-hidden="true">⚙︎</span><span class="settings-nav-label">Einstellungen</span></a><a data-view="events" href="News/"><span class="nav-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
-              <path fill-rule="evenodd" d="M5 5a3 3 0 0 0-3 3v18a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3V15h-3v11H5V8h13V5H5Zm3 6h10v3H8v-3Zm0 7h15v2.5H8V18Zm0 5h10v2H8v-2Z"></path>
-              <circle cx="25" cy="7" r="4"></circle></svg></span>News</a>
-      </nav>
+      <a class="brand" data-view="home" aria-label="eUpdate Startseite" href="./"><span class="logo-disc"><img src="assets/bilder/eupdate-profil.webp" alt=""></span><span>eUpdate<small>LOADOUTS AUS DER COMMUNITY</small></span></a>
+      <nav class="bottom-nav" aria-label="Hauptmenü"><a data-view="home" href="./">Start</a><a data-view="checker" href="Bauen/">Waffencheck</a><a data-view="comeback" href="Comeback/">Comeback</a><a data-view="streamers" href="Streamer/">Streamer</a></nav>
       <div class="topbar-actions">
         <button class="topbar-tool" type="button" id="openAppGuide" aria-haspopup="dialog">Hilfe</button>
         <button class="support-top vote-button" type="button" id="quickSupportLike" aria-label="App liken" aria-pressed="false">
@@ -75,7 +73,7 @@
         <button type="button" class="erase-data-button" data-open-data-erasure="">Meine Daten löschen</button>
       </div>
       <section class="view active" id="view-attachments" data-title="Aufsätze">
-        <a class="back-link" data-view="builder" href="Bauen/">← Loadout bauen</a>
+        <a class="back-link" data-view="checker" href="Bauen/">← Loadout bauen</a>
         <div class="page-heading compact">
           <span class="eyebrow">GUNSMITH</span>
           <h1>Aufsätze<span class="title-dot">.</span></h1>
@@ -110,29 +108,39 @@
     <script type="importmap">
       {
         "imports": {
-          "./assets/app-sprache.js": "./assets/app-sprache.js?v=logo-sprache-20261129",
+          "./assets/community-verification.js": "./assets/community-verification.js?v=eupdate-2.4.0",
+          "./assets/schnellcheck.js": "./assets/schnellcheck.js?v=eupdate-2.4.0",
+          "./assets/streamer-studio.js": "./assets/streamer-studio.js?v=eupdate-2.4.0",
+          "./assets/app-einstellungen.js": "./assets/app-einstellungen.js?v=eupdate-2.4.0",
+          "./assets/app-uebersetzungen.js": "./assets/app-uebersetzungen.js?v=eupdate-2.4.0",
+          "./assets/seo.js": "./assets/seo.js?v=eupdate-2.4.0",
+          "./assets/app-sprache.js": "./assets/app-sprache.js?v=eupdate-2.4.0",
           "./assets/loadout-gestaltung.js": "./assets/loadout-gestaltung.js?v=logo-sprache-20261129",
-          "./assets/waffenprofil.js": "./assets/waffenprofil.js?v=logo-sprache-20261129",
+          "./assets/waffenprofil.js": "./assets/waffenprofil.js?v=eupdate-2.4.0",
           "./assets/news.js": "./assets/news.js?v=logo-sprache-20261129",
-          "./assets/aufsaetze.js": "./assets/aufsaetze.js?v=logo-sprache-20261129",
-          "./assets/navigation.js": "./assets/navigation.js?v=logo-sprache-20261129",
-          "./assets/admin-baukasten-kontext.js": "./assets/admin-baukasten-kontext.js?v=admin-baukasten-20261128",
-          "./assets/katalog.js": "./assets/katalog.js?v=sammelkarten-20261129",
-          "./assets/app.js": "./assets/app.js?v=logo-sprache-20261129",
+          "./assets/aufsaetze.js": "./assets/aufsaetze.js?v=eupdate-2.4.0",
+          "./assets/navigation.js": "./assets/navigation.js?v=eupdate-2.4.0",
+          "./assets/admin-baukasten-kontext.js": "./assets/admin-baukasten-kontext.js?v=eupdate-2.4.0",
+          "./assets/katalog.js": "./assets/katalog.js?v=eupdate-2.4.0",
+          "./assets/app.js": "./assets/app.js?v=eupdate-2.4.0",
+          "./assets/eupdate-2.js": "./assets/eupdate-2.js?v=eupdate-2.4.0",
+          "./assets/bubble-elements.js": "./assets/bubble-elements.js?v=eupdate-2.4.0",
+          "./assets/waffen-premium.js": "./assets/waffen-premium.js?v=eupdate-2.4.0",
+          "./assets/waffen-studio.js": "./assets/waffen-studio.js?v=eupdate-2.1.0",
           "./assets/werbeslideshow.js": "./assets/werbeslideshow.js?v=logo-sprache-20261129",
-          "./assets/private-loadouts.js": "./assets/private-loadouts.js?v=logo-sprache-20261129",
+          "./assets/private-loadouts.js": "./assets/private-loadouts.js?v=eupdate-2.4.0",
           "./assets/waffenlevel.js": "./assets/waffenlevel.js?v=sammelkarten-20261129",
           "./assets/sammelkarten.js": "./assets/sammelkarten.js?v=logo-sprache-20261129",
           "./assets/ausruestung.js": "./assets/ausruestung.js?v=sammelkarten-20261129",
-          "./assets/bauen.js": "./assets/bauen.js?v=logo-sprache-20261129",
-          "./assets/bildexport.js": "./assets/bildexport.js?v=logo-sprache-20261129",
+          "./assets/bauen.js": "./assets/bauen.js?v=eupdate-2.4.0",
+          "./assets/bildexport.js": "./assets/bildexport.js?v=eupdate-2.1.0",
           "./assets/creator.js": "./assets/creator.js?v=logo-sprache-20261129",
           "./assets/streamer-kanaele.js": "./assets/streamer-kanaele.js?v=streamerprofile-20261129",
-          "./assets/loadout.js": "./assets/loadout.js?v=logo-sprache-20261129",
+          "./assets/loadout.js": "./assets/loadout.js?v=eupdate-2.4.0",
           "./assets/ranking.js": "./assets/ranking.js?v=logo-sprache-20261129",
-          "./assets/waffenskin-katalog.js": "./assets/waffenskin-katalog.js?v=skins-20261128",
+          "./assets/waffenskin-katalog.js": "./assets/waffenskin-katalog.js?v=eupdate-2.1.0",
           "./assets/waffenskin-dialog.js": "./assets/waffenskin-dialog.js?v=logo-sprache-20261129",
-          "./assets/waffenskin-renderer.js": "./assets/waffenskin-renderer.js?v=bild-und-werbung-20261129",
+          "./assets/waffenskin-renderer.js": "./assets/waffenskin-renderer.js?v=eupdate-2.1.0",
           "./assets/waffenbilder.js": "./assets/waffenbilder.js?v=einzelwaffen-20261127"
         }
       }

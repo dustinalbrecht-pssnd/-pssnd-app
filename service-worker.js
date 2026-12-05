@@ -1,0 +1,88 @@
+const CACHE = 'eupdate-public-2.4.0';
+const ROOT = new URL('./', self.location);
+const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
+  'Einstellungen/', 'Loadout/', 'News/'];
+const CORE = [
+  'manifest.webmanifest', 'assets/bubble.css', 'assets/eupdate-2.css', 'assets/eupdate.css', 'assets/oberflaeche.css',
+  'assets/sammelkarten.css', 'assets/waffenbuehne.css', 'assets/streamer-profile.css',
+  'assets/bilder/eupdate-profil.webp', 'assets/bilder/eupdate-2/character.webp',
+  'assets/bilder/eupdate-2/kachel-icons.webp', 'assets/bilder/eupdate-2/headset.webp',
+  'assets/bilder/eupdate-2/info-icons.webp', 'assets/bilder/eupdate-2/aufsatz-icons.webp',
+  'assets/schriften/geist-latein.woff2',
+  'assets/schriften/barlow-condensed-800-italic.woff2',
+  ...[
+    'app', 'eupdate-2', 'eupdate-2-daten', 'bubble-elements', 'profil-bilder', 'admin-baukasten-kontext',
+    'app-sprache', 'navigation', 'katalog', 'katalog-abgleich', 'katalog-import',
+    'bauen', 'aufsaetze', 'ausruestung', 'bildexport', 'loadout', 'ranking', 'creator',
+    'streamer-kanaele', 'loadout-gestaltung', 'sammelkarten', 'private-loadouts', 'apex-regeln',
+    'waffenprofil', 'waffencheck', 'waffenlevel', 'waffenbilder', 'waffenskin-dialog', 'waffen-premium', 'waffen-studio',
+    'waffenskin-katalog', 'waffenskin-renderer', 'mw4-ausruestung', 'mw4-inhalte', 'news',
+    'schnellcheck', 'streamer-studio', 'app-einstellungen', 'app-uebersetzungen',
+    'werbeslideshow', 'community-verification', 'zugriffe', 'season', 'seo',
+  ].map(name => 'assets/' + name + '.js'),
+];
+const allowedRoute = path => ROUTES.includes(path) || ROUTES.includes(path + '/');
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll([...ROUTES, ...CORE].map(path => new URL(path, ROOT).href));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key !== CACHE && key.startsWith('eupdate-public-')) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  if (event.notification.tag !== 'eupdate-updates') return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL('Aktuell/', ROOT).href;
+    const opened = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const updates = opened.find(client => client.url === target);
+    if (updates) await updates.focus();
+    else await self.clients.openWindow(target);
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname) || url.searchParams.has('adminBaukasten') ||
+      url.searchParams.has('streamerBaukasten')) return;
+  const path = url.pathname.slice(ROOT.pathname.length).replace(/index\.html$/, '');
+  if (allowedRoute(path)) {
+    const key = new URL(path && !path.endsWith('/') ? path + '/' : path, ROOT).href;
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.type === 'basic') await cache.put(key, response.clone());
+        return response;
+      } catch {
+        return await cache.match(key) || Response.error();
+      }
+    })());
+  } else if (path.startsWith('assets/') || path === 'manifest.webmanifest') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const local = await cache.match(request);
+      if (local) return local;
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.type === 'basic') await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return await cache.match(new URL(url.pathname, url.origin).href) || Response.error();
+      }
+    })());
+  }
+});

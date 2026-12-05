@@ -1,26 +1,27 @@
-# eUpdate für GitHub Pages
+# eUpdate 2.0
 
 | Adresse | HTML | Seitenspezifisches JavaScript |
 | --- | --- | --- |
-| `eupdategaming.com/ranking` | `ranking/index.html` | `assets/ranking.js` |
-| `eupdategaming.com/Bauen` | `Bauen/index.html` | `assets/bauen.js` |
-| `eupdategaming.com/Einstellungen` | `Einstellungen/index.html` | `assets/einstellungen.js` |
-| `eupdategaming.com/Creator` | `Creator/index.html` | Weiterleitung zum Ranking mit „Nur Streamer“ |
+| `/` | `index.html` | `assets/eupdate-2.js` |
+| `/Meta/` | `Meta/index.html` | AI-Meta und Empfehlungen |
+| `/Comeback/` | `Comeback/index.html` | Zeit- und plattformbezogenes Briefing |
+| `/Streamer/`, `/Profil/?slug=…` | `Streamer/index.html`, `Profil/index.html` | Creator, Pro-Loadouts und Profile |
+| `/Aktuell/` | `Aktuell/index.html` | Status, Ereignisse und Trends |
+| `/Bauen/` | `Bauen/index.html` | `assets/schnellcheck.js` |
+| `/Einstellungen/` | `Einstellungen/index.html` | `assets/app-einstellungen.js` |
+| `/Studio/` | `Studio/index.html` | `assets/streamer-studio.js` |
+| `/Baukasten/` | `Baukasten/index.html` | `assets/bauen.js` |
 | `eupdategaming.com/News` | `News/index.html` | `assets/news.js` |
 | `eupdategaming.com/Aufsaetze` | `Aufsaetze/index.html` | `assets/aufsaetze.js` |
 | `eupdategaming.com/Loadout?id=…` | `Loadout/index.html` | `assets/loadout.js` |
 | `eupdategaming.com/eupdate-admin.html` | `eupdate-admin.html` | In der Admin-Datei |
 
-Die Seite unter `/` führt zum Ranking. Alte Links wie `/#builder` oder `/#events` führen zur passenden Unterseite. Im Ranking lassen sich Beiträge von Streamern nach Name, Waffe, Modus und Waffen-Season filtern.
+Die feste Navigation verbindet Start, Waffencheck, Comeback und Streamer. Meta und Aktuelle Infos haben eine Zurück-Funktion. Im Waffencheck lassen sich Aufsätze direkt nach Kategorie auswählen. **Meine Loadouts** öffnet die lokal gespeicherten Setups. Die Suche im Streamerbereich filtert die Creator-Liste. Für eigene Veröffentlichungen führt **Streamer-Studio** zur Anmeldung mit Creator-Code.
 
-Den Inhalt jeder Ansicht findest du im `section`-Element der zugehörigen HTML-Datei. Das gemeinsame Styling steht in `assets/eupdate.css`. Die Ordner unter `assets` und die Dateinamen sind Teil der Website. Die App verwendet weiterhin den vorhandenen Community-Server und dieselben Schlüssel für die im Browser gespeicherten Daten.
+Die Oberflächen teilen sich `assets/eupdate-2.css`, `assets/bubble.css` und `assets/bubble-elements.js`. Die 35 transparenten Waffenbilder in `assets/bilder/waffen-studio/` nutzen einen gemeinsamen Rahmen von 1600 × 900 Pixeln. Dieselbe Zuordnung gilt für den Waffencheck, die Meta-Empfehlungen, den Baukasten und die Bildexporte. `manifest.webmanifest` und `service-worker.js` dienen der Installation und dem lokalen Offline-Zugriff.
 
-## Auf GitHub Pages veröffentlichen
+## Entwicklungsstand lokal öffnen
 
-1. Veröffentliche die mitgelieferte Worker-Datei im bestehenden Cloudflare Worker. Der Worker verwendet die vorhandene D1-Verbindung `DB` und legt die neuen Tabellen beim ersten Zugriff an.
-2. Entpacke das Website-Paket. Lege seinen Inhalt inklusive `.nojekyll` und `CNAME` in den für GitHub Pages ausgewählten Veröffentlichungsordner.
-3. Öffne nach der Veröffentlichung die Adressen aus der Tabelle. Die Groß- und Kleinschreibung der Ordner gehört zur Adresse.
+Die Website ist statisch. Starte im vollständigen Website-Ordner `python -m http.server 3000` und öffne `http://localhost:3000`. Für echte Serverdaten braucht der Test-Host einen passenden Test-Worker und eine erlaubte Origin. Verwende dafür getrennte Testdaten und die Freigabehinweise zum Paket.
 
-Unter **Katalog → MW4-Einstellungen** lassen sich Kategorien und öffentliche Einstellungen pflegen. **Website → Werbung** erwartet Bildbanner mit 1.200 × 400 Pixeln. **Website → Controlling** zeigt Seitenaufrufe, Herkunfts-Domains und verfügbare Länder ab dem Start der Erfassung.
-
-Die Website ist statisch und braucht keinen Build-Schritt. Lokal kannst du im entpackten Ordner `python -m http.server 8000` starten und `http://localhost:8000` öffnen.
+Im Admin unter **Website → eUpdate 2.0** findest du die Meta-Recherche, die Kosten, Korrekturen und Sperren, aktuelle Hinweise, Comeback-Inhalte und Creator-Profile. Der Worker speichert diese Bereiche in zusätzlichen D1-Tabellen.

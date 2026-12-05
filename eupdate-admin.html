@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-h/XN1V8a32VO8on/Qxymsb845BaQAi4LuM7UlrCHIPo='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-mgCUHfAAIYatAxGIwOrStQLr84gZLEpcEhunxBMqBLM='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
@@ -2188,12 +2188,13 @@ label :is(input, textarea, select) {
         }
       }
     </style>
+    <link rel="stylesheet" href="assets/admin-update.css?v=2.3.0">
   </head>
-  <body>
+  <body class="admin-bubbles">
     <header class="site-bar">
-      <span class="wordmark">eUpdate<span>.</span><small>Admin</small></span>
+      <span class="wordmark"><img src="assets/bilder/eupdate-profil.webp" alt="" width="42" height="42">eUpdate<small>Admin</small></span>
       <div class="site-actions">
-        <a class="site-link" href="./ranking/" target="_blank" rel="noopener">Website öffnen</a>
+        <a class="site-link" href="./" target="_blank" rel="noopener">Website öffnen</a>
         <button id="logout" type="button" hidden>Abmelden</button>
       </div>
     </header>
@@ -2281,6 +2282,7 @@ label :is(input, textarea, select) {
                 <button type="button" data-tab="seo">SEO</button>
                 <button type="button" data-tab="ads">Werbung</button>
                 <button type="button" data-tab="analytics">Controlling</button>
+                <button type="button" data-tab="update">eUpdate 2.0</button>
               </div>
               <div data-section-tabs="settings" hidden>
                 <button type="button" data-tab="settings">Betreiberangaben</button>
@@ -2804,6 +2806,10 @@ label :is(input, textarea, select) {
                 </p>
               </div>
             </section>
+            <section id="updateView" class="view" hidden>
+              <p id="adminUpdateMessage" class="notice" role="status"></p>
+              <div id="adminUpdatePanel"></div>
+            </section>
             <section id="newsView" class="view" hidden>
               <div class="toolbar">
                 <button id="addNewsButton" type="button" class="primary">+ Meldung erstellen</button>
@@ -3090,10 +3096,12 @@ label :is(input, textarea, select) {
       import { loadoutWeaponSeasons, weaponSeason } from './assets/season.js';
       import { distanceOptions, loadoutWeaponProfiles, WEAPON_HINT_LENGTH } from './assets/waffenprofil.js';
       import { mountAdminSettings } from './assets/admin-einstellungen.js?v=mw4-community-20261126';
+      import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.2.0';
       import { mountAdminSeo } from './assets/admin-seo.js?v=datenschutz-seo-20261125';
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
-      import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=admin-baukasten-20261128';
-      import { usesExpandedSkins } from './assets/waffenskin-katalog.js?v=skins-20261128';
+      import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=eupdate-2.4.0';
+      import { usesExpandedSkins, usesStudioSkins } from './assets/waffenskin-katalog.js?v=eupdate-2.1.0';
+      import { studioWeaponImage } from './assets/waffen-premium.js?v=eupdate-2.4.0';
       import { STREAMER_BIO_LIMIT, STREAMER_CHANNELS, streamerChannelUrl } from './assets/streamer-kanaele.js?v=streamerprofile-20261129';
       import {
         attachmentNames,
@@ -3136,6 +3144,7 @@ label :is(input, textarea, select) {
             headers: { authorization: 'Bearer ' + token },
           }).catch(() => {});
         }
+        adminUpdate.reset();
         clearNewCreatorCode();
         creatorCodeJob = null;
         creatorCodesToRemove = [];
@@ -3431,6 +3440,7 @@ label :is(input, textarea, select) {
       const areaTabs = document.querySelector('.area-tabs');
       const sections = [...document.querySelectorAll('[data-section]')];
       const adminSettings = mountAdminSettings({ request, note, esc });
+      const adminUpdate = mountAdminUpdate({ request, note, esc });
       const adminSeo = mountAdminSeo({ getConfig: () => dashboard?.config, note });
 
       function renderPrivacyAdmin() {
@@ -3461,6 +3471,7 @@ label :is(input, textarea, select) {
         if (focus) $('adminTitle').focus();
         if (view === 'audit') loadAudit();
         adminSettings.show(view);
+        adminUpdate.show(view);
         return true;
       }
 
@@ -4022,12 +4033,15 @@ label :is(input, textarea, select) {
       }
 
       function weaponImageSource(weapon) {
+        const bundled = websiteWeaponImage(weapon);
+        const studio = studioWeaponImage(weapon.id, weapon.img, bundled);
+        if (studio && failedWeaponImages.get(weapon.id) !== studio) return { src: studio, kind: 'studio' };
         return weapon.img && failedWeaponImages.get(weapon.id) !== weapon.img
           ? { src: weapon.img, kind: 'own' }
-          : { src: websiteWeaponImage(weapon), kind: websiteWeaponImage(weapon) ? 'default' : 'missing' };
+          : { src: bundled, kind: bundled ? 'default' : 'missing' };
       }
 
-      const weaponImageLabels = { own: 'Katalogbild', default: 'Website-Bild', missing: 'Bild fehlt' };
+      const weaponImageLabels = { studio: 'eUpdate Studio', own: 'Katalogbild', default: 'Website-Bild', missing: 'Bild fehlt' };
       let applyingAssignments = false;
       let assignmentResult = '';
 
@@ -4183,8 +4197,8 @@ label :is(input, textarea, select) {
           if (!weapon) return;
           const fallback = websiteWeaponImage(weapon);
           const state = image.closest('.weapon-card').querySelector('.image-state');
-          if (image.dataset.imageKind === 'own') failedWeaponImages.set(weapon.id, weapon.img);
-          if (image.dataset.imageKind === 'own' && fallback && fallback !== weapon.img) {
+          if (['studio', 'own'].includes(image.dataset.imageKind)) failedWeaponImages.set(weapon.id, image.getAttribute('src'));
+          if (['studio', 'own'].includes(image.dataset.imageKind) && fallback && fallback !== image.getAttribute('src')) {
             image.dataset.imageKind = state.dataset.imageKind = 'default';
             state.textContent = weaponImageLabels.default;
             image.src = naturalWeaponImage(weapon, fallback);
@@ -4199,12 +4213,13 @@ label :is(input, textarea, select) {
         true,
       );
 
-      function renderWeaponPreview(useWebsite = false) {
+      function renderWeaponPreview(useWebsite = false, original = false) {
         const fallback = websiteWeaponImage(editingWeapon);
         const hasOwn = Boolean(weaponImageData && !useWebsite);
-        const source = hasOwn ? weaponImageData : fallback;
+        const studio = original ? '' : studioWeaponImage(editingWeapon?.id, hasOwn ? weaponImageData : '', fallback);
+        const source = studio || (hasOwn ? weaponImageData : fallback);
         const image = $('weaponPreview');
-        image.dataset.kind = hasOwn ? 'own' : fallback ? 'default' : 'missing';
+        image.dataset.kind = studio ? 'studio' : hasOwn ? 'own' : fallback ? 'default' : 'missing';
         image.hidden = !source;
         if (source) image.src = naturalWeaponImage(editingWeapon, source);
         else image.removeAttribute('src');
@@ -4215,7 +4230,8 @@ label :is(input, textarea, select) {
 
       $('weaponPreview').addEventListener('error', () => {
         const image = $('weaponPreview');
-        if (image.dataset.kind === 'own') renderWeaponPreview(true);
+        if (image.dataset.kind === 'studio') renderWeaponPreview(true, true);
+        else if (image.dataset.kind === 'own') renderWeaponPreview(true);
         else {
           image.hidden = true;
           $('weaponPreviewStatus').textContent = weaponImageLabels.missing;
@@ -5135,7 +5151,7 @@ label :is(input, textarea, select) {
           return;
         }
         resetTimer();
-        const url = new URL('./Bauen/', location.href);
+        const url = new URL('./Baukasten/', location.href);
         url.searchParams.set(ADMIN_BUILDER_PARAM, '1');
         adminBuilderStatus('Baukasten wird geladen …');
         adminBuilderFrame.src = url.href;
@@ -5237,6 +5253,9 @@ label :is(input, textarea, select) {
         }
         if (usesExpandedSkins(item.draft.weaponSkins) && !serverHealth?.features?.includes('expanded-weapon-skins')) {
           throw Error('Dieser Skin braucht das Worker-Update 16.25.0. Der Entwurf bleibt im Baukasten.');
+        }
+        if (usesStudioSkins(item.draft.weaponSkins) && !serverHealth?.features?.includes('premium-weapon-skins')) {
+          throw Error('Studio-Skins brauchen den eUpdate-Worker ab Version 20.1.0. Der Entwurf bleibt im Baukasten.');
         }
         const useEupdateLogo = item.kind === 'sets' && name === ADMIN_AUTHOR.name && !editorImage;
         if (useEupdateLogo && !serverHealth?.features?.includes('admin-upload-logo')) {
@@ -5917,8 +5936,9 @@ label :is(input, textarea, select) {
         $('loginError').hidden = !message;
       }
       async function readServerJSON(path, options = {}) {
+        const seconds = path === '/api/admin/update/refresh' ? 110 : 20;
         const controller = new AbortController(),
-          timeout = setTimeout(() => controller.abort(), 20000);
+          timeout = setTimeout(() => controller.abort(), seconds * 1000);
         try {
           const r = await fetch(base + path, {
             ...options,
@@ -5940,7 +5960,7 @@ label :is(input, textarea, select) {
           return { response: r, data };
         } catch (err) {
           if (err.name === 'AbortError')
-            throw Error('Der Server antwortet nicht innerhalb von 20 Sekunden. Bitte später erneut anmelden.');
+            throw Error('Der Server antwortet nicht innerhalb von ' + seconds + ' Sekunden. Bitte später erneut versuchen.');
           if (err instanceof TypeError)
             throw Error(
               'Verbindung zum Server fehlgeschlagen. Öffne den Admin über GitHub Pages und prüfe Server-URL sowie ALLOWED_ORIGIN im Worker.',
@@ -5987,8 +6007,7 @@ label :is(input, textarea, select) {
         return (
           health?.ok === true &&
           version !== null &&
-          Number(version[1]) === 16 &&
-          Number(version[2]) >= 6 &&
+          (Number(version[1]) > 16 || (Number(version[1]) === 16 && Number(version[2]) >= 6)) &&
           Array.isArray(health.features) &&
           ['full-admin', 'auto-comments', 'release-gate', 'weekly-ranking', 'encrypted-creator-codes'].every(
             (feature) => health.features.includes(feature),
