@@ -1,26 +1,41 @@
 import { inAdminBuilder } from './admin-baukasten-kontext.js';
+import { ADDITIONAL_COPY } from './app-uebersetzungen.js';
 
 const LANGUAGE_KEY = 'eupdate_app_language';
 export const ATTACHMENT_LANGUAGE_KEY = 'eupdate_attachment_language';
 export const SETTINGS_LANGUAGE_KEY = 'eupdate_mw4_language_v1';
+export const LANGUAGES = Object.freeze({ de: 'Deutsch', en: 'English', es: 'Español', ru: 'Русский' });
+export const LOCALES = { de: 'de-DE', en: 'en-GB', es: 'es-ES', ru: 'ru-RU' };
 
 function savedLanguage(key) {
   try {
     const value = localStorage.getItem(key);
-    if (value === 'de' || value === 'en') return value;
+    if (Object.hasOwn(LANGUAGES, value)) return value;
   } catch {}
   return undefined;
 }
 
 const urlLanguage = new URLSearchParams(location.search).get('lang');
 export const appLanguage = inAdminBuilder ? 'de'
-  : (urlLanguage === 'de' || urlLanguage === 'en' ? urlLanguage : savedLanguage(LANGUAGE_KEY) || 'de');
+  : (Object.hasOwn(LANGUAGES, urlLanguage) ? urlLanguage : savedLanguage(LANGUAGE_KEY) || 'de');
 
-export const text = (german, english) => appLanguage === 'en' ? english : german;
-export const locale = text('de-DE', 'en-GB');
-export const preferredLanguage = (key) => savedLanguage(key) || appLanguage;
+export const text = (german, english, spanish, russian) => {
+  if (appLanguage === 'de') return german;
+  if (appLanguage === 'es') return spanish ?? ADDITIONAL_COPY.get(english)?.[0] ?? english ?? german;
+  if (appLanguage === 'ru') return russian ?? ADDITIONAL_COPY.get(english)?.[1] ?? english ?? german;
+  return english ?? german;
+};
+export const locale = LOCALES[appLanguage];
+export const contentLanguage = appLanguage === 'de' ? 'de' : 'en';
+export const preferredLanguage = (key) => {
+  const saved = savedLanguage(key);
+  return saved === 'de' || saved === 'en' ? saved : contentLanguage;
+};
 
 const LABELS = {
+  'Dein COD-Update': 'Your COD update',
+  'Aktuelle Infos': 'Latest updates',
+  'Streamerprofil': 'Streamer profile',
   'Aktive Filter': 'Active filters',
   'Aktualität der Meldungen': 'News status',
   'Aktuell sind keine Termine eingetragen.': 'There are no upcoming events.',
@@ -170,13 +185,13 @@ const LABELS = {
 };
 
 export function label(german) {
-  if (appLanguage === 'en' && Object.hasOwn(LABELS, german)) return LABELS[german];
+  if (Object.hasOwn(LABELS, german)) return text(german, LABELS[german]);
   return german;
 }
 
 // Called on the initial HTML and on each imported view before it receives application data.
 export function localizeStatic(root) {
-  if (appLanguage !== 'en') return;
+  if (appLanguage === 'de') return;
   const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
     if (!node.parentElement || node.parentElement.closest('script, style, pre, [lang]:not(html)')) continue;
@@ -195,8 +210,8 @@ export function localizeStatic(root) {
   }
 }
 
-function switchLanguage() {
-  const next = text('en', 'de');
+export function switchLanguage(next) {
+  if (!Object.hasOwn(LANGUAGES, next) || next === appLanguage) return;
   const url = new URL(location.href);
   try {
     for (const key of [ATTACHMENT_LANGUAGE_KEY, SETTINGS_LANGUAGE_KEY, LANGUAGE_KEY]) {
@@ -213,15 +228,17 @@ export function mountAppLanguage() {
   if (inAdminBuilder) return;
   document.documentElement.lang = appLanguage;
   localizeStatic(document.body);
-  for (const container of document.querySelectorAll('.topbar-actions, .terms-brand')) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'topbar-tool app-language-switch';
-    button.lang = text('en', 'de');
-    button.textContent = text('EN', 'DE');
-    button.title = text('Switch to English', 'Auf Deutsch wechseln');
-    button.setAttribute('aria-label', button.title);
-    button.addEventListener('click', switchLanguage);
-    container.append(button);
+  const container = document.querySelector('.terms-brand');
+  if (container) {
+    const select = document.createElement('select');
+    select.className = 'app-language-switch';
+    select.setAttribute('aria-label', text('Sprache', 'Language', 'Idioma', 'Язык'));
+    for (const [id, name] of Object.entries(LANGUAGES)) {
+      const option = new Option(name, id, false, id === appLanguage);
+      option.lang = id;
+      select.add(option);
+    }
+    select.addEventListener('change', () => switchLanguage(select.value));
+    container.append(select);
   }
 }

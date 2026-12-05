@@ -1,4 +1,14 @@
 const collections = [
+  ['premium', 'eUpdate Studio', [], [
+    ['signature-gold', 'Signature Gold', 'titan', 'polished', 'livery', ['#100e12', '#b67814', '#fff0aa', '#ffcc23'], { studio: 'signature', angle: -14, scale: 1.15 }],
+    ['purple-strike', 'Purple Strike', 'panels', 'neon', 'reactor', ['#120b1e', '#781ad9', '#ecb5ff', '#be42ff'], { studio: 'vivid', scale: .88 }],
+    ['ice-blue', 'Ice Blue', 'glas', 'gloss', 'facets', ['#091725', '#12607c', '#cefbff', '#09dcf5'], { studio: 'vivid', angle: 12, scale: 1.39 }],
+    ['red-inferno', 'Red Inferno', 'harz', 'gloss', 'livery', ['#1a0d13', '#922b32', '#ffc6a1', '#ff4143'], { studio: 'vivid', angle: -17, scale: 1.12 }],
+    ['ghost-white', 'Ghost White', 'keramik', 'satin', 'panels', ['#303847', '#c4c9d3', '#ffffff', '#b3c9e6'], { studio: 'porcelain', angle: 11, scale: 1.18 }],
+    ['dark-carbon', 'Dark Carbon', 'carbon', 'satin', 'hatch', ['#0c0d12', '#22252c', '#bbbdca', '#858e9f'], { studio: 'graphite', angle: 22, scale: 1.02 }],
+    ['street-edition', 'Street Edition', 'keramik', 'neon', 'spray', ['#130f28', '#8e36d6', '#7bf4ed', '#fb64cb'], { studio: 'street', angle: -17, scale: 1.48 }],
+    ['chrome-edition', 'Chrome Edition', 'titan', 'polished', 'prism', ['#161e2c', '#8897ae', '#ffffff', '#c2d7fe'], { studio: 'chrome', angle: 12, scale: 1.36 }],
+  ]],
   ['neon', 'Reaktor & Neon', [
     ['nachtraster', 'Nachtraster', 'panels', 'neon', 'grid', ['#100f26', '#722eea', '#ff6dff', '#31e8e1'], { angle: -13, scale: .76 }],
     ['jadepuls', 'Jadepuls', 'harz', 'neon', 'circuits', ['#062a24', '#1b9d68', '#c4ff7c', '#32edbf'], { angle: 3, scale: 1.26 }],
@@ -138,7 +148,8 @@ function skinEntry([id, name, material, finish, pattern, [base, color, highlight
 export const SKIN_GROUPS = collections.map(([id, name, existing, added]) => ({
   id,
   name,
-  skins: [...added.map(skin => skinEntry(skin, true)), ...existing.map(skin => skinEntry(skin, false))],
+  skins: [...added.map(skin => skinEntry(skin, true)), ...existing.map(skin => skinEntry(skin, false))]
+    .map(skin => id === 'eupdate' ? { ...skin, brand: true } : skin),
 }));
 
 const byId = new Map(SKIN_GROUPS.flatMap(({ skins }) => skins.map(skin => [skin.id, skin])));
@@ -153,4 +164,8 @@ export function weaponSkin(loadout, slot) {
 
 export function usesExpandedSkins(weaponSkins) {
   return Object.values(weaponSkins || {}).some(id => skinDefinition(id)?.expanded);
+}
+
+export function usesStudioSkins(weaponSkins) {
+  return Object.values(weaponSkins || {}).some(id => skinDefinition(id)?.studio);
 }

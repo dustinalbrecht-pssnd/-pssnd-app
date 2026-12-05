@@ -11,15 +11,18 @@ import { renderCurrentDetail } from './loadout.js';
 import { applyNewsConfig, checkLive, renderLive, tick } from './news.js';
 import { attachmentLanguage, renderGunsmith } from './aufsaetze.js';
 import { weaponNames } from './katalog-abgleich.js';
-import { applyGameSettingsCopy, showGameSettings } from './einstellungen.js?v=app-sprache-20261129';
 import { createAdCarousel } from './werbeslideshow.js';
 import { countPageView } from './zugriffe.js';
-import { clearVisitorVerification, needsVisitorVerification, visitorVerification } from './community-verification.js?v=streamer-likes-20261129';
+import { clearVisitorVerification, needsVisitorVerification, visitorVerification } from './community-verification.js';
 import { applyPageSeo, SEO_PAGES } from './seo.js';
-import { ADMIN_AUTHOR, ADMIN_BUILDER_STORAGE_KEY, inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
+import { ADMIN_AUTHOR, ADMIN_BUILDER_STORAGE_KEY, STUDIO_BUILDER_CHANNEL, inAdminBuilder, inBuilderFrame, inStudioBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { ownLoadoutTitle } from './loadout-gestaltung.js';
-import { usesExpandedSkins } from './waffenskin-katalog.js';
+import { usesExpandedSkins, usesStudioSkins } from './waffenskin-katalog.js';
 import { appLanguage, label, locale, mountAppLanguage, text } from './app-sprache.js';
+import { activateExperience, mountExperience, refreshExperience } from './eupdate-2.js';
+import { renderQuickCheck } from './schnellcheck.js';
+import { applyAppPreferences, renderAppPreferences } from './app-einstellungen.js';
+import { renderCreatorStudio } from './streamer-studio.js';
 
 const API = 'https://eupdate-server.dustin-albrecht.workers.dev';
 const COMMUNITY_REFRESH_MS = 60_000;
@@ -53,7 +56,7 @@ const picker = { slot: '', category: 'all' };
 
 try {
   const s = JSON.parse(
-    [DRAFT_STORAGE_KEY, ...OLDER_DRAFT_KEYS].map(key => localStorage.getItem(key)).find(Boolean) || 'null',
+    (inStudioBuilder ? null : [DRAFT_STORAGE_KEY, ...OLDER_DRAFT_KEYS].map(key => localStorage.getItem(key)).find(Boolean)) || 'null',
   );
   if (s && s.builds && typeof s.builds === 'object') {
     state = { ...state, ...s };
@@ -61,8 +64,10 @@ try {
   }
 } catch (_) {}
 if (inAdminBuilder) state.publisherType = 'player';
+if (inStudioBuilder) state.publisherType = 'streamer';
 
 function save() {
+  if (inStudioBuilder) return;
   try {
     localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(state));
   } catch (_) {
@@ -236,6 +241,13 @@ async function apiPost(path, payload, { keepalive = false, onSend } = {}) {
     await loadSiteConfig();
     if (siteConfig.supportsExpandedWeaponSkins !== true) {
       throw Error('Dieser Skin braucht das Worker-Update 16.25.0. Dein Entwurf ist gespeichert.');
+    }
+  }
+  if (usesStudioSkins(payload?.weaponSkins) && siteConfig.supportsPremiumWeaponSkins !== true) {
+    await loadSiteConfig();
+    if (siteConfig.supportsPremiumWeaponSkins !== true) {
+      throw Error(text('Studio-Skins brauchen den eUpdate-Worker ab Version 20.1.0. Dein Entwurf ist gespeichert.',
+        'Studio skins require eUpdate Worker 20.1.0 or later. Your draft is saved.'));
     }
   }
   const isReport = path === '/api/reports' || /^\/api\/reports\/\d+\/status$/.test(path);
@@ -418,7 +430,8 @@ async function likeApp() {
     state.liked = confirmed.liked;
     supportLikes = confirmed.likes;
     save();
-    toast(confirmed.liked ? 'Danke für dein App-Like ♥' : 'App-Like entfernt');
+    toast(confirmed.liked ? text('Danke für dein App-Like ♥', 'Thanks for liking eUpdate ♥', 'Gracias por tu Me gusta ♥', 'Спасибо за лайк ♥') :
+      text('App-Like entfernt', 'App like removed', 'Me gusta retirado', 'Лайк убран'));
   }
   updateSupportHeart();
 }
@@ -595,7 +608,7 @@ async function refresh({ background = false, includeCatalog = true } = {}) {
   if (!background) setFeedStatus(text('Lade Community-Loadouts …', 'Loading community loadouts …'));
   try {
     const view = currentView();
-    const needsCatalog = includeCatalog && ['feed', 'detail', 'builder', 'attachments'].includes(view);
+    const needsCatalog = includeCatalog && ['detail', 'checker', 'builder', 'attachments', 'home', 'meta', 'comeback', 'streamers', 'streamer', 'studio'].includes(view);
     const [r, catalogRevision] = await Promise.all([
       fetch(API + '/api/sets', { cache: 'no-store', headers: existingVisitorHeaders() }),
       needsCatalog ? loadWeaponCatalog().catch(() => communityCatalogRevision) : communityCatalogRevision,
@@ -624,6 +637,8 @@ async function refresh({ background = false, includeCatalog = true } = {}) {
       }
       updateSupportHeart();
       renderFeed();
+      refreshExperience(currentView());
+      if (currentView() === 'checker' && catalogRevision !== communityCatalogRevision) renderQuickCheck();
       communityResponse = staleVotes ? '' : response;
       communityCatalogRevision = catalogRevision;
       redrawDetail = true;
@@ -717,14 +732,14 @@ async function loadSiteConfig() {
       applySiteContent();
       renderLive();
     } finally {
-      if (!inAdminBuilder) checkTermsGate();
+      if (!inBuilderFrame) checkTermsGate();
     }
   })().catch(() => {}).finally(() => { siteConfigPending = null; });
   return siteConfigPending;
 }
 
 function legacyUsageMarkup() {
-  return '<div class="legal-text"><h3>Öffentlich teilen ab 18 Jahren</h3><p>Öffentliche Loadouts, Streamer-Beiträge und Kommentare sind für volljährige Personen vorgesehen. Es wird kein Geburtsdatum und kein Ausweisdokument erhoben. Die Altersbestätigung ist eine Selbstauskunft. Bauen und Bildexport sind auch ohne Veröffentlichung möglich.</p><h3>Deine Inhalte und Rechte</h3><p>Verwende nur eigene Inhalte oder solche, für die du die erforderlichen Rechte hast. Lade nur dein eigenes Profilfoto hoch, auf dem keine weiteren Personen erkennbar sind. Keine fremden Fotos, Spiel-Screenshots, kopierten Grafiken, Adressen oder anderen privaten Angaben. Nutze einen Spielernamen. Veröffentliche keine Beleidigungen, Drohungen, rechtswidrigen Inhalte, Spam oder Werbung.</p><h3>Was eUpdate mit deinem Beitrag macht</h3><p>Du erlaubst eUpdate für die Dauer deiner Veröffentlichung, den Beitrag zu speichern, anzuzeigen und anderen Nutzern als Loadout-Bild bereitzustellen. Damit überträgst du nicht deine Urheberrechte. Du kannst die Veröffentlichung jederzeit unter „Meine Beiträge“ beenden. Bereits von anderen gespeicherte Bilder lassen sich nicht zurückholen. Loadouts werden nach den erforderlichen Bestätigungen und der erfolgreichen Besucherprüfung direkt im Ranking veröffentlicht. Kommentare werden gemäß den angezeigten Kommentarregeln geprüft.</p><h3>Meldungen und Entscheidungen</h3><p>Über „Inhalt melden“ oder den Kontakt im Impressum kannst du problematische Inhalte melden. eUpdate kann Inhalte ausblenden oder entfernen. Die Begründung findest du mit deinem privaten Löschschlüssel unter „Meine Beiträge“. Gegen eine Entscheidung kannst du dich über den Betreiberkontakt wenden und die Beitragsnummer nennen. Es gibt keine automatische E-Mail-Benachrichtigung; öffne „Meine Beiträge“ zum Abrufen. Gesetzliche Rechte bleiben unberührt.</p></div>';
+  return '<div class="legal-text"><h3>Öffentlich teilen ab 18 Jahren</h3><p>Öffentliche Loadouts, Streamer-Beiträge und Kommentare sind für volljährige Personen vorgesehen. Es wird kein Geburtsdatum und kein Ausweisdokument erhoben. Die Altersbestätigung ist eine Selbstauskunft. Bauen und Bildexport sind auch ohne Veröffentlichung möglich.</p><h3>Deine Inhalte und Rechte</h3><p>Verwende nur eigene Inhalte oder solche, für die du die erforderlichen Rechte hast. Lade nur dein eigenes Profilfoto hoch, auf dem keine weiteren Personen erkennbar sind. Keine fremden Fotos, Spiel-Screenshots, kopierten Grafiken, Adressen oder anderen privaten Angaben. Nutze einen Spielernamen. Veröffentliche keine Beleidigungen, Drohungen, rechtswidrigen Inhalte, Spam oder Werbung.</p><h3>Was eUpdate mit deinem Beitrag macht</h3><p>Du erlaubst eUpdate für die Dauer deiner Veröffentlichung, den Beitrag zu speichern, anzuzeigen und anderen Nutzern als Loadout-Bild bereitzustellen. Damit überträgst du nicht deine Urheberrechte. Du kannst die Veröffentlichung jederzeit unter „Meine Beiträge“ beenden. Bereits von anderen gespeicherte Bilder lassen sich nicht zurückholen. Streamer-Loadouts werden nach den erforderlichen Bestätigungen und der erfolgreichen Besucherprüfung im öffentlichen Streamerbereich angezeigt. Kommentare werden gemäß den angezeigten Kommentarregeln geprüft.</p><h3>Meldungen und Entscheidungen</h3><p>Über „Inhalt melden“ oder den Kontakt im Impressum kannst du problematische Inhalte melden. eUpdate kann Inhalte ausblenden oder entfernen. Die Begründung findest du mit deinem privaten Löschschlüssel unter „Meine Beiträge“. Gegen eine Entscheidung kannst du dich über den Betreiberkontakt wenden und die Beitragsnummer nennen. Es gibt keine automatische E-Mail-Benachrichtigung; öffne „Meine Beiträge“ zum Abrufen. Gesetzliche Rechte bleiben unberührt.</p></div>';
 }
 
 function publicationRules() {
@@ -742,11 +757,18 @@ function communityBlocked() {
   );
 }
 
+const updatePrivacy = '<h3>AI-Meta und recherchierte Creator-Setups</h3>' +
+  '<p>Wenn die Meta-Recherche aktiviert ist, nutzt eUpdate die OpenAI API mit Websuche. Der Server sendet den Spielmodus, den öffentlichen Waffen- und Aufsatzkatalog sowie öffentlich zugängliche Patchhinweise. Die Recherche kann öffentliche Spielernamen, Veröffentlichungsdaten und Quellenlinks enthalten. Persönliche Loadouts, Profildaten aus eUpdate und Besucherkennungen werden dafür nicht an OpenAI gesendet. Die Recherche läuft unabhängig von einzelnen Besuchen. Die App speichert die geprüften Ergebnisse und ihre Quellen. Wenn du eine Quelle öffnest, gelten die Datenschutzhinweise des jeweiligen Anbieters.</p>' +
+  '<h3>Öffentliche Streamer-Profile</h3>' +
+  '<p>Zu einem freigeschalteten Streamer-Code kann eine öffentliche Profilseite mit Anzeigename, Beschreibung, Einstellungen, Kanälen, Profilbild und Banner eingerichtet werden. Berechtigte Creator können ihre Angaben mit dem persönlichen Code bearbeiten oder die Profilseite löschen. Der Code bleibt vertraulich. Veröffentlichte Loadouts lassen sich separat unter „Meine Beiträge“ entfernen. Du kannst dich für eine Änderung, einen Widerruf oder die Löschung auch an den Betreiber wenden. Wenn der Twitch-Abgleich eingerichtet ist, fragt der Server für verknüpfte öffentliche Kanäle den Live-Status und den veröffentlichten Zuschauerstand ab.</p>' +
+  '<h3>Installierte App und Offline-Speicher</h3>' +
+  '<p>Bevorzugter Spielmodus, Sprache, Anzeigeoptionen, der Entwurf im Waffencheck und privat gespeicherte Loadouts liegen lokal auf deinem Gerät. Der Browser kann öffentliche App-Dateien für den Offline-Zugriff speichern. Du kannst diese Daten über „Meine Daten löschen“ oder die Einstellungen deines Browsers entfernen.</p><h3>Streamer-Studio</h3><p>Beim Anmelden verarbeiten wir deinen persönlichen Streamer-Code und die Bestätigung der Besucherprüfung. Der Browser speichert den Sitzungsschlüssel für den Tab. Serverseitig wird ein Hash des Schlüssels mit der zugehörigen Code-Kennung und dem Ablaufzeitpunkt gespeichert. Die Sitzung endet beim Abmelden oder nach acht Stunden. Profilangaben und freigegebene Loadouts erscheinen im Streamerbereich. Du kannst deine Angaben im Studio bearbeiten und deine Loadouts löschen.</p>';
+
 function privacyMarkup() {
   const c = siteConfig,
     email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.controllerEmail) ? c.controllerEmail : '';
   if (c.privacyTextFull === true && c.privacyText) {
-    return '<div class="legal-text" lang="de"><p style="white-space: pre-line">' + html(c.privacyText) + '</p></div>';
+    return '<div class="legal-text" lang="de"><p style="white-space: pre-line">' + html(c.privacyText) + '</p>' + updatePrivacy + '</div>';
   }
   return (
     '<div class="legal-text" lang="de">' +
@@ -772,9 +794,9 @@ function privacyMarkup() {
     '<h3>KI-gestützte Aufbereitung öffentlicher Gaming-Nachrichten</h3><p>eUpdate nutzt Cloudflare Workers AI (Cloudflare, Inc.) zur automatisierten sprachlichen Bearbeitung, Übersetzung und Zusammenfassung öffentlich zugänglicher Gaming-Nachrichten. Dabei werden Artikeltexte, Überschriften und Quellenangaben an das KI-Modell übermittelt. Nutzereingaben aus Kommentaren, Loadouts, Profilen, Feedback und private Kontaktdaten werden für diese News-Funktion nicht an das KI-Modell übermittelt. Die News-Verarbeitung erfolgt serverseitig unabhängig vom einzelnen Besuch. Beim bloßen Lesen einer News wird keine personenbezogene Anfrage an das KI-Modell gesendet. Enthalten öffentlich zugängliche Quellartikel personenbezogene Angaben, können diese Teil der KI-Eingabe sein; ihre Verarbeitung muss im Einzelfall auf eine Rechtsgrundlage gestützt werden. Die hierfür eingesetzten Cloudflare-Dienste und etwaige Drittlandübermittlungen sind unter den Hostingangaben beschrieben. Weitere Informationen: <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">Cloudflare Workers AI – Datenverwendung ↗</a>.</p>' +
     '<h3>3. Loadouts, Fotos und Streamer-Beiträge</h3><p>Deine freiwilligen Angaben umfassen Spielernamen, Texte, Waffen, Aufsätze, Ausrüstung, gegebenenfalls Fotos und Kanal-Links. ' +
     (c.supportsDirectLoadoutPublishing === true
-      ? 'Nach deiner Einwilligung und erfolgreicher Besucherprüfung werden diese Angaben direkt im Ranking veröffentlicht. Öffentliche Loadouts können als Bild heruntergeladen werden.'
+      ? 'Nach deiner Einwilligung und erfolgreicher Besucherprüfung erscheinen veröffentlichte Streamer-Angaben im Streamerbereich. Öffentliche Loadouts können als Bild heruntergeladen werden.'
       : 'Wir speichern sie zunächst privat zur Prüfung. Nach Freigabe sind sie öffentlich abrufbar und können als Bild heruntergeladen werden.') +
-    ' Gib einen Spielernamen statt deines vollständigen Namens an und veröffentliche keine fremden personenbezogenen Daten. Profilfotos werden im Browser zugeschnitten und auf dem Server mit Cloudflare Images als neues Bild ohne die ursprünglichen Metadaten erzeugt. Grundlage der freiwilligen Veröffentlichung ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO. Die Prüfung zum Schutz der Community beruht außerdem auf Art. 6 Abs. 1 lit. f DSGVO. Du kannst deine Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen und deinen Beitrag unter „Meine Beiträge“ löschen oder den Betreiber kontaktieren. Vor dem Senden bestätigst du, dass du die Datenschutzhinweise zur Kenntnis genommen hast, und erteilst getrennt deine Einwilligung zur Veröffentlichung. Zeitpunkt und Fassung der Hinweise werden mit dem Beitrag gespeichert und erscheinen nicht öffentlich. Ohne Einwilligung wird kein Beitrag veröffentlicht. Bauen und Bildexport bleiben möglich. Von Dritten gespeicherte Bilder können wir nicht zurückholen.</p><p>Streamer-Freigabecodes werden zur Prüfung als Hash und für die erneute Anzeige im geschützten Adminbereich zusätzlich verschlüsselt gespeichert. Der Entschlüsselungsschlüssel wird aus einem Cloudflare-Secret abgeleitet und steht nicht in der öffentlichen App. Nur der angemeldete Administrator kann die Codes erneut anzeigen und kopieren; die Speicherung dient der Verwaltung, bis der Code ersetzt oder entfernt wird. Sie ermöglichen die Zuordnung zum freigegebenen Streamer-Namen und können vom Betreiber gesperrt werden. Die App erstellt daraus kein Spielerprofil. Öffentliches Veröffentlichen ist ab 18 Jahren vorgesehen. Wir speichern die Bestätigung mit Zeitpunkt im Beitrag, ohne Geburtsdatum oder Ausweiskopie. Du bestätigst zudem deine Nutzungsrechte. Die Angaben sind Selbstauskünfte; sie ersetzen keine Prüfung bei konkreten Zweifeln.</p>' +
+    ' Gib einen Spielernamen statt deines vollständigen Namens an und veröffentliche keine fremden personenbezogenen Daten. Profilfotos werden im Browser zugeschnitten und auf dem Server mit Cloudflare Images als neues Bild ohne die ursprünglichen Metadaten erzeugt. Grundlage der freiwilligen Veröffentlichung ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO. Die Prüfung zum Schutz der Community beruht außerdem auf Art. 6 Abs. 1 lit. f DSGVO. Du kannst deine Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen und deinen Beitrag unter „Meine Beiträge“ löschen oder den Betreiber kontaktieren. Vor dem Senden bestätigst du, dass du die Datenschutzhinweise zur Kenntnis genommen hast, und erteilst getrennt deine Einwilligung zur Veröffentlichung. Zeitpunkt und Fassung der Hinweise werden mit dem Beitrag gespeichert und erscheinen nicht öffentlich. Ohne Einwilligung wird kein Beitrag veröffentlicht. Bauen und Bildexport bleiben möglich. Von Dritten gespeicherte Bilder können wir nicht zurückholen.</p><p>Streamer-Freigabecodes werden zur Prüfung als Hash und für die erneute Anzeige im geschützten Adminbereich zusätzlich verschlüsselt gespeichert. Der Entschlüsselungsschlüssel wird aus einem Cloudflare-Secret abgeleitet und steht nicht in der öffentlichen App. Nur der angemeldete Administrator kann die Codes erneut anzeigen und kopieren; die Speicherung dient der Verwaltung, bis der Code ersetzt oder entfernt wird. Sie ermöglichen die Zuordnung zum freigegebenen Streamer-Namen und können vom Betreiber gesperrt werden. Öffentliches Veröffentlichen ist ab 18 Jahren vorgesehen. Wir speichern die Bestätigung mit Zeitpunkt im Beitrag, ohne Geburtsdatum oder Ausweiskopie. Du bestätigst zudem deine Nutzungsrechte. Die Angaben sind Selbstauskünfte; sie ersetzen keine Prüfung bei konkreten Zweifeln.</p>' +
     '<h3>4. Kommentare und Moderation</h3><p>Bei einem Kommentar speichern wir den optionalen Spielernamen, Text, Loadout-Bezug, Zeitpunkt, Freigabestatus, Nachweis deiner Bestätigung und Einwilligung und einen Hash deines privaten Löschschlüssels. Kommentare bleiben bis zur manuellen Freigabe privat. Für öffentliche Kommentare bestätigst du ebenfalls Volljährigkeit und die Nutzungsregeln. Ohne Namen erscheint „Gast“. Grundlage der Veröffentlichung ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO; Moderation und Missbrauchsschutz beruhen auf Art. 6 Abs. 1 lit. f DSGVO. Du kannst deine Kommentare über „Meine Beiträge“ löschen oder deine Einwilligung über den Betreiberkontakt widerrufen.</p><p>Ein serverseitiger Regelfilter prüft Namen und Text auf hinterlegte Begriffe, Links, mögliche Kontaktangaben, auffällige Schreibweisen und Spam. Bekannte gesperrte Ausdrücke und direkte Links führen zur Ablehnung; andere erkannte Auffälligkeiten zur manuellen Prüfung. Dabei wird keine externe KI genutzt und kein Kommentar an einen KI-Anbieter gesendet. Abgewiesene Texte werden nicht in der App-Datenbank gespeichert. Der Filter kann harmlose Texte anhalten oder problematische Texte übersehen. Öffentliche Inhalte lassen sich melden; der Betreiber kann sie ausblenden oder löschen. Bei einer irrtümlichen Ablehnung oder einer offenen Prüfung kannst du den Betreiber kontaktieren.</p>' +
     '<h3>5. Meldungen problematischer Inhalte</h3>' +
     (c.reportContactMode === 'in-app'
@@ -787,12 +809,13 @@ function privacyMarkup() {
     '<h3>8. Daten auf deinem Gerät</h3><p>LocalStorage enthält nach Nutzung der jeweiligen Funktionen Loadout-Entwürfe, lokal vorbereitete Bilder, Like-Auswahl sowie private Lösch- und Empfangsschlüssel. Neue öffentliche Nachrichten- und Katalogdaten bleiben im Arbeitsspeicher dieses Tabs. Ältere Cache-Daten aus Vorversionen kannst du über „Meine Daten löschen“ entfernen. Für eigene Kommentare wird außerdem eine lokale Kopie mit Status gespeichert. Das ermöglicht dir Speichern, Wiederfinden und Löschen ohne Konto. Technisch notwendige Speicherung für ausdrücklich gewünschte Funktionen erfolgt gemäß § 25 Abs. 2 Nr. 2 TDDDG. Es gibt keine Analyse-Cookies, Werbetracker oder automatisch geladenen Social-Media-Einbettungen. „Meine Daten löschen“ entfernt anhand der vorhandenen Schlüssel und Gerätekennung deine zuordenbaren gespeicherten Beiträge, Kommentare, Meldungen, Likes, Feedback und Protokolleinträge. Anschließend entfernt die Funktion die eUpdate-Daten aus dem Browser. Für Daten aus anderen Browsern nutze den dortigen Speicher oder wende dich an den Betreiber.</p>' +
     '<h3>9. News, externe Links und Unterstützung</h3><p>Der eingerichtete Server prüft offizielle Call-of-Duty-Quellen regelmäßig über den eingerichteten Cloudflare-Cron, sofern die Automatik aktiviert ist. Nutzerkennungen und Profilfotos werden dabei nicht an die Quelle übertragen. Quellen-, Social-Media-, Werbe- und PayPal-Links öffnen externe Seiten erst nach deinem Klick. Dann gelten die Hinweise der jeweiligen Anbieter. Für eine Zahlung ist PayPal zuständig; eUpdate verarbeitet hier keine Zahlungsdaten.</p>' +
     '<h3>Protokoll und Nutzungsbedingungen</h3><p>Beim ausdrücklichen Bestätigen der Nutzungsbedingungen speichern wir deren Fassung und Zeitpunkt auf deinem Gerät. Bei Serververbindung wird die Bestätigung im geschützten Betriebsprotokoll erfasst. Dieses enthält wesentliche Community- und Verwaltungsaktionen mit Zeitpunkt, Vorgangsart, Beitragsbezug, Ergebnis, gegebenenfalls pseudonymer technischer Kennung und den bestätigten Fassungen. Es enthält keine vollständigen IP-Adressen, Passwörter, Freigabecodes, Löschschlüssel oder Kopien gelöschter Beiträge und Fotos. Normales Lesen und jeder einzelne Seitenaufruf werden darin nicht protokolliert. Zweck ist die Nachvollziehbarkeit von Bestätigungen, Moderation und technischen Vorgängen sowie die Bearbeitung zuordenbarer Anfragen; Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse besteht in einem sicheren, nachvollziehbaren Community-Betrieb. Einwilligungsnachweise dienen zusätzlich dem Nachweis nach Art. 7 Abs. 1 DSGVO. Nur der angemeldete Administrator hat Zugriff. Protokolleinträge werden spätestens bei der nächsten Bereinigung nach 180 Tagen gelöscht. Bedingungen werden als Fassungen gespeichert und nach Ablauf dieser Frist entfernt, sofern sie weder aktuell sind noch von verbleibenden Einträgen benötigt werden. Exportierte Kopien sind vom Betreiber entsprechend zu löschen. Du kannst der Verarbeitung aus Gründen deiner besonderen Situation widersprechen. Ohne gespeicherten Löschschlüssel ist eine sichere Zuordnung möglicherweise nicht mehr möglich.</p>' +
+    updatePrivacy +
     '<h3>10. Deine Rechte</h3><p>Du hast unter den gesetzlichen Voraussetzungen Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit sowie Widerspruch gegen Verarbeitung auf Grundlage berechtigter Interessen. Freiwillige Einwilligungen kannst du jederzeit widerrufen, ohne dass die Rechtmäßigkeit der bisherigen Verarbeitung berührt wird. Nutze den oben genannten Kontakt. Zur Zuordnung können Beitragsnummer und Löschschlüssel helfen; übersende keinen Admin-Schlüssel. Du kannst dich bei einer Datenschutzaufsichtsbehörde beschweren, etwa der LDI Nordrhein-Westfalen. Die aktuellen Kontaktdaten findest du auf deren verlinkter Webseite.</p>' +
     '<p><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub-Datenschutz ↗</a><br><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare-Datenschutz ↗</a><br><a href="https://www.cloudflare.com/cloudflare-customer-dpa/" target="_blank" rel="noopener noreferrer">Cloudflare-Auftragsverarbeitung ↗</a><br><a href="https://www.ldi.nrw.de/" target="_blank" rel="noopener noreferrer">LDI NRW ↗</a></p></div>'
   );
 }
 
-const PRIVACY_TEMPLATE_VERSION = '2026-11-29-loadout-likes';
+const PRIVACY_TEMPLATE_VERSION = '2026-12-05-eupdate-23';
 
 function noticeVersion() {
   return siteConfig.privacyNoticeVersion || PRIVACY_TEMPLATE_VERSION;
@@ -1179,7 +1202,7 @@ document.addEventListener('click', (e) => {
   if (n.id === 'refreshOwnStatus') refreshOwnStatus();
   if (n.id === 'buildFromOwn') {
     closeModal();
-    navigate('builder');
+    navigate('checker');
   }
   if (n.dataset.openLocal) {
     const item = localOwnedItem(n.dataset.openLocal);
@@ -1224,21 +1247,28 @@ function applySiteContent() {
   }
   const activeView = document.querySelector('main > .view.active');
   const viewKey = activeView?.id.replace(/^view-/, '');
-  if (Object.hasOwn(SEO_PAGES, viewKey)) {
+  if (viewKey === 'checker') {
+    applyPageSeo(document, 'builder');
+  } else if (Object.hasOwn(SEO_PAGES, viewKey)) {
     if (c.seoPages) applyPageSeo(document, viewKey, c);
   } else if (activeView?.dataset.title) {
     document.title = (c.appName || 'eUpdate') + ' · ' + activeView.dataset.title;
   }
-  if (appLanguage === 'en' && activeView?.dataset.title) {
+  if (appLanguage !== 'de' && activeView?.dataset.title) {
     document.title = (c.appName || 'eUpdate') + ' · ' + activeView.dataset.title;
   }
   if (!communityCopyReady) return;
-  if (c.appName) document.querySelector('.brand > span:last-child').firstChild.textContent = c.appName;
+  const brand = document.querySelector('.topbar .brand');
+  if (c.appName && brand) {
+    brand.querySelector(':scope > span:last-child').firstChild.textContent = c.appName;
+    brand.classList.toggle('has-custom-name', !/^eupdate(?:\s*gaming)?$/i.test(c.appName.trim()));
+  }
   for (const [view, key] of Object.entries({
     feed: 'navRanking',
     builder: 'navBuilder',
     settings: 'navGameSettings',
   })) {
+    if (document.body.classList.contains('eupdate-v2')) continue;
     const button = document.querySelector('.bottom-nav [data-view="' + view + '"]');
     if (!button) continue;
     const configuredLabel = c[key];
@@ -1266,7 +1296,6 @@ function applySiteContent() {
       const n = document.querySelector(selector);
       if (n) n.textContent = key === 'rankingTitle' && c[key] === 'Eure besten Loadouts.' ? 'Ranking' : label(c[key]);
     }
-  applyGameSettingsCopy(c);
   const newsFootnote = document.querySelector('.live-footnote');
   if (newsFootnote)
     newsFootnote.textContent =
@@ -1494,6 +1523,11 @@ function updateSupportHeart(vote = supportVote(), busy = likeBusy.has('support')
   if (button) {
     paintVoteButton(button, vote, busy);
     button.classList.toggle('liked', vote.liked);
+    const action = vote.liked ? text('App-Like entfernen', 'Remove app like', 'Retirar Me gusta', 'Убрать лайк') : label('App liken');
+    const count = vote.likes === null || vote.likes === undefined ? '' : ` · ${displayLikeCount(vote.likes)} ${text('Likes','likes','Me gusta','лайков')}`;
+    button.setAttribute('aria-label', action + count);
+    button.title = action + count;
+    if (vote.likes >= 1000) button.querySelector('.vote-count').textContent = vote.likes.toLocaleString(locale, { notation: 'compact' });
   }
   const modalButton = el('likeApp');
   if (modalButton) {
@@ -1506,24 +1540,33 @@ function updateSupportHeart(vote = supportVote(), busy = likeBusy.has('support')
 
 function openAppGuide() {
   const steps = [
-    ['builder', text('Setup bauen und Aufsätze wählen', 'Build a setup and choose attachments'),
-      text('Wähle unter Bauen dein Setup, den Modus und die Aufsätze. Für ein ganzes Loadout wählst du zusätzlich Perks und Granaten. Mit „Privat speichern“ legst du den Build unter „Meine Loadouts“ ab und kannst ihn später weiterbearbeiten.', 'In Build, choose your setup, mode and attachments. Pick perks and grenades for a full loadout. Select Save privately to keep the build in My loadouts and edit it later.'),
-      text('Zum Baukasten', 'Open builder')],
-    ['feed', text('Im Ranking filtern und speichern', 'Filter and save builds from the ranking'),
-      text('Wähle Primärwaffen, Sekundärwaffen oder ganze Loadouts aus. Filtere nach Waffe, Distanz oder Modus. Tippe auf ein Bild, um die Aufsätze zu sehen. Mit Bild speichern lädst du das gewählte Setup herunter.', 'Browse primary weapons, secondary weapons or full loadouts. Filter by weapon, range or mode. Tap a card image to see the attachments. Select Save image to download that setup.'),
-      text('Zum Ranking', 'Open ranking')],
-    ['settings', text('Spieleinstellungen nachschlagen', 'Look up game settings'),
-      text('Wähle Controller oder Maus und Tastatur. Öffne einen Einstellungsbereich und tippe auf eine Zeile, um ihre Erklärung zu lesen.', 'Choose controller or mouse and keyboard. Open a section and tap a setting to read what it does.'),
+    ['home', text('Aktuelle Empfehlungen und Hinweise finden', 'Find recommendations and alerts'),
+      text('Wähle auf Start deinen Spielmodus und öffne die Meta-Kachel für Empfehlungen, Aufsätze und Quellen. Über die Glocke erreichst du aktuelle Hinweise.', 'Choose your game mode on Home and open the meta tile for recommendations, attachments and sources. Use the bell to check current alerts.'),
+      text('Zur Startseite', 'Open Home')],
+    ['checker', label('Waffencheck'),
+      text('Wähle deine Waffe und die Aufsätze. Die Analyse zeigt passende Varianten mit Begründung und Quellen.', 'Choose your weapon and attachments. See matching alternatives with explanations and sources.', 'Elige el arma y los accesorios. Consulta alternativas con explicaciones y fuentes.', 'Выберите оружие и модули. Анализ покажет подходящие варианты с объяснениями и источниками.'),
+      text('Zum Waffencheck', 'Open Weapon check', 'Abrir el análisis', 'К проверке оружия')],
+    ['comeback', text('Nach einer Spielpause einsteigen', 'Catch up after a break'),
+      text('Gib unter Comeback an, wann du zuletzt gespielt hast. Wähle Modus und Plattform, um passende Änderungen, Events und Hinweise zu sehen.', 'In Comeback, choose when you last played. Select a mode and platform to see relevant changes, events and notices.'),
+      text('Zu Comeback', 'Open Comeback')],
+    ['streamers', text('Creator und Pro-Loadouts entdecken', 'Discover creators and pro loadouts'),
+      text('Öffne unter Streamer ein Creator-Profil für Kanäle und veröffentlichte Loadouts. Recherchierte Pro-Loadouts verlinken ihren Originalbeitrag.', 'Open a creator profile under Streamers to find channels and published loadouts. Researched pro loadouts link to their original posts.'),
+      text('Zu Streamer', 'Open Streamers')],
+    ['studio', text('Eigene Loadouts veröffentlichen', 'Publish your loadouts', 'Publicar tus configuraciones', 'Публикация своих сборок'),
+      text('Melde dich im Streamer-Studio mit deinem Code an. Dort verwaltest du dein Profil und deine Beiträge.', 'Sign in with your code to manage your profile and published builds.', 'Entra con tu código para gestionar tu perfil y tus configuraciones.', 'Войдите с кодом, чтобы управлять профилем и опубликованными сборками.'),
+      text('Zum Streamer-Studio', 'Open Creator studio', 'Abrir el estudio', 'Открыть студию')],
+    ['settings', text('App-Einstellungen', 'App settings'),
+      text('Über das Zahnrad oben wählst du Sprache, Textgröße, Kontrast und Animationen.', 'Use the gear at the top to set language, text size, contrast and motion.', 'Usa el engranaje para ajustar idioma, tamaño de texto, contraste y movimiento.', 'Нажмите на шестерёнку, чтобы настроить язык, текст, контраст и анимацию.'),
       text('Zu den Einstellungen', 'Open settings')],
     ['events', text('News und Patchnotes lesen', 'Read news and patch notes'),
       text('Die neueste passende Meldung steht oben. Über die Filter findest du Meldungen für deinen Modus. Jede Meldung verlinkt ihre offizielle Quelle.', 'The latest matching story appears first. Filter by mode to find relevant stories. Each article links to its official source.'),
       text('Zu den News', 'Open news')],
-    [null, text('Likes und eigene Beiträge', 'Likes and your posts'),
-      text('Mit dem Herz oben likst du eUpdate. Mit einem Herz im Ranking bewertest du ein Loadout. Ein erneuter Tipp nimmt dein Like zurück. Unter Meine Beiträge findest du deine veröffentlichten und gespeicherten Beiträge.', 'Use the heart at the top to like eUpdate. Use a heart in the ranking to like a loadout. Tap again to undo a like. My posts lists the posts you have published and saved.'),
+    [null, text('App-Like und Feedback', 'App likes and feedback', 'Me gusta y comentarios', 'Лайки и отзывы'),
+      text('Oben kannst du eUpdate liken oder Feedback senden. In den App-Einstellungen erreichst du deine bisherigen Beiträge.', 'Like eUpdate or send feedback at the top. Open App settings to manage your existing posts.', 'Pulsa Me gusta o envía comentarios en la cabecera. Consulta tus publicaciones en Ajustes.', 'В шапке можно поставить лайк или отправить отзыв. Ваши публикации доступны в настройках.'),
       ''],
   ];
   const active = currentView();
-  const currentTopic = active === 'attachments' ? 'builder' : active === 'detail' ? 'feed' : active || 'builder';
+  const currentTopic = active === 'detail' ? 'streamers' : active || 'home';
   modal(
     head(label('Anleitung'), text('So nutzt du eUpdate', 'How to use eUpdate')) +
     '<div class="app-guide">' + steps.map(([view, title, text, label]) =>
@@ -2065,7 +2108,7 @@ document.addEventListener('input', (e) => {
 });
 
 const BASE_TERMS =
-  'Nutzungsbedingungen für eUpdate\n\n1. Angebot und Nutzung\neUpdate ist eine unabhängige Community zum Austausch von Call-of-Duty-Loadouts. Ein Benutzerkonto ist nicht erforderlich. Die Rangliste basiert auf Likes und ist keine Garantie für die Leistung eines Loadouts. Es besteht keine offizielle Verbindung zu Activision oder Call of Duty.\n\n2. Öffentliche Inhalte\nÖffentliche Loadouts, Streamer-Beiträge und Kommentare sind ab 18 Jahren vorgesehen. Verwende einen Spielernamen und nur Inhalte, für die du die erforderlichen Rechte besitzt. Ein Profilfoto darf nur dich zeigen. Veröffentliche keine fremden Fotos, kopierten Spielgrafiken, privaten Kontaktdaten oder sonstigen vertraulichen Informationen.\n\n3. Community-Regeln\nBeleidigungen, Bedrohungen, diskriminierende oder strafbare Inhalte, Spam, Identitätstäuschungen, unerlaubte Werbung und die Verletzung fremder Rechte sind untersagt. Likes dürfen nicht manipuliert werden.\n\n4. Veröffentlichung und Löschung\nMit einer Veröffentlichung erlaubst du eUpdate, deinen Beitrag für deren Dauer zu speichern, öffentlich anzuzeigen und als Loadout-Bild zum Download bereitzustellen. Deine Rechte an eigenen Inhalten bleiben erhalten. Eigene Beiträge und Kommentare kannst du unter „Meine Beiträge“ löschen. Bereits von anderen gespeicherte Bilder können wir nicht zurückholen. Private Löschschlüssel bleiben auf deinem Gerät; nach deren Verlust wende dich an den Betreiber.\n\n5. Moderation und Meldungen\nLoadouts werden nach den erforderlichen Bestätigungen und der erfolgreichen Besucherprüfung direkt im Ranking veröffentlicht. Kommentare können je nach Einstellung nach einem automatischen Regelfilter direkt erscheinen oder bis zur manuellen Prüfung zurückgehalten werden. Der Filter kann Fehler machen. Problematische Inhalte kannst du über „Inhalt melden“ oder den Betreiberkontakt melden. Inhalte können nach Prüfung zurückgehalten, ausgeblendet oder gelöscht werden. Begründungen und Bearbeitungsstände sind mit deinem privaten Empfangs- oder Löschschlüssel unter „Meine Beiträge“ beziehungsweise „Meine Meldungen“ abrufbar. Gegen eine Entscheidung kannst du dich über den Betreiberkontakt wenden. Gesetzliche Rechte bleiben unberührt.\n\n6. Datenschutz und Änderungen\nDiese Nutzungsbedingungen sind keine Einwilligung zur Veröffentlichung personenbezogener Daten. Die Datenschutzhinweise erläutern die Verarbeitung. Vor einer Veröffentlichung oder privatem Feedback wird die dafür erforderliche Einwilligung separat abgefragt. Ändern sich die Nutzungsbedingungen, ist vor der weiteren App-Nutzung eine erneute Bestätigung erforderlich. Datenschutz, Impressum, eigene Löschmöglichkeiten und Inhaltsmeldungen bleiben ohne diese Bestätigung erreichbar.';
+  'Nutzungsbedingungen für eUpdate\n\n1. Angebot und Nutzung\neUpdate ist eine unabhängige Community zum Austausch von Call-of-Duty-Loadouts. Ein Benutzerkonto ist nicht erforderlich. Der Waffencheck bewertet spielbezogene Setups anhand der verfügbaren Quellen. Streamer verwalten ihre öffentlichen Beiträge über einen persönlichen Code. Es besteht keine offizielle Verbindung zu Activision oder Call of Duty.\n\n2. Öffentliche Inhalte\nÖffentliche Loadouts, Streamer-Beiträge und Kommentare sind ab 18 Jahren vorgesehen. Verwende einen Spielernamen und nur Inhalte, für die du die erforderlichen Rechte besitzt. Ein Profilfoto darf nur dich zeigen. Veröffentliche keine fremden Fotos, kopierten Spielgrafiken, privaten Kontaktdaten oder sonstigen vertraulichen Informationen.\n\n3. Community-Regeln\nBeleidigungen, Bedrohungen, diskriminierende oder strafbare Inhalte, Spam, Identitätstäuschungen, unerlaubte Werbung und die Verletzung fremder Rechte sind untersagt. Likes dürfen nicht manipuliert werden.\n\n4. Veröffentlichung und Löschung\nMit einer Veröffentlichung erlaubst du eUpdate, deinen Beitrag für deren Dauer zu speichern, öffentlich anzuzeigen und als Loadout-Bild zum Download bereitzustellen. Deine Rechte an eigenen Inhalten bleiben erhalten. Eigene Beiträge und Kommentare kannst du unter „Meine Beiträge“ löschen. Bereits von anderen gespeicherte Bilder können wir nicht zurückholen. Private Löschschlüssel bleiben auf deinem Gerät; nach deren Verlust wende dich an den Betreiber.\n\n5. Moderation und Meldungen\nStreamer-Loadouts werden nach den erforderlichen Bestätigungen und der erfolgreichen Besucherprüfung im öffentlichen Streamerbereich angezeigt. Kommentare können je nach Einstellung nach einem automatischen Regelfilter direkt erscheinen oder bis zur manuellen Prüfung zurückgehalten werden. Der Filter kann Fehler machen. Problematische Inhalte kannst du über „Inhalt melden“ oder den Betreiberkontakt melden. Inhalte können nach Prüfung zurückgehalten, ausgeblendet oder gelöscht werden. Begründungen und Bearbeitungsstände sind mit deinem privaten Empfangs- oder Löschschlüssel unter „Meine Beiträge“ beziehungsweise „Meine Meldungen“ abrufbar. Gegen eine Entscheidung kannst du dich über den Betreiberkontakt wenden. Gesetzliche Rechte bleiben unberührt.\n\n6. Datenschutz und Änderungen\nDiese Nutzungsbedingungen sind keine Einwilligung zur Veröffentlichung personenbezogener Daten. Die Datenschutzhinweise erläutern die Verarbeitung. Vor einer Veröffentlichung oder privatem Feedback wird die dafür erforderliche Einwilligung separat abgefragt. Ändern sich die Nutzungsbedingungen, ist vor der weiteren App-Nutzung eine erneute Bestätigung erforderlich. Datenschutz, Impressum, eigene Löschmöglichkeiten und Inhaltsmeldungen bleiben ohne diese Bestätigung erreichbar.';
 
 const TERMS_KEY = 'eupdate_terms_acceptance_v1';
 
@@ -2217,17 +2260,30 @@ function activateView(view) {
   }
   if (view === 'events') checkLive();
   if (view === 'detail') renderCurrentDetail();
-  if (view === 'settings') showGameSettings();
+  if (view === 'checker') renderQuickCheck();
+  if (view === 'settings') renderAppPreferences();
+  if (view === 'studio') renderCreatorStudio();
   applySiteContent();
-  if (!inAdminBuilder) countPageView(API, view);
+  activateExperience(view);
+  if (!inBuilderFrame && ['settings','events','detail'].includes(view)) countPageView(API, view);
   if (communityLoaded) refreshVisibleCommunity();
 }
 
 function startAdminBuilder() {
   document.body.classList.add('admin-builder-embed');
+  if (inStudioBuilder) {
+    document.body.classList.add('studio-builder-embed');
+    mountAppLanguage();
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== window.parent ||
+          event.data?.channel !== STUDIO_BUILDER_CHANNEL || event.data.type !== 'load') return;
+      const { post } = event.data;
+      if (post && Object.hasOwn(GAME, post.game) && Object.hasOwn(MODE, post.mode)) importLoadout(post);
+    });
+  }
   const publishButton = el('publishLoadout');
   if (publishButton) {
-    publishButton.textContent = 'Weiter zum Speichern →';
+    publishButton.textContent = text('Weiter zum Speichern →', 'Continue to save →', 'Continuar y guardar →', 'Далее к сохранению →');
     publishButton.disabled = true;
   }
   startNavigation(activateView);
@@ -2247,11 +2303,13 @@ function startAdminBuilder() {
 }
 
 function start() {
-  if (inAdminBuilder) {
+  applyAppPreferences();
+  if (inBuilderFrame) {
     startAdminBuilder();
     return;
   }
   mountAppLanguage();
+  mountExperience();
   const reportLink = document.createElement('button');
   reportLink.type = 'button';
   reportLink.dataset.report = 'page';
@@ -2291,7 +2349,8 @@ document.addEventListener('click', (e) => {
     renderTips();
   }
   if (closeDialog !== undefined) closeModal();
-  if (button.id === 'openAppGuide') openAppGuide();
+  if (button.id === 'openAppGuide' || button.hasAttribute('data-app-guide')) openAppGuide();
+  if (button.hasAttribute('data-open-my-posts')) el('ownPosts')?.click();
   if (button.dataset.guideView) {
     closeModal();
     navigate(button.dataset.guideView);
@@ -2348,14 +2407,34 @@ const FEEDBACK_KEY = 'eupdate_private_feedback_receipts';
 
 function feedbackForm() {
   if (!API) {
-    toast('Feedback braucht die Serververbindung.');
+    toast(text('Feedback braucht die Serververbindung.', 'Feedback requires an internet connection.', 'Para enviar comentarios necesitas conexión.', 'Для отправки отзыва нужно подключение к интернету.'));
     return;
   }
   modal(
-    head('Feedback geben', 'Fehlt dir etwas? Oder funktioniert etwas nicht?') +
-      '<div class="feedback-scroll"><form id="feedbackForm" class="form-grid feedback-form"><label class="wide">Worum geht es?<select class="field" name="category"><option value="bug">Fehler melden</option><option value="idea">Idee oder Wunsch</option><option value="other">Sonstiges</option></select></label><label class="wide">Deine Nachricht<textarea class="field" name="text" minlength="5" maxlength="2000" required placeholder="Was können wir besser machen?"></textarea></label><label>Name · optional<input class="field" name="name" maxlength="40" autocomplete="off"></label><label>E-Mail · optional, falls du eine Antwort möchtest<input class="field" name="email" type="email" maxlength="254" autocomplete="email"></label><p class="wide fine-print">Nur der Betreiber sieht dein Feedback. Bitte keine Passwörter oder privaten Daten anderer Personen eingeben. Es wird spätestens nach 90 Tagen gelöscht. Antworten werden nicht automatisch versendet.</p>' +
-      privacyConfirmation() +
-      '<label class="wide consent"><input name="consent" type="checkbox" required><span>Ich stimme der Verarbeitung meines Feedbacks und meiner freiwilligen Kontaktangaben zur Bearbeitung meiner Nachricht zu. Ich kann diese Einwilligung jederzeit widerrufen.</span></label><div class="wide dialog-actions"><button type="submit" class="primary-btn">Feedback senden</button></div><p id="feedbackError" class="wide" role="alert"></p></form></div>',
+    head(text('Feedback senden', 'Send feedback'), text('Was können wir besser machen?', 'What can we improve?', '¿Qué podemos mejorar?', 'Что можно улучшить?')) +
+    `<div class="feedback-scroll"><form id="feedbackForm" class="form-grid feedback-form">
+    <label class="wide">${label('Kategorie')}<select class="field" name="category">
+    <option value="bug">${text('Fehler melden', 'Report a bug', 'Informar de un error', 'Сообщить об ошибке')}</option>
+    <option value="idea">${text('Idee oder Wunsch', 'Idea or request', 'Idea o sugerencia', 'Идея или пожелание')}</option>
+    <option value="other">${text('Sonstiges', 'Other', 'Otro', 'Другое')}</option></select></label>
+    <label class="wide">${text('Deine Nachricht', 'Your message', 'Tu mensaje', 'Ваше сообщение')}
+    <textarea class="field" name="text" minlength="5" maxlength="2000" required></textarea></label>
+    <label>${text('Name · optional', 'Name · optional', 'Nombre · opcional', 'Имя · необязательно')}
+    <input class="field" name="name" maxlength="40" autocomplete="off"></label>
+    <label>${text('E-Mail für eine Antwort · optional', 'Reply email · optional', 'Correo para responder · opcional', 'Почта для ответа · необязательно')}
+    <input class="field" name="email" type="email" maxlength="254" autocomplete="email"></label>
+    <p class="wide fine-print">${text('Nur der Betreiber sieht dein Feedback. Bitte keine fremden Daten oder Passwörter eingeben. Feedback wird spätestens nach 90 Tagen gelöscht.',
+      'Only the operator can see your feedback. Please keep passwords and other people’s data out of your message. Feedback is deleted within 90 days.',
+      'Solo el responsable ve tus comentarios. Evita contraseñas y datos de otras personas. Los comentarios se eliminan en un máximo de 90 días.',
+      'Отзыв видит только владелец сайта. Не указывайте пароли или чужие данные. Отзыв удаляется в течение 90 дней.')}</p>
+    ${privacyConfirmation()}
+    <label class="wide consent"><input name="consent" type="checkbox" required><span>${text(
+      'Ich stimme der Verarbeitung meiner Nachricht und meiner freiwilligen Kontaktdaten zu. Diese Einwilligung kann ich jederzeit widerrufen.',
+      'I consent to my message and optional contact details being processed. I can withdraw this consent at any time.',
+      'Consiento el tratamiento de mi mensaje y mis datos de contacto opcionales. Puedo retirar este consentimiento en cualquier momento.',
+      'Я согласен на обработку сообщения и добровольно указанных контактов. Согласие можно отозвать в любой момент.')}</span></label>
+    <div class="wide dialog-actions"><button type="submit" class="primary-btn">${text('Feedback senden', 'Send feedback')}</button></div>
+    <p id="feedbackError" class="wide" role="alert"></p></form></div>`,
     'feedback',
   );
 }
@@ -2382,7 +2461,7 @@ function myFeedback() {
 }
 
 document.addEventListener('click', async (e) => {
-  if (e.target.closest('#feedbackOpen')) feedbackForm();
+  if (e.target.closest('#feedbackOpen, [data-open-feedback]')) feedbackForm();
   if (e.target.closest('#feedbackMine')) myFeedback();
   const b = e.target.closest('[data-delete-feedback]');
   if (!b) return;
@@ -2482,6 +2561,7 @@ export {
   privacyReceipt,
   publicationRules,
   refresh,
+  reopenTermsAfterError,
   renderTips,
   save,
   serverGet,
@@ -2491,6 +2571,7 @@ export {
   storeCommunity,
   storedParts,
   streamerLikes,
+  termsReceipt,
   toast,
   toggleLike,
   updateChangedPrivacy,

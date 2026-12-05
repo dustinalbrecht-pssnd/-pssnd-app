@@ -39,6 +39,8 @@ import {
   weapon,
 } from './app.js';
 import { navigate } from './navigation.js';
+import { loadIntel, preferredMode } from './eupdate-2-daten.js';
+import { syncExperienceMode } from './eupdate-2.js';
 import {
   apexConflictMessage, attachmentEdit, attachmentLanguage, attachmentLimit, attachmentName, attachmentUnavailable, knownAttachmentIds,
   languageButtons, planAttachmentChange, renderGunsmith, standardCount,
@@ -59,7 +61,8 @@ import { avatar, rankPlace, redrawFeed } from './ranking.js';
 import { loadoutWeaponSeasons, seasonLabel, weaponSeason } from './season.js';
 import { distanceName, distanceOptions, loadoutWeaponProfiles, WEAPON_HINT_LENGTH, weaponProfile } from './waffenprofil.js';
 import { weaponCheck } from './waffencheck.js';
-import { inAdminBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
+import { inBuilderFrame, inStudioBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
+import { useLoadoutForCheck } from './schnellcheck.js';
 import { generatedLoadoutTitle, ownLoadoutTitle } from './loadout-gestaltung.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { chooseWeaponSkin } from './waffenskin-dialog.js';
@@ -81,6 +84,7 @@ function setGame(game) {
 function setMode(mode) {
   if (!MODE[mode]) return;
   state.mode = mode;
+  if (!inBuilderFrame) syncExperienceMode();
   save();
   renderBuilder();
 }
@@ -256,6 +260,7 @@ function renderPartRows(parts) {
 }
 
 function importLoadout(x, selectedId) {
+  if (!inBuilderFrame) return useLoadoutForCheck(x, selectedId);
   state.game = x.game;
   state.mode = x.mode;
   const b = build();
@@ -288,7 +293,7 @@ function importLoadout(x, selectedId) {
   save();
   renderBuilder();
   navigate('builder');
-  toast(text('Setup übernommen ✓', 'Setup copied ✓'));
+  if (!inStudioBuilder) toast(text('Setup übernommen ✓', 'Setup copied ✓'));
 }
 
 function payload() {
@@ -442,7 +447,7 @@ function openSkinPicker(slot) {
 
 let currentWeaponCheck;
 
-function renderWeaponCheck({ panel, target, slot, source }) {
+function renderWeaponCheck({ panel, target, slot, source, intel }) {
   const w = weapon(slot);
   if (panel !== el('weaponCheckResult') || el('modal').hidden || w?.id !== target.weaponId ||
       state.game !== target.game || state.mode !== target.mode || weaponProfile(build(), w.id).distance !== target.distance) return;
@@ -462,57 +467,96 @@ function renderWeaponCheck({ panel, target, slot, source }) {
         standardCount(selected) > (entry.mode === 'dmz' && entry.dmzLoot ? 8 : 5) || apexConflictMessage(selected)) return [];
     return selected;
   };
-  const result = weaponCheck(source, target, current.map(part => normalize(part) || part),
-    resolveParts, part => Boolean(planAttachmentChange(current, part).parts));
-  const context = MODE[target.mode] + ' · ' + seasonLabel(target.season) + ' · ' + distanceName(target.distance, appLanguage);
-  if (!result.count) {
-    panel.innerHTML = '<p class="weapon-check-context">' + html(context) + '</p><p>' + text('Für diese Waffe und Einsatzdistanz fehlen noch vergleichbare veröffentlichte Builds.', 'There are no comparable published builds for this weapon and range yet.') + '</p>';
-    return;
+  const canEquip = part => Boolean(planAttachmentChange(current, part).parts);
+  const community = target.distance && Number.isSafeInteger(target.season) && target.season >= 0
+    ? weaponCheck(source, target, current.map(part => normalize(part) || part), resolveParts, canEquip)
+    : { count: 0, suggestions: [] };
+  const snapshot = intel?.snapshot;
+  const matches = snapshot && !snapshot.stale ? snapshot.recommendations.filter(item => item.build.weaponId === w.id) : [];
+  const recommendation = target.distance
+    ? matches.find(item => item.distance === target.distance) || matches.find(item => item.distance === 'allround') ||
+      matches.find(item => !item.distance)
+    : matches[0];
+  const prior = new Set(current.map(part => normalize(part)?.id).filter(Boolean));
+  const metaSuggestions = (recommendation?.build.attachments?.[w.id] || []).map(normalize)
+    .filter(part => part && !prior.has(part.id) && canEquip(part))
+    .map(part => ({ part, reason: text('Dieser Aufsatz gehört zur aktuellen, mit Quellen belegten Meta-Kombination für diese Waffe.',
+      'This attachment is part of the current sourced meta build for this weapon.'), type: 'eUpdate AI' }));
+  for (const alternate of recommendation?.alternatives || []) {
+    const part = normalize(alternate.part);
+    if (part && !prior.has(part.id) && canEquip(part) && !metaSuggestions.some(item => item.part.id === part.id)) {
+      metaSuggestions.push({ part, reason: alternate.reason?.[appLanguage] || alternate.reason?.de, type: 'eUpdate AI', source: alternate.source });
+    }
   }
-  const tips = result.suggestions.map(({ part, count, current, currentCount }) => {
-    const label = CAT.find(([key]) => key === part.slot)?.[1] || 'Aufsatz';
-    const suggested = attachmentName(part);
-    const reason = result.count === 1 ? 'Ein passender Community-Build nutzt diese Option.' :
-      count > currentCount ? 'Spieler wählen diesen Aufsatz bei vergleichbaren Builds häufiger.' :
-      'Diese Alternative erhält bei vergleichbaren Builds besonders viel Zuspruch.';
-    const title = 'Probier ' + suggested + '.';
-    const slot = current ? label + ' · Ersetzt ' + attachmentName(current) : label;
-    return '<article class="weapon-check-tip"><div><small>' + html(slot) + '</small><h3>' + html(title) +
-      '</h3><p>' + html(reason) + '</p></div><button type="button" class="ghost-btn" data-apply-check-part="' +
-      html(part.id) + '">' + text('Aufsatz übernehmen', 'Equip attachment') + '</button></article>';
-  });
-  const combo = result.combination.count > 1
-    ? '<p class="fine-print">Die am stärksten unterstützte Kombination wird in ' + result.combination.count + ' dieser Builds gespielt.</p>' : '';
-  currentWeaponCheck.suggestions = result.suggestions;
-  panel.innerHTML = '<p class="weapon-check-context">' + html(context) + '</p><p class="fine-print">' +
-    (result.count === 1 ? 'Ein veröffentlichter Build passt zu deiner Auswahl.' : result.count + ' veröffentlichte Builds passen zu deiner Auswahl.') +
-    '</p>' + combo +
-    (tips.length ? tips.join('') : '<p>Für dein aktuelles Setup ergibt sich aus dieser Auswahl kein sinnvoller Aufsatzwechsel.</p>');
+  const covered = new Set([...prior, ...metaSuggestions.map(item => item.part.id)]);
+  const proSuggestions = [];
+  if (snapshot && !snapshot.stale) {
+    for (const entry of snapshot.pro || []) {
+      if (entry.olderThanPatch || entry.build.weaponId !== w.id) continue;
+      for (const part of resolveParts(entry.build.attachments?.[w.id], entry.build)) {
+        if (covered.has(part.id) || !canEquip(part)) continue;
+        covered.add(part.id);
+        proSuggestions.push({
+          part, source: entry.source, type: text('Recherchiertes Pro-Loadout', 'Researched pro loadout'),
+          reason: text(`${entry.name} verwendet diesen Aufsatz in einem veröffentlichten Setup für deinen Spielmodus.`,
+            `${entry.name} uses this attachment in a published setup for your game mode.`),
+        });
+        if (proSuggestions.length === 2) break;
+      }
+      if (proSuggestions.length === 2) break;
+    }
+  }
+  const suggestions = [...metaSuggestions, ...proSuggestions, ...community.suggestions.filter(item => !covered.has(item.part.id))
+    .map(({ part, count, currentCount }) => ({
+      part, type: 'Community', reason: count > currentCount
+        ? text('Diese Variante wird in den passenden Community-Builds häufiger gewählt.', 'This option is more common in matching community builds.')
+        : text('Dieser Aufsatz kommt in passenden Community-Builds vor.', 'This attachment appears in matching community builds.'),
+    }))];
+  const cite = source => source?.url?.startsWith('https://') ?
+    `<a class="v2-source" href="${html(source.url)}" target="_blank" rel="noopener noreferrer">${html(source.title)} ↗</a>` : '';
+  const context = [MODE[target.mode], Number.isSafeInteger(target.season) ? seasonLabel(target.season) : '',
+    distanceName(target.distance, appLanguage)].filter(Boolean).join(' · ');
+  const summary = recommendation
+    ? `<p>${html(recommendation.summary?.[appLanguage] || recommendation.summary?.de)}</p>
+        <p class="fine-print">${html([
+          distanceName(recommendation.distance, appLanguage),
+          text('Recherchiert', 'Researched') + ' ' + new Date(snapshot.researchedAt).toLocaleString(appLanguage),
+        ].filter(Boolean).join(' · '))}</p>
+        <div class="v2-social">${recommendation.sources.map(cite).join('')}</div>`
+    : `<p>${target.distance ? text('Für diese Waffe und Distanz liegt noch keine aktuelle Meta-Empfehlung vor.',
+      'There is no current meta recommendation for this weapon and range yet.') :
+      text('Für diese Waffe liegt noch keine aktuelle Meta-Analyse vor.', 'There is no current meta analysis for this weapon yet.')}</p>`;
+  currentWeaponCheck.suggestions = suggestions;
+  panel.innerHTML = `<p class="weapon-check-context">${html(context)}</p>${summary}
+    <p class="fine-print">${target.distance ? text('Passende Community-Builds', 'Matching community builds') + ' · ' + community.count :
+      text('Wähle die Einsatzdistanz am Setup, um passende Community-Builds einzubeziehen.', 'Select the effective range to include matching community builds.')}</p>
+    ${suggestions.map(({ part, reason, type, source }) => `<article class="weapon-check-tip">
+      <div><small>${type}</small><h3>${html(attachmentName(part))}</h3><p>${html(reason)}</p>${cite(source)}</div>
+      <button type="button" class="ghost-btn" data-apply-check-part="${html(part.id)}">${text('Aufsatz übernehmen','Equip attachment')}</button>
+    </article>`).join('')}
+    ${suggestions.length ? '' : `<p>${text('Aktuell gibt es für dein Setup keinen belegten Aufsatzwechsel.', 'There is no supported attachment change for this setup right now.')}</p>`}`;
 }
 
 async function openWeaponCheck(slot) {
   const w = weapon(slot);
   if (!availableInMode(w, state.mode)) return;
   const distance = weaponProfile(build(), w.id).distance;
-  if (!distance) {
-    toast(text('Wähle zuerst die Einsatzdistanz der Waffe.', 'Choose the effective range first.'));
-    document.querySelector('[data-weapon-distance="' + slot + '"]')?.focus();
-    return;
-  }
   modal(head(label('Waffencheck'), weaponNames(w)[attachmentLanguage]) + '<div id="weaponCheckResult" aria-live="polite"><p>' + text('Passende Builds werden verglichen …', 'Comparing matching builds …') + '</p></div>');
   const panel = el('weaponCheckResult');
   const target = { game: state.game, mode: state.mode, weaponId: w.id, distance };
   currentWeaponCheck = null;
   try {
-    const [config, published] = await Promise.all([serverGet('/api/config'), serverGet('/api/sets')]);
+    const preferred = preferredMode(state.mode);
+    const mode = state.mode === 'wz' && preferred === 'resurgence' ? preferred : state.mode;
+    const [intel, config, published] = await Promise.all([
+      loadIntel(mode),
+      distance ? serverGet('/api/config').catch(() => null) : null,
+      distance ? serverGet('/api/sets').catch(() => null) : null,
+    ]);
     if (panel !== el('weaponCheckResult') || el('modal').hidden) return;
-    if (!Number.isSafeInteger(config.weaponCheckSeason) || config.weaponCheckSeason < 0) {
-      panel.textContent = text('Die aktive Season für den Waffencheck wird im Adminbereich festgelegt.', 'The administrator sets the active season for weapon checks.');
-      return;
-    }
-    target.season = config.weaponCheckSeason;
-    const source = [...published.sets, ...published.creators];
-    currentWeaponCheck = { panel, target, slot, source };
+    target.season = config?.weaponCheckSeason;
+    const source = [...(published?.sets || []), ...(published?.creators || [])];
+    currentWeaponCheck = { panel, target, slot, source, intel };
     renderWeaponCheck(currentWeaponCheck);
   } catch {
     if (panel === el('weaponCheckResult')) panel.textContent = text('Der Vergleich ist gerade nicht erreichbar. Versuche es gleich noch einmal.', 'The comparison is unavailable. Try again in a moment.');
@@ -717,7 +761,7 @@ function publish() {
   for (const field of document.querySelectorAll('#weaponSlots [data-build-weapon]:not([hidden]) [data-weapon-season]')) {
     if (!field.reportValidity()) return;
   }
-  if (inAdminBuilder) {
+  if (inBuilderFrame) {
     if (!validateDraft()) return;
     const draft = payload();
     if (draft.primary === draft.secondary) {
@@ -979,4 +1023,4 @@ document.addEventListener('input', (e) => {
   save();
 });
 
-export { addPart, importLoadout, payload, postLoadout, publish, renderBuilder, renderPartRows, renderPicker, saveParts, validateDraft };
+export { addPart, importLoadout, payload, postLoadout, publish, renderBuilder, renderPartRows, renderPicker, saveParts, setMode, validateDraft };

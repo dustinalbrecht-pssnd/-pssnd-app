@@ -1,4 +1,6 @@
 import { skinDefinition } from './waffenskin-katalog.js';
+import { isStudioWeaponImage } from './waffen-premium.js';
+import { studioEmblem, studioFinish } from './waffen-studio.js';
 
 const atlasUrl = new URL('./bilder/skin-materialien.webp', import.meta.url).href;
 const materials = {
@@ -582,7 +584,9 @@ async function surface(source, resolution) {
   const original = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
   const bounds = opaqueBounds(original.data, original.width, original.height);
   if (!bounds) return null;
-  if (bounds.width === original.width && bounds.height === original.height) return { pixels: original, bounds };
+  if (isStudioWeaponImage(source) || (bounds.width === original.width && bounds.height === original.height)) {
+    return { pixels: original, bounds };
+  }
 
   // Crop only the transparent margin. Read outside the source for even padding
   // when the original artwork reaches an edge of the image.
@@ -705,18 +709,22 @@ function paintSkin(ctx, pixels, bounds, skin, atlas) {
 async function paintWeapon(source, skin, resolution) {
   const [frame, atlas] = await Promise.all([
     cached(sourceCache, resolution + '\n' + source, 16, () => surface(source, resolution)),
-    skin ? materialAtlas() : null,
+    skin && !skin.studio ? materialAtlas() : null,
   ]);
   if (!frame) return source;
   const { pixels, bounds } = frame;
   const ctx = canvas(pixels.width, pixels.height).getContext('2d', { willReadFrequently: true });
-  ctx.putImageData(skin ? paintSkin(ctx, pixels, bounds, skin, atlas) : pixels, 0, 0);
-  return ctx.canvas.toDataURL('image/webp', .97);
+  const finished = skin?.studio ? studioFinish(pixels, bounds, skin) :
+    skin ? paintSkin(ctx, pixels, bounds, skin, atlas) : pixels;
+  ctx.putImageData(finished, 0, 0);
+  if (skin?.studio || skin?.brand) await studioEmblem(ctx, finished, bounds, skin);
+  return ctx.canvas.toDataURL('image/webp', .93);
 }
 
 export function skinnedImageSource(source, id, resolution = WEAPON_RESOLUTION) {
   if (!source) return Promise.resolve(source);
   const skin = skinDefinition(id);
+  if (!skin && isStudioWeaponImage(source)) return Promise.resolve(source);
   const key = (skin?.id || '') + '\n' + resolution + '\n' + source;
   return cached(renderCache, key, 72, () => paintWeapon(source, skin, resolution).catch(() => source));
 }
@@ -729,6 +737,10 @@ function renderSurface(node, resolution) {
     const source = node.getAttribute('src');
     if (!source || rendered.has(node)) return;
     rendered.set(node, source);
+    if (!node.dataset.weaponSkin && isStudioWeaponImage(source)) {
+      node.dataset.skinRendered = '';
+      return;
+    }
     skinnedImageSource(source, node.dataset.weaponSkin, resolution).then((result) => {
       if (result !== source && node.isConnected && node.getAttribute('src') === source) {
         node.src = result;

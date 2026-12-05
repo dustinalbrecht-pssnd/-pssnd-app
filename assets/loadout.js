@@ -1,7 +1,7 @@
 import { currentParam, currentView } from './navigation.js';
 import { API, communityLoaded, el, html } from './app.js';
 import { BY } from './katalog.js';
-import { badge, findRankLoadout, rankPlace } from './ranking.js';
+import { badge, findRankLoadout } from './ranking.js';
 import { postAuthor } from './creator.js';
 import { attachmentLanguage, languageButtons } from './aufsaetze.js';
 import { loadoutDisplayTitle, loadoutWeapons } from './loadout-gestaltung.js';
@@ -16,12 +16,11 @@ function renderCurrentDetail() {
   const streamer = currentParam('kind') === 'creators',
     kind = streamer ? 'creators' : 'sets',
     x = findRankLoadout(id, kind);
-  const back = el('view-detail').querySelector('.back-link[data-view="feed"]');
+  const back = el('view-detail').querySelector('.back-link');
   if (back) {
-    const audience = el('feedAudience');
-    const onlyStreamers = audience ? audience.checked : streamer;
-    back.dataset.streamerView = onlyStreamers ? '1' : '';
-    back.setAttribute('href', 'ranking/' + (onlyStreamers ? '?streamer=1' : ''));
+    back.dataset.view = streamer ? 'streamers' : 'checker';
+    back.setAttribute('href', streamer ? 'Streamer/' : 'Bauen/');
+    back.textContent = '← ' + text('Zurück', 'Back');
   }
   if (!x) {
     content.innerHTML =
@@ -36,10 +35,9 @@ function renderCurrentDetail() {
   const requested = currentParam('weapon');
   const selected = full ? (requested === x.primary || requested === x.secondary ? BY[requested] : undefined) : primary || secondary;
   const title = loadoutDisplayTitle(x, selected?.id, attachmentLanguage);
-  const place = rankPlace(x.id, kind, selected?.id);
   const weapons = loadoutWeapons(x, selected?.id);
   const cards = loadoutWeaponCards(x, weapons, {
-    kind, weaponId: selected?.id, copyLabel: text('Im Baukasten öffnen →', 'Open in builder →'), showPartUnlocks: true,
+    kind, weaponId: selected?.id, copyLabel: text('Im Waffencheck öffnen', 'Open in Weapon check', 'Abrir en el análisis', 'Открыть в проверке'), showPartUnlocks: true,
   });
   const fullButton = ' data-detail="' + x.id + '" data-detail-kind="' + kind + '"';
   content.innerHTML =
@@ -49,9 +47,7 @@ function renderCurrentDetail() {
     badge(x) +
     '</span><h1>' +
     html(title) +
-    '</h1>' + postAuthor(x, streamer) + '</div><div class="detail-place"><b>' +
-    (place ? '#' + place : '—') +
-    '</b><small>' + text('PLATZIERUNG', 'RANK') + '</small></div></div>' +
+    '</h1>' + postAuthor(x, streamer) + '</div></div>' +
     (selected && full ? '<div class="detail-actions"><button class="ghost-btn"' + fullButton +
       '>' + text('Ganzes Loadout anzeigen →', 'View full loadout →') + '</button></div>' : '') +
     cards +

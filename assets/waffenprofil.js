@@ -6,9 +6,12 @@ export const WEAPON_DISTANCES = {
 };
 
 const ENGLISH_DISTANCES = { short: 'Short range', mid: 'Medium range', long: 'Long range', allround: 'All-round' };
+const SPANISH_DISTANCES = { short: 'Corta distancia', mid: 'Media distancia', long: 'Larga distancia', allround: 'Versátil' };
+const RUSSIAN_DISTANCES = { short: 'Ближняя дистанция', mid: 'Средняя дистанция', long: 'Дальняя дистанция', allround: 'Универсальная' };
+const distances = { de: WEAPON_DISTANCES, en: ENGLISH_DISTANCES, es: SPANISH_DISTANCES, ru: RUSSIAN_DISTANCES };
 
 export function distanceName(distance, language = 'de') {
-  return (language === 'en' ? ENGLISH_DISTANCES : WEAPON_DISTANCES)[distance];
+  return (distances[language] || WEAPON_DISTANCES)[distance];
 }
 
 export const WEAPON_HINT_LENGTH = 100;

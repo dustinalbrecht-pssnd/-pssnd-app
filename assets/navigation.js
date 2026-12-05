@@ -1,15 +1,24 @@
-import { ADMIN_BUILDER_PARAM, inAdminBuilder } from './admin-baukasten-kontext.js';
-import { localizeStatic } from './app-sprache.js';
+import { ADMIN_BUILDER_PARAM, STUDIO_BUILDER_PARAM, inAdminBuilder, inBuilderFrame, inStudioBuilder } from './admin-baukasten-kontext.js';
+import { LANGUAGES, localizeStatic } from './app-sprache.js';
+import { reducedMotion } from './app-einstellungen.js';
 
 const routes = {
-  feed: 'ranking',
-  builder: 'Bauen',
+  home: '',
+  meta: 'Meta',
+  comeback: 'Comeback',
+  streamers: 'Streamer',
+  streamer: 'Profil',
+  updates: 'Aktuell',
+  checker: 'Bauen',
+  builder: 'Baukasten',
+  studio: 'Studio',
   attachments: 'Aufsaetze',
   settings: 'Einstellungen',
   events: 'News',
   detail: 'Loadout',
 };
-const menuViews = { attachments: 'builder', detail: 'feed' };
+const menuViews = { attachments: 'checker', detail: 'checker', meta: 'checker',
+  settings: 'home', events: 'home', updates: 'home', streamer: 'streamers', studio: 'streamers' };
 const siteRoot = new URL('../', import.meta.url);
 const pendingViews = new Map();
 let activeView;
@@ -21,14 +30,15 @@ function urlFor(view, params = {}) {
   const url = new URL(routes[view], siteRoot);
   url.search = new URLSearchParams(params);
   const language = new URLSearchParams(location.search).get('lang');
-  if (!inAdminBuilder && ['de', 'en'].includes(language)) url.searchParams.set('lang', language);
+  if (!inAdminBuilder && Object.hasOwn(LANGUAGES, language)) url.searchParams.set('lang', language);
   if (inAdminBuilder) url.searchParams.set(ADMIN_BUILDER_PARAM, '1');
+  if (inStudioBuilder) url.searchParams.set(STUDIO_BUILDER_PARAM, '1');
   return url;
 }
 
 function pageURL(url) {
   const fullPage = new URL(url);
-  fullPage.pathname += '/';
+  if (!fullPage.pathname.endsWith('/')) fullPage.pathname += '/';
   return fullPage;
 }
 
@@ -57,7 +67,8 @@ function loadView(view) {
 }
 
 function updateMenu(view) {
-  const selectedView = menuViews[view] ?? view;
+  const streamer = view === 'detail' && activeURL?.searchParams.get('kind') === 'creators';
+  const selectedView = streamer ? 'streamers' : menuViews[view] ?? view;
   for (const link of document.querySelectorAll('.bottom-nav [data-view]')) {
     const selected = link.dataset.view === selectedView;
     link.classList.toggle('active', selected);
@@ -82,8 +93,11 @@ export function replaceViewParam(name, value) {
 }
 
 export async function navigate(view, { params, replace = false, fromHistory = false } = {}) {
+  if (view === 'feed') view = new URLSearchParams(params).get('streamer') === '1' ? 'streamers' : 'checker';
+  if (!inBuilderFrame && view === 'attachments') view = 'checker';
+  if (!inBuilderFrame && view === 'builder') view = 'studio';
   if (!Object.hasOwn(routes, view)) return false;
-  if (inAdminBuilder && view !== 'builder' && view !== 'attachments') return false;
+  if (inBuilderFrame && view !== 'builder' && view !== 'attachments') return false;
 
   const request = ++navigationNumber;
   const url = urlFor(view, params);
@@ -100,16 +114,16 @@ export async function navigate(view, { params, replace = false, fromHistory = fa
   for (const section of document.querySelectorAll('main > .view')) {
     section.classList.toggle('active', section.id === 'view-' + view);
   }
-  updateMenu(view);
   activeView = view;
   activeURL = url;
+  updateMenu(view);
 
   if (!fromHistory && location.href !== url.href) {
     if (replace) history.replaceState(null, '', url);
     else history.pushState(null, '', url);
   }
   onActivate(view);
-  if (!fromHistory && !replace) window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (!fromHistory && !replace) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'instant' : 'smooth' });
   return true;
 }
 
@@ -129,11 +143,14 @@ export function startNavigation(activate) {
     )
       return;
     event.preventDefault();
-    navigate(control.dataset.view, { params: control.dataset.streamerView === '1' ? { streamer: '1' } : undefined });
+    const link = control.getAttribute('href');
+    const params = link ? new URL(link, document.baseURI).searchParams : new URLSearchParams();
+    if (control.dataset.streamerView === '1') params.set('streamer', '1');
+    navigate(control.dataset.view, { params });
   });
 
   window.addEventListener('popstate', () => {
-    const path = location.pathname.replace(/\/index\.html$|\/$/, '');
+    const path = location.pathname.replace(/\/index\.html$|\/$/, '') || '/';
     const view = Object.keys(routes).find((name) => urlFor(name).pathname === path);
     if (view) navigate(view, { params: new URLSearchParams(location.search), fromHistory: true });
   });
@@ -141,12 +158,11 @@ export function startNavigation(activate) {
   const page = document.querySelector('main > .view.active').id.slice(5);
   const oldHash = location.hash.slice(1);
   const legacyView =
-    oldHash === 'detail' && !new URLSearchParams(location.search).has('id') ? 'feed' : oldHash;
+    oldHash === 'feed' || oldHash === 'builder' || oldHash === 'detail' && !new URLSearchParams(location.search).has('id') ? 'checker' : oldHash;
   const params = new URLSearchParams(location.search);
   params.delete('quelle');
   if (['creators', 'creator', 'streamer'].includes(legacyView) || page === 'creators') {
-    params.set('streamer', '1');
-    navigate('feed', { params, replace: true });
+    navigate('streamers', { params, replace: true });
     return;
   }
   const view = Object.hasOwn(routes, legacyView) ? legacyView : page;

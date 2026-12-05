@@ -3,6 +3,8 @@ import { API, html } from './app.js';
 import { renderBuilder, renderPicker } from './bauen.js';
 import { renderGunsmith } from './aufsaetze.js';
 import { skinDefinition } from './waffenskin-katalog.js';
+import { isStudioWeaponImage, studioWeaponImage } from './waffen-premium.js';
+import { STUDIO_FORMAT } from './waffen-studio.js';
 
 const BO7 = [];
 
@@ -220,6 +222,7 @@ const WM = [
 ];
 
 const BY = Object.fromEntries(WM.map((w) => [w.id, w]));
+const BUNDLED_WEAPON_IMAGES = new Map(WM.map(({ id, img }) => [id, img]));
 
 const VERIFIED = {
   'mw4-m4': [
@@ -8206,17 +8209,19 @@ function conceptArt(w) {
   return '';
 }
 
-function art(w, skinId = '') {
+function art(w, skinId = '', { priority = false } = {}) {
   if (!w) return '';
   const skin = skinDefinition(skinId);
   const picture = skinArtSource(w);
   const description = [w.name, skin?.name].filter(Boolean).join(' · ');
+  const dimensions = isStudioWeaponImage(picture) ? ` width="${STUDIO_FORMAT.width}" height="${STUDIO_FORMAT.height}"` : '';
   return '<img src="' + html(picture) + '" data-weapon-skin="' + (skin?.id || '') +
-    '" alt="Eigene Konzeptgrafik ' + html(description) + '" loading="lazy" decoding="async">';
+    '" alt="' + html(description) + '"' + dimensions +
+    (priority ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">';
 }
 
 function skinArtSource(w) {
-  return conceptArt(w) || w.img ||
+  return studioWeaponImage(w.id, w.img, BUNDLED_WEAPON_IMAGES.get(w.id)) || conceptArt(w) || w.img ||
     'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgArt(w).replace(/ aria-label="[^"]*"/g, ''));
 }
 

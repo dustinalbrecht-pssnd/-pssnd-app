@@ -14,9 +14,9 @@ import { cardFoilSource, skinnedImageSource } from './waffenskin-renderer.js';
 import { attachmentRows, loadoutEquipment, loadoutParts } from './sammelkarten.js';
 import { label, text } from './app-sprache.js';
 
-const GOLD = '#f6d906';
-const VIOLET = '#8b3dff';
-const INK = '#121212';
+const GOLD = '#ffcc00';
+const VIOLET = '#a020f0';
+const INK = '#09090d';
 const DISPLAY = 'italic 800 ';
 const DISPLAY_FONT = 'px "Barlow Condensed", Arial, sans-serif';
 const EXPORT_WIDTH = 1080;
@@ -526,4 +526,12 @@ document.addEventListener('click', (e) => {
   if (button.id === 'saveAllThreePages') saveAllThreePages();
 });
 
-export { downloadRank, exportPng, image };
+async function downloadSnapshot(item) {
+  try {
+    await exportLoadoutImages(item, true);
+  } catch {
+    toast(text('Das Bild konnte gerade nicht gespeichert werden.', 'The image could not be saved right now.'));
+  }
+}
+
+export { downloadRank, downloadSnapshot, exportPng, image };
