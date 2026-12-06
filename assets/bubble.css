@@ -1329,6 +1329,10 @@ html[data-app-theme="light"] .eupdate-v2 :is(.v2-info-options,.v2-creator-option
 .v2-news-status { margin-inline-start: 10px; text-decoration: none; }
 .v2-community-trend dl { display: flex; flex-wrap: wrap; gap: 12px 25px; margin: 10px 0 0; }
 .v2-community-trend dd { margin: 0; color: #ffe089; font-size: 1.7rem; font-weight: 850; }
+.v2-community-trend h3 { margin-top: 17px; }
+.v2-community-weapons { list-style: none; padding: 0; margin: 7px 0 0; }
+.v2-community-weapons li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; padding: 7px 0; border-top: 1px solid #554b655e; }
+.v2-community-weapons :is(time,span) { color: #fff0a6; font-size: .9rem; }
 @media (min-width: 760px) {
   .v2-meta-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

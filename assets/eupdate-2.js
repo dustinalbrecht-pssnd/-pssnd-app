@@ -14,6 +14,7 @@ import { weaponSkin } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 import { WEAPON_DISTANCES, distanceName } from './waffenprofil.js';
 import { metaBuildForCheck, metaCatalogWeapon, metaPartText } from './meta-build.js';
+import { checkLive } from './news.js';
 
 import { arrow, ico, modeChooser, modeTitle, navigationArt, operator, pageHero, sprite } from './bubble-elements.js';
 const ACTIVISION_STATUS = 'https://support.activision.com/onlineservices';
@@ -128,12 +129,13 @@ const metaRanges = {
 };
 const distanceLabel = item => Object.hasOwn(WEAPON_DISTANCES, item?.distance) ? distanceName(item.distance, appLanguage) : '';
 function recommendedPair(data) {
-  if (data?.snapshot?.stale || data?.modeStatus?.state === 'upcoming' || !data?.snapshot) return {};
-  return data.snapshot.picks || {};
+  if (data?.modeStatus?.state === 'upcoming' || !data?.snapshot) return {};
+  return Object.fromEntries(Object.entries(data.snapshot.picks || {}).filter(([, item]) => item && !item.stale));
 }
 const isUpcoming = data => mode === 'ranked' && data?.modeStatus?.state !== 'active';
 const rankedLabel = () => t('Ranked startet mit Season 2', 'Ranked starts with Season 2', 'Ranked empieza en la temporada 2', 'Рейтинговые игры начнутся во втором сезоне');
 const metaOrigin = item => {
+  if (item.reviewed && item.origin === 'editorial') return t('Redaktionell freigegeben', 'Editorial pick', 'Selección editorial', 'Выбор редакции');
   if (item.origin !== 'editorial') return 'eUpdate AI';
   return item.rangeConfirmed ? t('Quellenvergleich', 'Source comparison', 'Comparación de fuentes', 'Сравнение источников') :
     t('Veröffentlichtes Setup', 'Published build', 'Configuración publicada', 'Опубликованная сборка');
@@ -268,8 +270,10 @@ function metaDetail(item, snapshot) {
     <h1>${html(metaTitle(item.build))}</h1>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}</div>
     ${metaArt(item.build, 'v2-detail-weapon')}
   </div>
-  ${item.stale || snapshot.stale ? textPanel(t('Ältere Analyse', 'Older analysis'), t('Seit der Analyse kann sich das Spiel geändert haben.', 'The game may have changed since this analysis.')) : ''}
-  <p class="v2-evidence-line">${t('Stand', 'As of')} ${html(jobTime(item.checkedAt || snapshot.researchedAt))} · ${sourceLink((item.versionSource || snapshot.versionSource)?.url, item.version || snapshot.version)}</p>
+  <p class="v2-evidence-line">${metaOrigin(item)} · ${t('Stand', 'As of')} ${html(jobTime(item.checkedAt || snapshot.researchedAt))} · ${sourceLink((item.versionSource || snapshot.versionSource)?.url, item.version || snapshot.version)}</p>
+  ${item.rangePublishers === 1 && !item.reviewed ? `<p class="v2-evidence-line">${t('Die Empfehlung für diese Distanz stützt sich auf eine aktuelle Quelle.',
+    'One current source supports this recommendation for the selected range.', 'Una fuente reciente respalda esta recomendación para la distancia elegida.',
+    'Рекомендация для этой дистанции основана на одном актуальном источнике.')}</p>` : ''}
   ${rowActions(
     metaBuildForCheck(item) ? `<button class="v2-action solid" type="button" data-intel-import="${action}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button>` : '',
     `<button class="v2-action" type="button" data-intel-download="${action}">${t('Komplettes Loadout als PNG', 'Download full loadout as PNG', 'Descargar configuración completa en PNG', 'Скачать всю сборку в PNG')}</button>`
@@ -367,10 +371,31 @@ function steamPanel(steam) {
 
 function communityPanel(stats) {
   if (!stats || !Number.isSafeInteger(stats.recent) || !Number.isSafeInteger(stats.previous)) return '';
+  const name = key => weaponTitle(key) || key.replace(/^(?:mw4|bo7)-/, '').replaceAll('-', ' ').toUpperCase();
+  const trends = stats.trends || [];
+  const recent = stats.latest || [];
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   return `<section class="v2-panel v2-community-trend"><h2>${t('eUpdate-Community', 'eUpdate community')}</h2>
-    <p>${modeTitle(stats.mode)} · ${t('Veröffentlichte Loadouts', 'Published loadouts')}</p>
+    <p>${modeTitle(stats.mode)} · ${t('Veröffentlichte Loadouts', 'Published loadouts', 'Configuraciones publicadas', 'Опубликованные сборки')}</p>
     <dl><div><dt>${t('Letzte 7 Tage', 'Last 7 days')}</dt><dd>${num(stats.recent)}</dd></div>
       <div><dt>${t('Vorherige 7 Tage', 'Previous 7 days')}</dt><dd>${num(stats.previous)}</dd></div></dl>
+    <h3>${t('Zuletzt in Loadouts veröffentlicht', 'Latest weapons in published loadouts', 'Últimas armas en configuraciones publicadas', 'Последнее оружие в опубликованных сборках')}</h3>
+    ${recent.length ? `<ul class="v2-community-weapons">${recent.map(item => `<li><strong>${html(name(item.weapon))}</strong>
+      <time datetime="${html(item.publishedAt)}">${html(jobDate(item.publishedAt))}</time></li>`).join('')}</ul>` :
+      `<p>${t('Für diesen Modus gibt es noch keine veröffentlichten Loadouts.', 'No loadouts have been published for this mode yet.',
+        'Todavía no se han publicado configuraciones para este modo.', 'В этом режиме ещё нет опубликованных сборок.')}</p>`}
+    <h3>${t('Erkennbarer Trend', 'Noticeable trend', 'Tendencia visible', 'Заметная тенденция')}</h3>
+    ${trends.length ? `<ul class="v2-community-weapons">${trends.map(item => `<li><strong>${html(name(item.weapon))}</strong>
+      <span>${item.change > 0 ? '↑' : '↓'} ${percent.format(item.previousShare)} → ${percent.format(item.recentShare)}</span></li>`).join('')}</ul>
+      <p>${t('Anteil der eUpdate-Loadouts mit dieser Waffe, vorige Woche → letzte 7 Tage.',
+        'Share of eUpdate loadouts with this weapon, previous week → last 7 days.',
+        'Proporción de configuraciones de eUpdate con esta arma, semana anterior → últimos 7 días.',
+        'Доля сборок eUpdate с этим оружием, предыдущая неделя → последние 7 дней.')}</p>` :
+      `<p>${stats.enough ? t('Die Anteile haben sich kaum verändert.', 'No clear change in the shares.', 'No hay cambios destacados en las proporciones.', 'Заметных изменений долей нет.') :
+        t('Für einen Trend braucht es mindestens zehn veröffentlichte Loadouts in jedem der beiden Zeiträume.',
+          'A trend requires at least ten published loadouts in each period.',
+          'Se necesitan al menos diez configuraciones publicadas en cada período.',
+          'Для определения тенденции нужно не менее десяти опубликованных сборок в каждом периоде.')}</p>`}
   </section>`;
 }
 
@@ -656,9 +681,20 @@ function updateHeaderBack(view) {
 }
 
 const updateTarget = () => document.querySelector('.view.active .v2-content');
+let intelDeadline;
+const stillVisible = (item, stamp) => (!item.end || stamp < item.end) && (!item.reviewBy || stamp < item.reviewBy);
+
+function visibleIntel(data, stamp) {
+  if (!data) return data;
+  const visible = items => (items || []).filter(item => stillVisible(item, stamp)).map(item =>
+    item.state === 'upcoming' && item.start <= stamp ? { ...item, state: 'active' } : item);
+  return { ...data, status: data.status && stillVisible(data.status, stamp) ? data.status : null,
+    current: visible(data.current), briefing: visible(data.briefing), news: visible(data.news) };
+}
 
 export async function activateExperience(view, options = {}) {
   if (inBuilderFrame) return;
+  clearTimeout(intelDeadline);
   document.body.dataset.eupdateView = view;
   adornLegacy(view);
   mode = preferredMode(mode);
@@ -666,6 +702,7 @@ export async function activateExperience(view, options = {}) {
   if (sharedMode && Object.hasOwn(MODE_LABELS, sharedMode)) mode = sharedMode;
   updateHeaderBack(view);
   if (view === 'events') {
+    void checkLive();
     const data = await loadIntel(mode, {}, options.fresh);
     if (currentView() === 'events') {
       const target = document.querySelector('#view-events .v2-news-status');
@@ -680,8 +717,16 @@ export async function activateExperience(view, options = {}) {
   const token = ++navigationToken;
   let reuseComebackForm = options.keepForm;
   snapshotActions = new Map();
-  const paint = (data, pending) => {
+  const paint = (received, pending, atDeadline = false) => {
     if (token !== navigationToken || currentView() !== view) return;
+    const stamp = Date.now();
+    const data = visibleIntel(received, stamp);
+    if (data && ['home', 'updates', 'comeback'].includes(view)) {
+      const deadlines = [data.status, ...data.current, ...data.briefing, ...data.news].flatMap(item =>
+        [item?.end, item?.reviewBy, item?.start].filter(time => time > stamp));
+      if (deadlines.length) intelDeadline = setTimeout(() => paint(received, false, true),
+        Math.min(Math.min(...deadlines) - stamp + 20, 2_147_483_647));
+    }
     if (view === 'home') {
       const focusedMode = document.activeElement?.dataset.preferredMode;
       target.innerHTML = onHome(data, pending);
@@ -695,7 +740,7 @@ export async function activateExperience(view, options = {}) {
       if (focused?.preferredMode) target.querySelector('[data-preferred-mode][aria-pressed="true"]')?.focus({ preventScroll: true });
     }
     if (view === 'updates') {
-      const open = options.keep ? new Set([...target.querySelectorAll('details[open]')].map(detail => detail.id)) : null;
+      const open = options.keep || atDeadline ? new Set([...target.querySelectorAll('details[open]')].map(detail => detail.id)) : null;
       const focused = document.activeElement?.closest?.('details')?.id;
       target.innerHTML = onUpdates(data);
       if (open) for (const detail of target.querySelectorAll('details')) {
@@ -973,10 +1018,13 @@ export function mountExperience() {
   watchAppUpdates();
   const refreshStatus = () => {
     const view = currentView();
-    if (document.visibilityState === 'visible' && ['home', 'updates', 'events'].includes(view)) activateExperience(view, { keep: true, fresh: true });
+    if (document.visibilityState === 'visible' && ['home', 'meta', 'updates', 'events', 'comeback'].includes(view)) {
+      activateExperience(view, { keep: true, keepForm: true, fresh: true });
+    }
   };
   setTimeout(refreshStatus, 8000);
   setInterval(refreshStatus, 180_000);
+  document.addEventListener('visibilitychange', refreshStatus);
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     installPrompt = event;

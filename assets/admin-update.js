@@ -7,6 +7,7 @@ const TYPES = { status: 'Serverstatus', issue: 'Bekannter Fehler', patch: 'Patch
   settings: 'Comeback · Spieleinstellung' };
 const PLATFORMS = { all: 'Alle', pc: 'PC', ps: 'PlayStation', xbox: 'Xbox', switch2: 'Switch 2' };
 const STATES = { success: 'Gespeichert', partial: 'Teilweise gespeichert', failed: 'Fehlgeschlagen', running: 'Läuft',
+  queued: 'Vorgemerkt', meta_partial: 'Eine Distanz belegt', guides_only: 'Waffencheck aktualisiert', no_meta: 'Noch keine bestätigte Meta',
   upcoming: 'Start mit Season 2',
   no_evidence: 'Kein belegtes Setup gefunden',
   in_progress: 'Eine Recherche läuft bereits', budget_reached: 'Das verbleibende Monatsbudget reicht für diesen Lauf nicht aus',
@@ -71,9 +72,10 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     notice.classList.toggle('error', error);
     outcomes.hidden = !results.length;
     outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
-      <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) : item.status === 'upcoming' ? '' :
-        ' · ' + h(item.recommendations) + ' Meta-Setups' + (item.guideCount ? ' · ' + h(item.guideCount) + ' für den Waffencheck' : '') +
-        (Array.isArray(item.ranges) && item.status === 'success' ? (item.ranges.length ? ' · Quellenvergleich für ' + h(item.ranges.map(range => distanceName(range)).join(', ')) : ' · Quellenvergleich zur Distanz offen') : '') +
+      <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
+        (item.ranges?.length ? ' · ' + h(item.ranges.map(range => distanceName(range, 'de')).join(', ')) :
+          Array.isArray(item.ranges) ? ' · Für die Meta fehlt ein aktuelles Setup mit belegter Distanz' : '') +
+        (item.guideCount ? ' · ' + h(item.guideCount) + ' für den Waffencheck' : '') +
         (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
   async function load() {
@@ -87,9 +89,11 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         request('/api/admin/update'), target === 'streamerprofiles' ? request('/api/admin/creator-codes') : null,
       ]);
       if (version !== generation) return;
+      const open = new Set([...area.panel.querySelectorAll('details[data-report][open]')].map(item => item.dataset.report));
       records = next;
       if (invitations) codes = invitations.codes;
       render(target);
+      for (const detail of area.panel.querySelectorAll('details[data-report]')) detail.open = open.has(detail.dataset.report);
       status(area, '');
     } catch (error) {
       if (version === generation) status(area, error.message, true);
@@ -98,26 +102,31 @@ export function mountAdminUpdate({ request, note, esc: h }) {
 
   function configMarkup() {
     const { config, budget, currency, secretConfigured } = records;
-    const latest = records.runs.find(item => item.status === 'success');
-    const spent = budget.invoice ? `${usd(budget.invoice.usd)}${currency?.usd_per_eur ? ' · ca. ' + euro(budget.invoice.usd / currency.usd_per_eur) : ''}` : euro(budget.estimated);
+    const latest = records.runs.find(item => ['success', 'meta_partial'].includes(item.status));
+    const spent = budget.invoice && Number.isFinite(budget.invoice.usd) ? usd(budget.invoice.usd) : '';
     const coverage = (records.guideCounts || []).reduce((total, item) => total + item.total, 0);
     return `<section class="update-panel admin-research">
       <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
-      <p class="update-research-modes" id="updateResearchModes">Die Recherche prüft die verfügbaren Modi sowie fünf weitere Waffen pro Modus für den Waffencheck.</p>
+      <p class="update-research-modes" id="updateResearchModes">Die KI sucht in den verfügbaren Spielmodi nach je einem belegten Setup für kurze und weite Distanz. Weitere Läufe ergänzen den Waffencheck.</p>
       ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
       </form>
       <div class="admin-research-stats">
-        <div><small>${budget.invoice ? 'Von OpenAI gemeldet' : 'Geschätzte API-Kosten seit dem Update'}</small><b>${h(spent)}</b></div>
-        <div><small>Zur Budgetprüfung gebucht · ${h(budget.month)}</small><b>${euro(budget.committed ?? budget.euro)} / ${euro(budget.maximum)}</b></div>
-        <div><small>Letzte erfolgreiche Recherche</small><b>${h(when(latest?.finished))}</b></div>
+        <div><small>OpenAI-Abrechnung${spent ? ' · ' + h(budget.invoice.month) : ''}</small><b>${h(spent || 'Im OpenAI-Dashboard')}</b>
+          <a href="https://platform.openai.com/settings/organization/analytics/spend" target="_blank" rel="noopener noreferrer">Ausgaben ansehen ↗</a></div>
+        <div><small>eUpdate-Monatslimit</small><b>${euro(budget.maximum)}</b></div>
+        <div><small>Zuletzt mit belegter Distanz</small><b>${h(when(latest?.finished))}</b></div>
         <div><small>Aktuelle Waffencheck-Empfehlungen im Speicher</small><b>${h(coverage)}</b></div>
       </div>
-      <p class="update-billing-detail">${budget.reserved ? `Für laufende Anfragen reserviert · <b>${euro(budget.reserved)}</b>. ` : ''}
-        ${budget.earlier ? `Ältere Budgetbuchungen ohne Nutzungsdaten · <b>${euro(budget.earlier)}</b>. ` : ''}
-        ${budget.invoice ? `OpenAI-Stand vom ${h(when(budget.invoice.checkedAt))} · Monat ${h(budget.invoice.month)} UTC. ` : ''}
-        <a href="https://platform.openai.com/settings/organization/analytics/spend" target="_blank" rel="noopener noreferrer">OpenAI-Abrechnung öffnen</a></p>
+      <details class="update-billing-detail"><summary>Budgetprüfung und Abrechnung</summary>
+        <p>Für die Budgetprüfung berücksichtigt der Worker im Monat ${h(budget.month)} insgesamt <b>${euro(budget.committed ?? budget.euro)}</b>.</p>
+        ${budget.reserved ? `<p>Davon für laufende Anfragen reserviert · <b>${euro(budget.reserved)}</b>.</p>` : ''}
+        ${budget.earlier ? `<p>Davon ältere Sicherheitsbuchungen ohne Nutzungsdaten · <b>${euro(budget.earlier)}</b>.</p>` : ''}
+        ${Number.isFinite(budget.estimated) ? `<p>Aus erfassten Anfragen geschätzt · <b>${euro(budget.estimated)}</b>.</p>` : ''}
+        <p>${spent ? 'OpenAI-Daten vom ' + h(when(budget.invoice.checkedAt)) + ' für das verknüpfte Projekt.' :
+          budget.billingConfigured ? 'Die Projektabrechnung ist gerade nicht abrufbar.' : 'Für die automatische Abrechnung fehlen im Worker OPENAI_COSTS_ADMIN_KEY und OPENAI_PROJECT_ID.'}</p>
+      </details>
       <p class="notice update-research-feedback" id="updateResearchFeedback" role="status" aria-atomic="true"></p>
       <ul class="update-log" id="updateResearchResults" hidden></ul>
       <details><summary>Automatik und Quellen · ${config.domains.length} Domains</summary>
@@ -140,8 +149,20 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   }
 
   function reviewMarkup() {
-    return `<section class="update-panel"><h2>Historie und Empfehlungen</h2>
-      ${records.history.length ? records.history.map(record => `<details>
+    const publication = records.publication || {};
+    const modeUrl = (mode, distance) => './Meta/?' + new URLSearchParams({ mode, ...(distance && { distance }) });
+    const choices = Object.entries(publication);
+    return `<section class="update-panel"><h2>Öffentliche Meta</h2>
+      <p>Hier siehst du die Waffen, die Besucher aktuell sehen. Öffne einen Recherchebericht, wähle eine Distanz und klicke auf „In Meta veröffentlichen“, um ein Setup zu übernehmen.</p>
+      ${choices.length ? `<ul class="update-publication">${choices.map(([mode, entry]) => `<li><strong>${h(MODES[mode])}</strong>
+        ${entry.upcoming ? '<span>Noch nicht verfügbar</span>' : ['short', 'long'].map(distance => {
+          const item = entry.picks[distance];
+          return `<span>${h(distanceName(distance, 'de'))} · ${item ?
+            '<a href="' + h(modeUrl(mode, distance)) + '" target="_blank" rel="noopener noreferrer">' + h(item.name) + ' ↗</a>' + (item.editorial ? ' · Manuell' : '') :
+            'Offen'}</span>`;
+        }).join('')}</li>`).join('')}</ul>` : ''}
+      <h2>Rechercheberichte</h2>
+      ${records.history.length ? records.history.map(record => `<details data-report="${h(record.id)}">
         <summary>${h(MODES[record.mode])} · ${h(when(record.researchedAt))} · ${h(record.version)}${record.origin === 'editorial' ? ' · Redaktioneller Quellenvergleich' : ''}</summary>
         ${[
           ...record.recommendations.map(item => [item.id || item.build.weaponId, item.summary, item.sources, item.build, '', item.distance, item.rangeConfirmed]),
@@ -152,15 +173,31 @@ export function mountAdminUpdate({ request, note, esc: h }) {
           const notes = correction?.summary || correction?.note || {};
           const named = build.weapons?.map(item => item.name).join(' / ');
           const parts = build.weapons?.flatMap(item => item.parts) || Object.values(build.attachments || {}).flat();
+          const current = publication[record.mode];
+          const activeSlot = Object.entries(current?.picks || {}).find(([, item]) => item.item === id && item.snapshotId === record.id)?.[0];
+          const manual = current?.picks?.[activeSlot]?.editorial;
+          const canPublish = !name && !current?.upcoming && current?.patchDate === record.patchDate &&
+            Date.now() - Date.parse(record.researchedAt) <= 96 * 3_600_000;
+          const chosen = activeSlot || (['short', 'long'].includes(distance) ? distance : '');
+          const description = activeSlot ? 'Sichtbar · ' + distanceName(activeSlot, 'de') :
+            review?.state === 'blocked' ? 'Ausgeblendet' : canPublish ? 'Zur Freigabe verfügbar' : 'Im Archiv';
           return `<form class="update-review" data-update-form="review" data-snapshot="${h(record.id)}" data-item="${h(id)}">
-            <h3>${h([name, named || build.weaponId, distanceName(distance), confirmed ? 'Quellenvergleich' : name ? '' : 'Quellen-Setup'].filter(Boolean).join(' · '))}</h3>
-            <p>${h(copy?.de)} </p>
+            <h3>${h([name, named || build.weaponId].filter(Boolean).join(' · '))}</h3>
+            <p><b>${h(description)}</b>${confirmed && distance ? ' · KI-Empfehlung für ' + h(distanceName(distance, 'de').toLowerCase()) : ''}</p>
+            <p>${h(notes.de || copy?.de)}</p>
             <p>${parts.map(part => h(part.name)).join(' · ')}</p>
             <ul>${sources.map(source => `<li><a href="${h(source.url)}" target="_blank" rel="noopener noreferrer">${h(source.title || source.url)}</a></li>`).join('')}</ul>
-            <label>Status<select name="state">${options({ pending: record.origin === 'editorial' ? 'Quellenvergleich anzeigen' : 'Mit KI-Kennzeichnung anzeigen', approved: 'Redaktionell bestätigt', blocked: 'Sperren' }, review?.state || 'pending', h)}</select></label>
-            <label>Korrektur auf Deutsch<input name="de" maxlength="280" value="${h(notes.de)}"></label>
-            <label>Korrektur auf Englisch<input name="en" maxlength="280" value="${h(notes.en)}"></label>
-            <button type="submit">Prüfung speichern</button></form>`;
+            ${canPublish ? `<label>Öffentlicher Platz<select name="distance">${options({ '': 'Distanz wählen', short: distanceName('short', 'de'), long: distanceName('long', 'de') }, chosen, h)}</select></label>` : ''}
+            <details><summary>Beschreibung bearbeiten</summary>
+              <label>Deutsch<input name="de" maxlength="280" value="${h(notes.de)}"></label>
+              <label>Englisch<input name="en" maxlength="280" value="${h(notes.en)}"></label>
+              <button name="action" value="copy" type="submit">Beschreibung speichern</button>
+            </details>
+            <div class="update-review-actions">
+              ${canPublish ? '<button name="action" value="approved" type="submit" class="primary">In Meta veröffentlichen</button>' : ''}
+              ${manual || review?.state === 'blocked' ? '<button name="action" value="pending" type="submit">Automatik entscheiden lassen</button>' : ''}
+              ${review?.state !== 'blocked' ? '<button name="action" value="blocked" type="submit">Setup ausblenden</button>' : ''}
+            </div><p class="update-review-result" role="status"></p></form>`;
         }).join('')}
       </details>`).join('') : '<p>Die geprüften Ausgaben erscheinen nach der ersten erfolgreichen Recherche.</p>'}
     </section>`;
@@ -177,6 +214,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       <label>Veröffentlicht oder geprüft am<input name="date" type="date" value="${h(item.date || new Date().toISOString().slice(0,10))}" required></label>
       <div class="grid"><label>Gültig ab<input name="start" type="datetime-local" value="${timestamp(item.start)}"></label>
       <label>Gültig bis<input name="end" type="datetime-local" value="${timestamp(item.end)}"></label></div>
+      <p>Bei Events und Angeboten legt „Gültig bis“ fest, wann sie automatisch aus der App verschwinden.</p>
       <label>Plattform<select name="platform">${options(PLATFORMS, item.platform || 'all', h)}</select></label>
       <label>Status<select name="severity">${options({ info:'Hinweis',normal:'Regelbetrieb bestätigt',warning:'Einschränkung',critical:'Störung' }, item.severity || 'info', h)}</select></label>
       ${selectModes(item.modes,h)}
@@ -239,7 +277,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     const data = Object.fromEntries(new FormData(form));
     const selected = new FormData(form).getAll('mode');
     busy.add(target);
-    const submit = form.querySelector('button[type="submit"]');
+    const submit = event.submitter || form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
       if (kind === 'config') {
@@ -249,19 +287,39 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         });
       }
       if (kind === 'refresh') {
-        showResearchFeedback({ text: 'Die verfügbaren Spielmodi werden geprüft. Das kann etwa zwei Minuten dauern.', pending: true });
+        showResearchFeedback({ text: 'Die verfügbaren Spielmodi werden geprüft. Bei wenig verbleibendem Budget läuft die Recherche in Etappen.', pending: true });
         const result = await request('/api/admin/update/refresh', 'POST', {});
         if (view === target) await load();
-        const text = result.status === 'success' ? 'Ergebnisse für die verfügbaren Spielmodi gespeichert.' :
-          result.status === 'partial' ? 'Die geprüften Ergebnisse wurden gespeichert. Weitere Hinweise stehen beim jeweiligen Modus.' :
+        const text = result.status === 'success' ? 'Für alle verfügbaren Spielmodi sind beide Distanzen belegt.' :
+          result.status === 'partial' ? 'Meta-Ergebnisse gespeichert. Die Übersicht zeigt, welche Distanzen belegt sind.' :
+          result.status === 'no_meta' ? 'Für diesen Lauf fehlt eine aktuelle Meta-Empfehlung mit belegter Distanz. Vorhandene gültige Empfehlungen bleiben sichtbar.' :
             (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
         showResearchFeedback({ text, results: result.results, error: result.status === 'failed' || result.status === 'unavailable' });
         return;
       }
       if (kind === 'review') {
-        await request('/api/admin/update/review/' + form.dataset.snapshot, 'PUT', {
-          item: form.dataset.item, state: data.state, correction: { de: data.de, en: data.en },
+        const { item, snapshot } = form.dataset;
+        const result = await request('/api/admin/update/review/' + snapshot, 'PUT', {
+          item, state: submit.value, distance: data.distance, correction: { de: data.de, en: data.en },
         });
+        if (view === target) {
+          await load();
+          const current = records.publication?.[result.mode]?.picks?.[result.distance];
+          const message = result.distance && current?.snapshotId === snapshot && current.item === item ?
+            'In der öffentlichen Meta sichtbar · ' + MODES[result.mode] + ' · ' + distanceName(result.distance, 'de') :
+            result.distance ? 'Freigabe gespeichert. Prüfe den aktuellen Platz in der öffentlichen Meta.' :
+            result.state === 'copy' ? 'Beschreibung gespeichert.' :
+              result.state === 'blocked' ? 'Setup ausgeblendet. Die öffentliche Übersicht zeigt den neuen Stand.' :
+                'Gespeichert. Die Automatik bestimmt die öffentlichen Plätze.';
+          const saved = [...area.panel.querySelectorAll('[data-update-form="review"]')].find(row =>
+            row.dataset.snapshot === snapshot && row.dataset.item === item);
+          if (saved) {
+            saved.querySelector('.update-review-result').textContent = message;
+            saved.querySelectorAll('button[type="submit"]').forEach(button => button.disabled = false);
+          }
+          status(area, message);
+        }
+        return;
       }
       if (kind === 'content') {
         await request('/api/admin/update/content/' + form.dataset.id, 'PUT', {
@@ -285,7 +343,10 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       note('Gespeichert');
     } catch (error) {
       if (kind === 'refresh') showResearchFeedback({ text: error.message, error: true });
-      else status(area, error.message, true);
+      else {
+        status(area, error.message, true);
+        if (kind === 'review') form.querySelector('.update-review-result').textContent = error.message;
+      }
     } finally {
       if (kind !== 'refresh') submit.disabled = false;
       busy.delete(target);

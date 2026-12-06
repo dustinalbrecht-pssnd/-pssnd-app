@@ -246,6 +246,7 @@ function archiveNewsSummary(item) {
 }
 
 let renderedStories = '';
+let expiryTimer;
 
 function renderNewsStories(items) {
   const key = JSON.stringify(items.map(item => [
@@ -285,14 +286,18 @@ function renderLive() {
   for (const button of filters.querySelectorAll('[data-live-filter]')) {
     button.setAttribute('aria-pressed', String(button.dataset.liveFilter === liveFilter));
   }
+  const stamp = Date.now();
   const allItems = liveState.items
-    .filter(x => x && x.kind !== 'bo7')
+    .filter(x => x && x.kind !== 'bo7' && (!x.expires || x.expires > stamp))
     .sort((a, b) => articleDay(b).localeCompare(articleDay(a)) || articleCreated(b) - articleCreated(a) ||
       Number(b.id || 0) - Number(a.id || 0));
   const items = allItems.filter(
     item => liveFilter === 'all' || (liveFilter === 'mw4' ? item.kind === 'mw4' : liveNewsMode(item) === liveFilter)
   );
   renderNewsStories(items);
+  clearTimeout(expiryTimer);
+  const ends = allItems.map(item => item.expires).filter(end => end > stamp);
+  if (ends.length) expiryTimer = setTimeout(renderLive, Math.min(Math.min(...ends) - stamp + 20, 2_147_483_647));
   const latestDay = allItems[0] ? articleDay(allItems[0]) : '';
   const latestDate = el('latestNewsDate');
   latestDate.hidden = !latestDay;

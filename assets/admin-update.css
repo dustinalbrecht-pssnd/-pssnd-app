@@ -21,6 +21,13 @@
 .update-panel .update-research-modes { margin: 3px 0 0; color: #e6deef; }
 .update-panel .update-research-feedback { min-height: 1.4em; margin: 0; overflow-wrap: anywhere; }
 .update-review { padding-top: 9px; border-top: 1px solid #4b424e; }
+.update-review-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.update-review-result:empty { display: none; }
+.update-review-result { margin: 0; color: #ffdf71; }
+.update-publication { list-style: none; padding: 0; display: grid; gap: 6px; margin-block: 12px 19px; }
+.update-publication li { display: grid; padding: 8px 11px; gap: 3px; border-radius: 12px; background: #100d18b0; }
+.update-publication span { font-size: .9rem; }
+.update-publication a { color: #ffe085; }
 .update-log { padding-left: 19px; }
 .update-log li { padding-bottom: 6px; }
 .update-log span { display: block; color: #cec6d4; }
