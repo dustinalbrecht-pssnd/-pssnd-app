@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-fyPQ4H6f2Qzpz792TxY3jgGyTxvRzR//94Uyyntb0ps='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-GLBmD54un/YCjj9kU4F1EsIS579wKJtgXkogd3PHWfM='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
@@ -2188,11 +2188,11 @@ label :is(input, textarea, select) {
         }
       }
     </style>
-    <link rel="stylesheet" href="assets/admin-update.css?v=2.6.2">
+    <link rel="stylesheet" href="assets/admin-update.css?v=2.6.3">
   </head>
   <body class="admin-bubbles">
     <header class="site-bar">
-      <span class="wordmark"><img src="assets/bilder/eupdate-profil.webp" alt="" width="42" height="42">eUpdate<small>Admin</small></span>
+      <span class="wordmark"><img src="assets/bilder/eupdate-profil.webp" alt="" width="48" height="48"><span>eUpdate<small>ADMIN</small></span></span>
       <div class="site-actions">
         <a class="site-link" href="./" target="_blank" rel="noopener">Website öffnen</a>
         <button id="logout" type="button" hidden>Abmelden</button>
@@ -2244,23 +2244,25 @@ label :is(input, textarea, select) {
                 class="active"
                 aria-current="page"
               >
-                Übersicht
+                <img src="assets/bilder/eupdate-2/navigation/start.webp" alt="" width="36" height="36"><span>Übersicht</span>
               </button>
-              <button type="button" data-section="community" data-start="posts">Community</button>
-              <button type="button" data-section="catalog" data-start="weapons">Katalog</button>
-              <button type="button" data-section="website" data-start="news">Website</button>
-              <button type="button" data-section="settings" data-start="settings">Einstellungen</button>
+              <button type="button" data-section="meta" data-start="update"><img src="assets/bilder/eupdate-2/navigation/waffencheck.webp" alt="" width="36" height="36"><span>Meta</span></button>
+              <button type="button" data-section="community" data-start="posts"><img src="assets/bilder/eupdate-2/navigation/streamer.webp" alt="" width="36" height="36"><span>Community</span></button>
+              <button type="button" data-section="website" data-start="news"><img src="assets/bilder/eupdate-2/navigation/infos.webp" alt="" width="36" height="36"><span>Inhalte</span></button>
+              <button type="button" data-section="settings" data-start="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle fill="#24183d" cx="9" cy="6" r="2"/><circle fill="#24183d" cx="15" cy="12" r="2"/><circle fill="#24183d" cx="9" cy="18" r="2"/></svg><span>Verwaltung</span></button>
             </nav>
           </aside>
           <div class="admin-content">
             <div class="workspace-heading">
-              <h1 id="adminTitle" tabindex="-1">Übersicht</h1>
-              <button id="reload" type="button">Neu laden</button>
+              <div><h1 id="adminTitle" tabindex="-1">Übersicht</h1><p id="adminRefreshStatus" role="status"></p></div>
+              <button id="reload" type="button" aria-label="Neu laden" title="Neu laden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M19.2 11A7.4 7.4 0 0 0 6 6.8M4.8 13A7.4 7.4 0 0 0 18 17.2"/></svg></button>
             </div>
             <p id="serverCompatibility" class="notice" role="status" hidden></p>
             <nav class="area-tabs" aria-label="Unterbereiche" hidden>
+              <div data-section-tabs="meta" hidden><button type="button" data-tab="update">Meta-Recherche</button></div>
               <div data-section-tabs="community" hidden>
                 <button type="button" data-tab="posts">Loadouts <span id="postsBadge"></span></button>
+                <button type="button" data-tab="streamerprofiles">Streamer-Profile</button>
                 <button type="button" data-tab="comments">
                   Kommentare &amp; Meldungen <span id="commentsBadge"></span>
                 </button>
@@ -2269,27 +2271,29 @@ label :is(input, textarea, select) {
                 </button>
                 <button type="button" data-tab="codes">Streamer-Codes</button>
               </div>
-              <div data-section-tabs="catalog" hidden>
-                <button type="button" data-tab="weapons">Waffen</button>
-                <button type="button" data-tab="attachments">Aufsätze</button>
-                <button type="button" data-tab="gear">Ausrüstung</button>
-                <button type="button" data-tab="gamesettings">MW4-Einstellungen</button>
-              </div>
               <div data-section-tabs="website" hidden>
                 <button type="button" data-tab="news">News <span id="newsBadge"></span></button>
+                <button type="button" data-tab="intel">Aktuelle Infos</button>
                 <button type="button" data-tab="events">Termine</button>
-                <button type="button" data-tab="appearance">Design &amp; Texte</button>
-                <button type="button" data-tab="seo">SEO</button>
-                <button type="button" data-tab="ads">Werbung</button>
-                <button type="button" data-tab="analytics">Controlling</button>
-                <button type="button" data-tab="update">eUpdate 2.0</button>
+                <details class="admin-more-tools"><summary>Darstellung und Website</summary><div>
+                  <button type="button" data-tab="appearance">Design &amp; Texte</button>
+                  <button type="button" data-tab="ads">Werbung</button>
+                  <button type="button" data-tab="seo">SEO</button>
+                  <button type="button" data-tab="analytics">Zugriffe</button>
+                </div></details>
               </div>
               <div data-section-tabs="settings" hidden>
                 <button type="button" data-tab="settings">Betreiberangaben</button>
-                <button type="button" data-tab="privacy">Datenschutz</button>
-                <button type="button" data-tab="terms">Nutzungsbedingungen</button>
-                <button type="button" data-tab="audit">Protokoll</button>
-                <button type="button" data-tab="backup">Sicherung</button>
+                <button type="button" data-tab="weapons">Waffen</button>
+                <button type="button" data-tab="attachments">Aufsätze</button>
+                <button type="button" data-tab="gear">Ausrüstung</button>
+                <details class="admin-more-tools"><summary>System und Recht</summary><div>
+                  <button type="button" data-tab="gamesettings">MW4-Einstellungen</button>
+                  <button type="button" data-tab="privacy">Datenschutz</button>
+                  <button type="button" data-tab="terms">Nutzungsbedingungen</button>
+                  <button type="button" data-tab="audit">Protokoll</button>
+                  <button type="button" data-tab="backup">Sicherung</button>
+                </div></details>
               </div>
             </nav>
             <section id="overviewView" class="view overview">
@@ -2322,21 +2326,6 @@ label :is(input, textarea, select) {
                   </button>
                 </div>
               </section>
-              <section class="overview-section" aria-labelledby="quickTitle">
-                <h2 id="quickTitle">Schnellzugriff</h2>
-                <div class="quick-actions">
-                  <button type="button" data-tab="weapons">Waffen bearbeiten</button>
-                  <button type="button" id="quickNews">News erstellen</button>
-                  <button type="button" data-tab="events">Termine bearbeiten</button>
-                  <button type="button" data-tab="gamesettings">MW4-Einstellungen pflegen</button>
-                  <button type="button" data-tab="analytics">Zugriffe ansehen</button>
-                </div>
-              </section>
-              <details id="activitySummary" class="panel activity-summary">
-                <summary>Neue Aktivitäten</summary>
-                <p id="activityStatus" class="muted">Wird geladen …</p>
-                <div id="activityLinks" class="actions"></div>
-              </details>
             </section>
             <section id="auditView" class="view" hidden>
               <div class="toolbar">
@@ -2808,7 +2797,15 @@ label :is(input, textarea, select) {
             </section>
             <section id="updateView" class="view" hidden>
               <p id="adminUpdateMessage" class="notice" role="status"></p>
-              <div id="adminUpdatePanel"></div>
+              <div id="adminUpdatePanel" class="admin-update-grid"></div>
+            </section>
+            <section id="intelView" class="view" hidden>
+              <p id="adminIntelMessage" class="notice" role="status"></p>
+              <div id="adminIntelPanel" class="admin-update-grid"></div>
+            </section>
+            <section id="streamerprofilesView" class="view" hidden>
+              <p id="adminStreamerMessage" class="notice" role="status"></p>
+              <div id="adminStreamerPanel" class="admin-update-grid"></div>
             </section>
             <section id="newsView" class="view" hidden>
               <div class="toolbar">
@@ -3096,7 +3093,7 @@ label :is(input, textarea, select) {
       import { loadoutWeaponSeasons, weaponSeason } from './assets/season.js';
       import { distanceOptions, loadoutWeaponProfiles, WEAPON_HINT_LENGTH } from './assets/waffenprofil.js';
       import { mountAdminSettings } from './assets/admin-einstellungen.js?v=mw4-community-20261126';
-      import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.6.2';
+      import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.6.3';
       import { mountAdminSeo } from './assets/admin-seo.js?v=datenschutz-seo-20261125';
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
       import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=eupdate-2.5.0';
@@ -3168,8 +3165,7 @@ label :is(input, textarea, select) {
         activitySeen = {};
         activityNew = {};
         activityKey = '';
-        $('activityLinks').innerHTML = '';
-        $('activityStatus').textContent = 'Abgemeldet';
+        $('adminRefreshStatus').textContent = '';
         if (adminPortrait) {
           adminPortrait.close();
           adminPortrait = null;
@@ -3341,8 +3337,8 @@ label :is(input, textarea, select) {
         renderActivity();
         applyServerCapabilities();
         activityUpdated = new Date();
-        $('activityStatus').textContent =
-          'Letzter Abruf um ' +
+        $('adminRefreshStatus').textContent =
+          'Datenstand ' +
           activityUpdated.toLocaleTimeString('de-DE', {
             hour: '2-digit',
             minute: '2-digit',
@@ -3461,9 +3457,12 @@ label :is(input, textarea, select) {
           if (selected) control.setAttribute('aria-current', 'page');
           else control.removeAttribute('aria-current');
         }
-        areaTabs.hidden = section === 'overview';
+        document.body.dataset.adminSection = section;
+        areaTabs.hidden = section === 'overview' || section === 'meta';
         for (const tabs of areaTabs.querySelectorAll('[data-section-tabs]'))
           tabs.hidden = tabs.dataset.sectionTabs !== section;
+        for (const group of areaTabs.querySelectorAll('.admin-more-tools'))
+          group.open = Boolean(button && group.contains(button));
         for (const pane of document.querySelectorAll('#appView .view')) pane.hidden = pane !== panel;
         $('adminTitle').textContent = button
           ? [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE).textContent.trim()
@@ -3688,10 +3687,6 @@ label :is(input, textarea, select) {
       }
 
       $('addNewsButton').onclick = () => editNews();
-      $('quickNews').onclick = () => {
-        showAdminView('news');
-        editNews();
-      };
       for (const id of ['newsSearch', 'newsVisibility'])
         $(id).addEventListener('input', () => {
           renderNews();
@@ -6376,21 +6371,6 @@ label :is(input, textarea, select) {
           const tabButton = document.querySelector('.area-tabs [data-tab="' + tab + '"]');
           if (tabButton) tabButton.title = count + ' neue oder geänderte Einträge';
         }
-        $('activityLinks').innerHTML = Object.entries(ACTIVITY_TABS)
-          .map(
-            ([tab, label]) =>
-              '<button type="button" data-tab="' +
-              tab +
-              '">' +
-              label +
-              '<br><strong>' +
-              Number(activityNew[tab]?.size || 0) +
-              ' neu</strong>' +
-              (queues[tab] ? ' · ' + queues[tab] + (tab === 'feedback' ? ' offen' : ' prüfen') : '') +
-              (tab === 'comments' && reports ? ' · ' + reports + ' Meldungen' : '') +
-              '</button>',
-          )
-          .join('');
         for (const row of document.querySelectorAll('[data-activity-kind]')) {
           const fresh = activityNew[row.dataset.activityKind]?.has(Number(row.dataset.activityId));
           row.classList.toggle('is-new', !!fresh);
@@ -6420,25 +6400,7 @@ label :is(input, textarea, select) {
       }
       document.addEventListener('click', (e) => {
         const seen = e.target.closest('[data-activity-seen]');
-        if (seen) {
-          markActivitySeen(seen.dataset.activitySeen);
-          return;
-        }
-        const tab = e.target.closest('#activityLinks [data-tab]')?.dataset.tab;
-        if (!tab || !activityNew[tab]?.size) return;
-        if (tab === 'posts') {
-          resetPostFilters();
-          renderPosts();
-        }
-        if (tab === 'comments') {
-          $('commentState').value = 'all';
-          renderComments();
-        }
-        if (tab === 'feedback') {
-          $('feedbackFilter').value = 'all';
-          renderFeedback();
-        }
-        renderActivity();
+        if (seen) markActivitySeen(seen.dataset.activitySeen);
       });
       for (const [id, fn] of [
         ['postKind', renderPosts],
@@ -6466,7 +6428,7 @@ label :is(input, textarea, select) {
           await load(true);
         } catch (err) {
           if (token)
-            $('activityStatus').textContent =
+            $('adminRefreshStatus').textContent =
               'Letzter Abruf fehlgeschlagen. Die bisherigen Hinweise bleiben sichtbar. Nutze Neu laden.';
         } finally {
           activityBusy = false;

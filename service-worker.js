@@ -1,4 +1,4 @@
-const RELEASE = '2.6.0';
+const RELEASE = '2.6.3';
 const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
@@ -14,7 +14,7 @@ const CORE = [
   'assets/schriften/geist-latein.woff2',
   'assets/schriften/barlow-condensed-800-italic.woff2',
   ...[
-    'app', 'eupdate-2', 'eupdate-2-daten', 'bubble-elements', 'profil-bilder', 'admin-baukasten-kontext',
+    'app', 'eupdate-2', 'eupdate-2-daten', 'bubble-elements', 'meta-build', 'profil-bilder', 'admin-baukasten-kontext',
     'app-sprache', 'navigation', 'katalog', 'katalog-abgleich', 'katalog-import',
     'bauen', 'aufsaetze', 'ausruestung', 'bildexport', 'loadout', 'ranking', 'creator',
     'streamer-kanaele', 'loadout-gestaltung', 'sammelkarten', 'private-loadouts', 'apex-regeln',
@@ -66,6 +66,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname) || url.searchParams.has('adminBaukasten') ||
       url.searchParams.has('streamerBaukasten')) return;
   const path = url.pathname.slice(ROOT.pathname.length).replace(/index\.html$/, '');
+  if (/^assets\/admin-(?:update|seo|einstellungen)\.(?:js|css)$/.test(path)) return;
   if (allowedRoute(path)) {
     const key = new URL(path && !path.endsWith('/') ? path + '/' : path, ROOT).href;
     event.respondWith((async () => {
