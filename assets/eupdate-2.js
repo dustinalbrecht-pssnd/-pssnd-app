@@ -6,7 +6,7 @@ import { BY, art, skinArtSource } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
 import { selectQuickCheckMode, useLoadoutForCheck } from './schnellcheck.js';
 import { downloadMetaImage } from './bildexport.js';
-import { appLanguage, contentLanguage, label, locale, text as t } from './app-sprache.js';
+import { appLanguage, contentLanguage, LANGUAGES, label, locale, text as t } from './app-sprache.js';
 import { inBuilderFrame } from './admin-baukasten-kontext.js';
 import { MODE_LABELS, loadIntel, preferredMode, storeMode } from './eupdate-2-daten.js';
 import { loadoutEquipment } from './sammelkarten.js';
@@ -23,11 +23,20 @@ const ACTIVISION_ISSUES = {
   mw4: 'https://support.activision.com/modern-warfare-4/articles/known-issues-in-modern-warfare-4',
 };
 const VIEWS = new Set(['home', 'meta', 'updates', 'comeback', 'streamers', 'streamer']);
-const SOURCE_KINDS = {
-  official: ['Offiziell', 'Official'], measurements: ['Messdatenquelle', 'Measurement source'],
-  comparison: ['Meta-Vergleich', 'Meta comparison'], creator: ['Creator-Quelle', 'Creator source'],
-  community: ['Community-Meinung', 'Community opinion'],
+const META_CLASSES = {
+  ar: t('Sturmgewehre', 'Assault rifles', 'Fusiles de asalto', 'Штурмовые винтовки'),
+  smg: t('SMG', 'SMGs', 'Subfusiles', 'Пистолеты-пулемёты'),
+  dmr: t('DMR', 'Marksman rifles', 'Fusiles tácticos', 'Тактические винтовки'),
+  sniper: t('Sniper', 'Sniper rifles', 'Fusiles de precisión', 'Снайперские винтовки'),
+  shotgun: t('Schrotflinten', 'Shotguns', 'Escopetas', 'Дробовики'),
+  lmg: t('LMG', 'LMGs', 'Ametralladoras ligeras', 'Ручные пулемёты'),
+  br: t('Kampfgewehre', 'Battle rifles', 'Fusiles de combate', 'Боевые винтовки'),
+  pistol: t('Pistolen', 'Pistols', 'Pistolas', 'Пистолеты'),
+  launcher: t('Werfer', 'Launchers', 'Lanzadores', 'Пусковые установки'),
+  melee: t('Nahkampf', 'Melee', 'Cuerpo a cuerpo', 'Ближний бой'),
+  special: t('Spezialwaffen', 'Special weapons', 'Armas especiales', 'Особое оружие'),
 };
+const META_LANGUAGES = ['de', 'en', 'ru', 'es'];
 const NAV = [
   ['home', './', 'start', 'Start', 'Home', 'Inicio', 'Главная'],
   ['meta', 'Meta/', 'meta', 'Meta', 'Meta', 'Meta', 'Мета'],
@@ -61,8 +70,11 @@ let installPrompt;
 let analysedModes = Object.keys(MODE_LABELS);
 let briefing = { preset: 'week', since: '', platform: 'all' };
 let creatorSearch = '';
-let metaLanguage = contentLanguage === 'en' ? 'en' : 'de';
-try { metaLanguage = localStorage.getItem('eupdate_meta_language') === 'en' ? 'en' : localStorage.getItem('eupdate_meta_language') === 'de' ? 'de' : metaLanguage; } catch {}
+let metaLanguage = appLanguage;
+try {
+  const saved = localStorage.getItem('eupdate_meta_language');
+  if (META_LANGUAGES.includes(saved)) metaLanguage = saved;
+} catch {}
 
 function safeHttps(raw) {
   try {
@@ -80,13 +92,6 @@ function sourceLink(raw, caption, classes = 'v2-source') {
   if (!url) return '';
   const domain = new URL(url).hostname.replace(/^www\./, '');
   return `<a class="${classes}" href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(caption || domain)} <span class="v2-source-arrow">${ico('arrow')}</span></a>`;
-}
-
-function sourceTags(sources) {
-  return `<ul class="v2-sources">${(sources || []).map(source => {
-    const role = SOURCE_KINDS[source.type];
-    return `<li>${sourceLink(source.url, source.title)}${role ? `<small>${t(...role)}</small>` : ''}</li>`;
-  }).join('')}</ul>`;
 }
 
 function localLink(view, route, name, kind = '') {
@@ -114,7 +119,7 @@ function weaponTitle(id) {
 }
 function metaTitle(build) {
   const weapon = metaCatalogWeapon(build);
-  return (weapon && weaponNames(weapon)[metaLanguage]) || build.weapons?.[0]?.name || weaponTitle(build.weaponId);
+  return (weapon && weaponNames(weapon)[metaLanguage === 'de' ? 'de' : 'en']) || build.weapons?.[0]?.name || weaponTitle(build.weaponId);
 }
 function metaArt(build, className, priority = false) {
   const weapon = metaCatalogWeapon(build);
@@ -123,6 +128,9 @@ function metaArt(build, className, priority = false) {
 const metaDistance = () => {
   return currentParam('distance') === 'long' ? 'long' : 'short';
 };
+const archiveSeason = () => /^[1-9]\d?$/.test(currentParam('season') || '') ? currentParam('season') : '';
+const selectedClass = () => Object.hasOwn(META_CLASSES, currentParam('class')) ? currentParam('class') : '';
+const metaBrowse = () => ({ mode, ...(archiveSeason() && { season: archiveSeason() }), ...(selectedClass() && { class: selectedClass() }) });
 const metaRanges = {
   short: ['Close Range Meta', t('Kurze Gefechte', 'Close-range fights', 'Distancia corta', 'Ближняя дистанция')],
   long: ['Long Range Meta', t('Weite Gefechte', 'Long-range fights', 'Distancia larga', 'Дальняя дистанция')],
@@ -137,8 +145,7 @@ const rankedLabel = () => t('Ranked startet mit Season 2', 'Ranked starts with S
 const metaOrigin = item => {
   if (item.reviewed && item.origin === 'editorial') return t('Redaktionell freigegeben', 'Editorial pick', 'Selección editorial', 'Выбор редакции');
   if (item.origin !== 'editorial') return 'eUpdate AI';
-  return item.rangeConfirmed ? t('Quellenvergleich', 'Source comparison', 'Comparación de fuentes', 'Сравнение источников') :
-    t('Veröffentlichtes Setup', 'Published build', 'Configuración publicada', 'Опубликованная сборка');
+  return t('Veröffentlichtes Setup', 'Published build', 'Configuración publicada', 'Опубликованная сборка');
 };
 function supportStatus(info) {
   return `<span class="v2-status status-${html(info?.severity || 'unknown')}"><i></i>${statusText(info)}</span>`;
@@ -150,16 +157,18 @@ function homeMeta(data, pending) {
     t('Wird noch geprüft', 'Under review', 'En revisión', 'Проверяется');
   return `<section class="v2-tile v2-meta-tile v2-home-meta v2-meta-board tone-gold" aria-busy="${pending}">
     <header class="v2-meta-board-title"><div><h2>eUpdate-Meta</h2><p>${modeTitle(mode)}</p></div>${navigationArt('meta')}</header>
+    ${metaLanguageButtons()}
     <div class="v2-meta-board-picks">
-      ${Object.entries(metaRanges).map(([range, [title]]) => {
+      ${Object.keys(metaRanges).map(range => {
         const item = pair[range];
         const weapon = item && setupWeapons(item.build)[0];
         const localized = weapon ? weapon.parts.map(part => metaPartText(part, metaCatalogWeapon(item.build), item.build.mode, metaLanguage)) : [];
         return `<a class="v2-meta-pick v2-meta-pick-${range}" ${item ? `data-intel-weapon="${html(item.build.weaponId)}" href="${html(metaLink(item))}"` :
           `data-view="meta" href="${html(q('Meta/', {mode, distance:range}))}"`}>
-          <div class="v2-meta-pick-role"><span>${html(title.replace(' Meta', ''))}</span>${ico('arrow')}</div>
+          <div class="v2-meta-pick-role"><span>${html(distanceName(range, metaLanguage))}</span>${ico('arrow')}</div>
           <h3>${item ? html(metaTitle(item.build)) : placeholders}</h3>
-          ${item ? metaArt(item.build, 'v2-meta-pick-art', true) + `<ul>${localized.map(part => `<li>${html(part.name)}</li>`).join('')}</ul>` : ''}
+          ${item ? metaArt(item.build, 'v2-meta-pick-art', true) + `<ul lang="${metaLanguage}">${localized.map(part =>
+            `<li>${part.label ? `<small>${html(part.label)}</small>` : ''}${html(part.name)}</li>`).join('')}</ul>` : ''}
           ${item?.checkedAt ? `<time class="v2-meta-pick-stand" datetime="${html(item.checkedAt)}">${html(jobTime(item.checkedAt))}</time>` : ''}
         </a>`;
       }).join('')}
@@ -209,20 +218,23 @@ function rememberBuild(key, item) {
 }
 
 
-function metaLink(item) {
+function metaLink(item, category) {
   const weapon = item.build.weaponId;
-  return q('Meta/', { weapon, mode, variant: item.id || weapon, ...(Object.hasOwn(metaRanges, item.distance) && { distance: item.distance }) });
+  return q('Meta/', { weapon, mode, variant: item.id || weapon, ...(category && { class: category }),
+    ...(currentView() === 'meta' && archiveSeason() && { season: archiveSeason() }),
+    ...(!category && Object.hasOwn(metaRanges, item.distance) && { distance: item.distance }) });
 }
 
-function topMeta(item, range, pending) {
+function topMeta(item, range, pending, category) {
+  const title = category ? META_CLASSES[category] : metaRanges[range][0];
   if (!item) return `<section class="v2-panel tone-gold v2-meta-empty" role="status">
-    <h2>${metaRanges[range][0]}</h2>
+    <h2>${title}</h2>
     <p>${pending ? t('Gespeicherte Empfehlung wird abgerufen.', 'Retrieving the saved recommendation.') :
-    t('Für diese Distanz und diesen Modus fehlt noch ein aktueller Quellenvergleich.', 'A current source comparison for this range and mode is still pending.',
-      'Aún falta una comparación actual para esta distancia y modo.', 'Для этой дистанции и режима пока нет свежего сравнения.')}</p></section>`;
-  return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item))}" data-intel-weapon="${html(item.build.weaponId)}">
+    t('Für diese Auswahl ist noch kein Loadout verfügbar.', 'A loadout for this selection is not available yet.',
+      'Aún no hay una configuración para esta selección.', 'Для этого выбора пока нет сборки.')}</p></section>`;
+  return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item, category))}" data-intel-weapon="${html(item.build.weaponId)}">
     <div class="meta-tile-copy">
-      <span class="v2-tile-label">${metaRanges[range][0]}</span>
+      <span class="v2-tile-label">${title}</span>
       <h2>${html(metaTitle(item.build))}</h2>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}
       <div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span><span>${metaOrigin(item)}</span>
         ${item.checkedAt ? `<time datetime="${html(item.checkedAt)}">${html(jobTime(item.checkedAt))}</time>` : ''}</div>
@@ -243,19 +255,21 @@ function setupWeapons(build) {
 function localizedWeapons(build) {
   return setupWeapons(build).map(({ name, parts }, index) => {
     const weapon = metaCatalogWeapon(build, index);
-    return { name: weapon && weaponNames(weapon)[metaLanguage] || name, imageUrl: weapon ? skinArtSource(weapon) : '',
+    return { name: weapon && weaponNames(weapon)[metaLanguage === 'de' ? 'de' : 'en'] || name, imageUrl: weapon ? skinArtSource(weapon) : '',
       parts: parts.map(part => metaPartText(part, weapon, build.mode, metaLanguage)) };
   });
 }
 const metaLanguageButtons = () => `<div class="v2-meta-languages" role="group" aria-label="${t('Sprache der Aufsätze', 'Attachment language')}">
-  ${[['de','Deutsch'], ['en','English']].map(([key,title]) => `<button type="button" class="v2-action" data-meta-language="${key}" aria-pressed="${key === metaLanguage}">${title}</button>`).join('')}
+  ${META_LANGUAGES.map(key => `<button type="button" class="v2-action" data-meta-language="${key}" aria-pressed="${key === metaLanguage}"
+    lang="${key}" aria-label="${LANGUAGES[key]}" title="${LANGUAGES[key]}"><span class="v2-meta-flag flag-${key}" aria-hidden="true"></span> ${key.toUpperCase()}</button>`).join('')}
 </div>`;
+const metaPartsLabel = () => ({ de: 'Aufsätze', en: 'Attachments', ru: 'Модули', es: 'Accesorios' })[metaLanguage];
 
 function downloadMeta(items) {
   const cards = items.map(item => ({
     heading: distanceName(item.distance, metaLanguage), weapons: localizedWeapons(item.build),
     gear: loadoutEquipment(item.build, metaLanguage), description: item.summary?.[metaLanguage] || B(item.summary),
-    sources: item.sources || [], checkedAt: item.checkedAt,
+    checkedAt: item.checkedAt,
   }));
   const name = items.length > 1 ? mode + '-close-long' : items[0].build.weaponId;
   return downloadMetaImage(cards, { mode: modeTitle(mode), language: metaLanguage, filename: 'eUpdate-Meta-' + name });
@@ -265,24 +279,21 @@ function metaDetail(item, snapshot) {
   const action = rememberBuild('meta-detail', item);
   const equipment = loadoutEquipment(item.build, metaLanguage);
   const distance = distanceLabel(item);
+  const category = META_CLASSES[item.category];
   return `<div class="v2-tile v2-detail-hero v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}">
-    <div class="meta-tile-copy"><span class="v2-tile-label">eUpdate-Meta · ${modeTitle(mode)}${distance ? ' · ' + html(distance) : ''}</span>
+    <div class="meta-tile-copy"><span class="v2-tile-label">eUpdate-Meta · ${modeTitle(mode)}${category ? ' · ' + html(category) : ''}${distance ? ' · ' + html(distance) : ''}</span>
     <h1>${html(metaTitle(item.build))}</h1>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}</div>
     ${metaArt(item.build, 'v2-detail-weapon')}
   </div>
-  <p class="v2-evidence-line">${metaOrigin(item)} · ${t('Stand', 'As of')} ${html(jobTime(item.checkedAt || snapshot.researchedAt))} · ${sourceLink((item.versionSource || snapshot.versionSource)?.url, item.version || snapshot.version)}</p>
-  ${item.rangePublishers === 1 && !item.reviewed ? `<p class="v2-evidence-line">${t('Die Empfehlung für diese Distanz stützt sich auf eine aktuelle Quelle.',
-    'One current source supports this recommendation for the selected range.', 'Una fuente reciente respalda esta recomendación para la distancia elegida.',
-    'Рекомендация для этой дистанции основана на одном актуальном источнике.')}</p>` : ''}
+  <p class="v2-evidence-line">${snapshot.archived ? t('Archiv', 'Archive', 'Archivo', 'Архив') + ' · ' : ''}${metaOrigin(item)} · ${t('Stand', 'As of')}
+    ${html(jobTime(item.checkedAt || snapshot.researchedAt))}${snapshot.season ? ' · Season ' + html(snapshot.season) : ''}</p>
   ${rowActions(
-    metaBuildForCheck(item) ? `<button class="v2-action solid" type="button" data-intel-import="${action}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button>` : '',
+    !snapshot.archived && metaBuildForCheck(item) ? `<button class="v2-action solid" type="button" data-intel-import="${action}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button>` : '',
     `<button class="v2-action" type="button" data-intel-download="${action}">${t('Komplettes Loadout als PNG', 'Download full loadout as PNG', 'Descargar configuración completa en PNG', 'Скачать всю сборку в PNG')}</button>`
   )}
-  ${distance && B(item.distanceReason) ? `<section class="v2-panel"><h3>${t('Warum diese Distanz?', 'Why this range?')}</h3>
-    <p>${html(L(item.distanceReason))}</p>${sourceLink(item.distanceSource?.url, item.distanceSource?.title)}</section>` : ''}
   ${metaLanguageButtons()}
   ${localizedWeapons(item.build).filter(weapon => weapon.parts.length).map(({ name, parts }) =>
-    `<section class="v2-panel"><h3>${html(name)} · ${metaLanguage === 'de' ? 'Aufsätze' : 'Attachments'}</h3>
+    `<section class="v2-panel" lang="${metaLanguage}"><h3>${html(name)} · ${metaPartsLabel()}</h3>
       <ul class="v2-parts">${parts.map(part => `<li>${part.label ? `<small>${html(part.label)}</small>` : ''}<b>${html(part.name)}</b></li>`).join('')}</ul></section>`).join('')}
   ${equipment.length ? `<section class="v2-panel"><h3>${label('Ausrüstung und Extras')}</h3><ul class="v2-parts">
     ${equipment.map(item => `<li><small>${html(item.label)}</small><b>${html(item.name)}</b></li>`).join('')}</ul></section>` : ''}
@@ -290,51 +301,65 @@ function metaDetail(item, snapshot) {
     ${breakdown(t('Stärken', 'Strengths'), item.strengths)}
     ${breakdown(t('Was du abwägst', 'Trade-offs'), item.weaknesses)}
   </div>
-  ${item.alternatives.length ? `<section class="v2-panel"><h3>${t('Alternative Aufsätze', 'Alternative attachments')}</h3>
-    <ul class="v2-points">${item.alternatives.map(option => `<li><b>${html(option.part.name)}</b> · ${html(L(option.reason))}
-      ${sourceLink(option.source.url, option.source.title)}</li>`).join('')}</ul></section>` : ''}
-  <section class="v2-panel"><h3>${t('Quellen der Analyse', 'Sources for this analysis')}</h3>
-    ${item.rangeConfirmed ? `<p>${t('Die Aufsätze stehen in der ersten Quelle. Die weiteren Quellen liefern den Vergleich für diese Empfehlung.',
-      'The attachments are listed in the first source. The other sources provide context for this recommendation.')}</p>` : ''}
-    ${sourceTags(item.sources)}</section>`;
+  ${item.alternatives?.length ? `<section class="v2-panel"><h3>${t('Alternative Aufsätze', 'Alternative attachments')}</h3>
+    <ul class="v2-points">${item.alternatives.map(option => `<li><b>${html(metaPartText(option.part, metaCatalogWeapon(item.build), item.build.mode, metaLanguage).name)}</b>
+      · ${html(L(option.reason))}</li>`).join('')}</ul></section>` : ''}`;
 }
 
 
-function metaFilters() {
-  const distance = metaDistance();
+function metaFilters(data) {
+  const classes = Object.entries(META_CLASSES);
+  const season = archiveSeason();
+  const seasons = [...new Set([...(data?.seasons || []).map(item => String(item.season)), ...(season ? [season] : [])])];
+  const choice = (value, caption, selected) => `<option value="${html(value)}"${value === selected ? ' selected' : ''}>${html(caption)}</option>`;
   return `${modeChooser(mode, analysedModes)}
-    <fieldset class="v2-meta-ranges">
-      <legend class="v2-sr">${t('Gefechtsdistanz', 'Engagement range', 'Distancia de combate', 'Дистанция боя')}</legend>
-      ${Object.entries(metaRanges).map(([id, [title, note]]) => `<button type="button" class="v2-tile tone-${id === 'short' ? 'gold' : 'violet'}"
-        data-meta-distance="${id}" aria-pressed="${id === distance}">
-        ${ico(id === 'short' ? 'weaponCheck' : 'target')}<span><strong>${title}</strong><small>${note}</small></span>
-      </button>`).join('')}
-    </fieldset>`;
+    <div class="v2-meta-filters v2-panel">
+      <label>${t('Season', 'Season', 'Temporada', 'Сезон')}<select id="metaSeasonPicker" data-meta-filter="season">
+        ${choice('', t('Aktuelle Meta', 'Current meta', 'Meta actual', 'Текущая мета'), season)}
+        ${seasons.map(value => choice(value, t(`Season ${value} Meta`, `Season ${value} Meta`, `Meta de la temporada ${value}`, `Мета сезона ${value}`), season)).join('')}
+      </select></label>
+      <label>${t('Waffenklasse', 'Weapon class', 'Clase de arma', 'Класс оружия')}<select id="metaClassPicker" data-meta-filter="class">
+        ${choice('', t('Alle Waffenklassen', 'All weapon classes', 'Todas las clases', 'Все классы оружия'), selectedClass())}
+        ${classes.map(([key, title]) => choice(key, title, selectedClass())).join('')}
+      </select></label>
+    </div>`;
 }
 
 function onMeta(data, pending) {
   const snapshot = data?.snapshot;
   const pair = recommendedPair(data);
-  const list = Object.values(pair).filter(Boolean);
+  const list = Object.values(pair);
+  const currentClass = selectedClass();
+  const classPicks = snapshot?.classPicks || Object.fromEntries(list.map(item => [item.category === 'marksman' ? 'dmr' : item.category, item]));
   const requested = currentParam('weapon');
   const variant = currentParam('variant');
   const requestedDistance = currentParam('distance');
-  const picked = list.find(entry => entry.build.weaponId === requested &&
+  const options = currentClass ? [classPicks[currentClass]].filter(Boolean) : [...list, ...Object.values(classPicks)];
+  const picked = options.find(entry => entry.build.weaponId === requested &&
     (!variant || variant === (entry.id || entry.build.weaponId)) && (!requestedDistance || requestedDistance === entry.distance));
-  if (picked) return metaFilters() + metaDetail(picked, snapshot);
+  if (picked) return metaFilters(data) + metaDetail(picked, snapshot);
   const pairAction = list.length === 2 ? rememberBuild('meta-pair', [pair.short,pair.long]) : '';
   const ranges = metaDistance() === 'short' ? ['short', 'long'] : ['long', 'short'];
-  return `<header class="v2-meta-heading v2-meta-trophy"><div><h1>eUpdate-Meta</h1><p>${t('Empfehlungen für deinen Modus und deine Gefechtsdistanz.',
-    'Recommendations for your mode and engagement range.', 'Recomendaciones para tu modo y distancia.', 'Рекомендации по режиму и дистанции.')}</p></div>${navigationArt('meta')}</header>
-    ${metaFilters()}
+  const classes = currentClass ? [currentClass] : Object.keys(META_CLASSES).filter(key => classPicks[key]);
+  const archive = archiveSeason();
+  const heading = archive ? t(`Season ${archive} Meta`, `Season ${archive} Meta`, `Meta de la temporada ${archive}`, `Мета сезона ${archive}`) : 'eUpdate-Meta';
+  return `<header class="v2-meta-heading v2-meta-trophy"><div><h1>${heading}</h1><p>${archive ?
+    t('Archivierte Loadouts nach Spielmodus und Waffenklasse.', 'Archived loadouts by mode and weapon class.', 'Configuraciones archivadas por modo y clase.', 'Архив сборок по режиму и классу оружия.') :
+    t('Empfohlene Loadouts nach Spielmodus und Waffenklasse.', 'Recommended loadouts by mode and weapon class.',
+      'Configuraciones recomendadas por modo y clase de arma.', 'Рекомендуемые сборки по режиму и классу оружия.')}</p></div>${navigationArt('meta')}</header>
+    ${metaFilters(data)}
     <section class="v2-meta-results" aria-busy="${pending}">
       ${isUpcoming(data) ? `<section class="v2-panel tone-gold"><h2>${rankedLabel()}</h2>
-        <p>${t('Sobald Ranked offiziell startet, findest du hier die Empfehlungen für beide Distanzen.', 'When Ranked officially opens, you’ll find picks for both ranges here.')}</p>
-        ${sourceLink(data?.modeStatus?.source, t('Offizielle Patchnotes', 'Official patch notes'))}</section>` :
-        `<div class="v2-meta-pair">${ranges.map(range => topMeta(pair[range], range, pending)).join('')}</div>`}
-      ${pairAction ? rowActions(`<button class="v2-action solid gold" type="button" data-intel-download="${pairAction}">${t('Beide Loadouts als PNG', 'Download both loadouts as PNG')}</button>`) : ''}
+        <p>${t('Zum Start der Rangliste erscheinen hier Empfehlungen für diesen Modus.', 'Ranked recommendations will appear when the mode launches.')}</p></section>` :
+        classes.length ? `<div class="v2-meta-pair v2-class-grid">${classes.map(key => topMeta(classPicks[key], '', pending, key)).join('')}</div>` :
+        textPanel(t('Waffenklassen', 'Weapon classes'), pending ? t('Loadouts werden geladen …', 'Loading loadouts …') :
+          t('Für diese Auswahl sind noch keine Loadouts verfügbar.', 'No loadouts are available for this selection yet.'))}
+      ${!currentClass && !isUpcoming(data) && (list.length || requestedDistance) ? `<details class="v2-panel v2-distance-list" id="metaRangeList"${requestedDistance ? ' open' : ''}>
+        <summary>${t('Nach Gefechtsdistanz', 'By engagement range', 'Por distancia', 'По дистанции боя')}</summary>
+        <div class="v2-meta-pair">${ranges.map(range => topMeta(pair[range], range, pending)).join('')}</div>
+        ${pairAction ? rowActions(`<button class="v2-action solid gold" type="button" data-intel-download="${pairAction}">${t('Beide Loadouts als PNG', 'Download both loadouts as PNG')}</button>`) : ''}</details>` : ''}
     </section>
-    ${rowActions(localLink('checker', 'Bauen/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
+    ${archive ? '' : rowActions(localLink('checker', 'Bauen/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
 }
 
 function infoItem(item) {
@@ -444,6 +469,9 @@ function onUpdates(data) {
   const changes = withNews(current.filter(item => ['patch', 'comeback'].includes(item.kind)), data?.news || []).slice(0, 6);
   const issues = current.filter(item => item.kind === 'issue');
   const events = current.filter(item => ['event','reward'].includes(item.kind));
+  const eventTeaser = events.find(item => item.start && item.end) || events[0];
+  const eventHeadline = eventTeaser ? html(L(eventTeaser.title)) + (eventTeaser.state === 'upcoming' && eventTeaser.start ?
+    ' · ' + t('ab', 'from', 'desde', 'с') + ' ' + html(jobDate(eventTeaser.start)) : '') : eventsDescription();
   const trends = current.filter(item => item.kind === 'trend');
   return `${pageHero(t('AKTUELLE INFOS', 'LATEST UPDATES', 'ÚLTIMAS NOVEDADES', 'СВЕЖИЕ НОВОСТИ'), 'gold', { character: true,
     description: t('Serverstatus, bekannte Fehler und wichtige Änderungen.', 'Server status, known issues and important changes.',
@@ -461,7 +489,7 @@ function onUpdates(data) {
     t('Patchnotes, Balance und News.', 'Patch notes, balance and news.', 'Notas del parche, equilibrio y noticias.', 'Патчноуты, баланс и новости.'),
     'clipboard', 'cyan', itemsOr(changes, t('Aktuelle Meldungen findest du im Newsarchiv.', 'Find recent stories in the news archive.')) +
     rowActions(localLink('events', 'News/', t('Newsarchiv', 'News archive', 'Archivo de noticias', 'Архив новостей'))))}
-  ${foldFeature('events', eventsLabel(), events.length ? html(L(events[0].title)) : eventsDescription(), 'xp', 'violet',
+  ${foldFeature('events', eventsLabel(), eventHeadline, 'xp', 'violet',
     itemsOr(events, noEvents()), liveEvents(events) ? liveBadge() : '')}
   ${foldFeature('trends', t('Community-Trends', 'Community trends', 'Tendencias de la comunidad', 'Тренды сообщества'),
     t('Belegte Entwicklungen und Spielerzahlen auf Steam.', 'Sourced developments and Steam player counts.',
@@ -676,7 +704,8 @@ function updateHeaderBack(view) {
   if (!target) return;
   const distance = metaDistance();
   target.innerHTML = view === 'streamer' ? back('streamers','Streamer/') :
-    view === 'meta' && currentParam('weapon') ? back('meta', q('Meta/', { mode, ...(distance && { distance }) })) :
+    view === 'meta' && currentParam('weapon') ? back('meta', q('Meta/', { ...metaBrowse(),
+      ...(!selectedClass() && currentParam('distance') && { distance }) })) :
     view === 'meta' || view === 'updates' ? back() : '';
 }
 
@@ -735,9 +764,11 @@ export async function activateExperience(view, options = {}) {
     }
     if (view === 'meta') {
       const focused = document.activeElement?.dataset;
+      const openRanges = options.keep && target.querySelector('#metaRangeList')?.open;
       target.innerHTML = onMeta(data, pending);
-      if (focused?.metaDistance) target.querySelector('[data-meta-distance][aria-pressed="true"]')?.focus({ preventScroll: true });
+      if (openRanges && target.querySelector('#metaRangeList')) target.querySelector('#metaRangeList').open = true;
       if (focused?.preferredMode) target.querySelector('[data-preferred-mode][aria-pressed="true"]')?.focus({ preventScroll: true });
+      if (focused?.metaFilter) target.querySelector(`[data-meta-filter="${focused.metaFilter}"]`)?.focus({ preventScroll: true });
     }
     if (view === 'updates') {
       const open = options.keep || atDeadline ? new Set([...target.querySelectorAll('details[open]')].map(detail => detail.id)) : null;
@@ -774,7 +805,9 @@ export async function activateExperience(view, options = {}) {
     const slug = currentParam('slug');
     result = /^[a-z0-9-]{1,70}$/.test(slug || '') ? await serverGet('/api/update/streamers/' + slug).catch(() => null) : null;
   } else {
-    const query = view === 'comeback' ? { since: briefing.since, platform: briefing.platform } : {};
+    const season = view === 'meta' && archiveSeason();
+    const query = view === 'comeback' ? { since: briefing.since, platform: briefing.platform } :
+      view === 'meta' ? { history: '1', ...(season && { season }) } : {};
     const [data, directory] = await Promise.all([
       loadIntel(mode, query, options.fresh),
       view === 'streamers' ? serverGet('/api/update/streamers').catch(() => null) : null,
@@ -870,7 +903,7 @@ function updateComebackForm(form) {
 function click(event) {
   const control = event.target.closest('button,a');
   if (!control) return;
-  const { preferredMode: selected, metaDistance: selectedDistance, metaLanguage: language, comebackPreset, intelWeapon, intelPost,
+  const { preferredMode: selected, metaLanguage: language, comebackPreset, intelWeapon, intelPost,
     intelShare, intelImport, intelDownload, v2Utility } = control.dataset;
   if (selected && Object.hasOwn(MODE_LABELS, selected)) {
     if (currentView() === 'checker') {
@@ -882,19 +915,15 @@ function click(event) {
     storeMode(mode);
     syncButtons();
     if (currentView() === 'meta') {
-      navigate('meta', { params: { mode, distance: metaDistance() }, replace: true });
+      navigate('meta', { params: metaBrowse(), replace: true });
       return;
     }
     activateExperience(currentView());
   }
-  if (selectedDistance && currentView() === 'meta' && Object.hasOwn(metaRanges, selectedDistance)) {
-    navigate('meta', { params: { mode, distance: selectedDistance }, replace: true });
-    return;
-  }
-  if ((language === 'de' || language === 'en') && currentView() === 'meta') {
+  if (META_LANGUAGES.includes(language) && ['home', 'meta'].includes(currentView())) {
     metaLanguage = language;
     try { localStorage.setItem('eupdate_meta_language', language); } catch {}
-    activateExperience('meta', { keep: true }).then(() => document.querySelector(`[data-meta-language="${language}"]`)?.focus({ preventScroll: true }));
+    activateExperience(currentView(), { keep: true }).then(() => document.querySelector(`[data-meta-language="${language}"]`)?.focus({ preventScroll: true }));
     return;
   }
   if (comebackPreset && currentView() === 'comeback') {
@@ -1007,6 +1036,13 @@ export function mountExperience() {
     refreshCreatorResults();
   });
   document.addEventListener('change', event => {
+    const filter = event.target.dataset.metaFilter;
+    if (filter && currentView() === 'meta') {
+      const params = { ...metaBrowse(), [filter]: event.target.value };
+      if (!params[filter]) delete params[filter];
+      navigate('meta', { params, replace: true });
+      return;
+    }
     if (event.target.form?.id === 'v2-comeback-form') updateComebackForm(event.target.form);
   });
   document.addEventListener('submit', event => {

@@ -548,8 +548,10 @@ async function downloadMetaImage(cards, { mode, language, filename }) {
   const ctx = canvas.getContext('2d');
   const inset = EXPORT_MARGIN + 34;
   const width = EXPORT_WIDTH - 2 * inset;
-  const labels = language === 'en' ? { gear: 'Equipment', sources: 'Sources', checked: 'Checked' } :
-    { gear: 'Ausrüstung', sources: 'Quellen', checked: 'Stand' };
+  const labels = ({
+    de: { gear: 'Ausrüstung', checked: 'Stand' }, en: { gear: 'Equipment', checked: 'Checked' },
+    es: { gear: 'Equipamiento', checked: 'Actualizado' }, ru: { gear: 'Снаряжение', checked: 'Обновлено' },
+  })[language];
   const measure = (str, size, offset = 0) => {
     ctx.font = `500 ${size}px Geist, Arial, sans-serif`;
     return exportTextLines(ctx, str, width - offset).filter(Boolean);
@@ -558,14 +560,10 @@ async function downloadMetaImage(cards, { mode, language, filename }) {
     const weapons = card.weapons.map(weapon => ({ ...weapon, rows: weapon.parts.map(part => ({ ...part, lines: measure(part.name, 28, 246) })) }));
     const gear = card.gear.map(entry => ({ ...entry, lines: measure(entry.name, 28, 246) }));
     const description = measure(card.description, 24);
-    const sources = [...new Set(card.sources.map(source => {
-      try { return new URL(source.url).hostname.replace(/^www\./, ''); } catch { return ''; }
-    }).filter(Boolean))];
-    const sourceLines = sources.length ? measure(labels.sources + ' · ' + sources.join(' · '), 21) : [];
     const rowsHeight = rows => rows.reduce((sum, row) => sum + Math.max(50, row.lines.length * 33 + 12), 0);
     const height = 86 + weapons.reduce((sum, weapon) => sum + 64 + (weapon.imageUrl ? 225 : 0) + rowsHeight(weapon.rows) + 22, 0) +
-      (gear.length ? 52 + rowsHeight(gear) : 0) + description.length * 32 + sourceLines.length * 27 + (card.checkedAt ? 31 : 0) + 39;
-    return { ...card, weapons, gear, description, sourceLines, height };
+      (gear.length ? 52 + rowsHeight(gear) : 0) + description.length * 32 + (card.checkedAt ? 31 : 0) + 39;
+    return { ...card, weapons, gear, description, height };
   });
   canvas.height = 152 + renderPlan.reduce((total, card) => total + card.height + 24, 0) + 14;
   ctx.fillStyle = INK;
@@ -627,7 +625,6 @@ async function downloadMetaImage(cards, { mode, language, filename }) {
     card.description.forEach(line => { ctx.fillText(line, inset, y + 23, width); y += 32; });
     ctx.fillStyle = '#cdc2d7';
     ctx.font = '500 21px Geist, Arial, sans-serif';
-    card.sourceLines.forEach(line => { ctx.fillText(line, inset, y + 22, width); y += 27; });
     if (card.checkedAt) ctx.fillText(labels.checked + ' · ' + new Date(card.checkedAt).toLocaleDateString(language, {
       timeZone: 'Europe/Berlin', year: 'numeric', month: 'short', day: 'numeric',
     }), inset, y + 25);

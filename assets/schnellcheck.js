@@ -1,5 +1,5 @@
 import { closeModal, el, head, html, modal, serverGet, siteConfig, toast } from './app.js';
-import { ATTACHMENT_BY, BY, CAT, CLASS, WM, art } from './katalog.js';
+import { ATTACHMENT_BY, BY, CAT, CLASS, WM, art, loadWeaponCatalog } from './katalog.js';
 import { currentAttachmentId, weaponNames } from './katalog-abgleich.js';
 import { attachmentArtwork, knownAttachmentIds, planAttachmentChange, standardCount, apexConflictMessage } from './aufsaetze.js';
 import { availableInMode } from './mw4-ausruestung.js';
@@ -7,11 +7,11 @@ import { appLanguage, contentLanguage, label, locale, text as t } from './app-sp
 import { loadIntel, loadWeaponGuide, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
 import { currentView, navigate } from './navigation.js';
 import { weaponCheck } from './waffencheck.js';
-import { WEAPON_DISTANCES, distanceOptions, weaponProfile } from './waffenprofil.js';
+import { WEAPON_DISTANCES, distanceName, distanceOptions, weaponProfile } from './waffenprofil.js';
 import { storePrivateWeapon } from './private-loadouts.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { graffiti, ico, modeChooser, modeTitle, navigationArt, pageHero } from './bubble-elements.js';
-import { metaCatalogWeapon, metaPartForCheck } from './meta-build.js';
+import { metaAttachmentSlot, metaCatalogWeapon, metaPartForCheck } from './meta-build.js';
 
 const KEY = 'eupdate_quick_check_v1';
 let draft = { id: '', ids: [], range: '', loot: false, skin: '' };
@@ -140,35 +140,83 @@ function renderReport() {
     target.innerHTML = reportStart + `<p role="status">${status}</p></div></section>`;
     return;
   }
-  const { match, count, suggestions, researchedAt, queuedAt, overlap, upcoming } = report;
+  const { match, count, suggestions, researchedAt, queuedAt, upcoming, isMetaPick } = report;
   const assessment = match ? `<div class="v2-social">${(match.sources || []).map(source).join('')}</div>
     ${researchedAt ? `<p class="v2-evidence-line">${t('Stand', 'As of')} ${html(new Date(researchedAt).toLocaleDateString(locale))}</p>` : ''}` :
     queuedAt ? `<p class="v2-evidence-line">${t('Zuletzt nach einem Setup gesucht am', 'Last searched for a build on')} ${html(new Date(queuedAt).toLocaleDateString(locale))}</p>` : '';
   const matches = t('Passende Community-Setups', 'Matching community builds', 'Configuraciones de la comunidad', 'Подходящие сборки сообщества');
   const parts = selectedParts(activeWeapon());
   const local = localFeedback(activeWeapon(), draft.range, parts);
+  const comparison = match ? compareToSetup(parts, report.reference, maxParts()) : null;
   const note = upcoming ? t('Ranked startet mit Season 2. Du kannst schon jetzt deine Auswahl durchgehen.', 'Ranked starts with Season 2. You can already review your selection.') :
     t('Ein aktuelles Setup für diese Waffe und diesen Modus wird noch recherchiert.', 'A current build for this weapon and mode is still being researched.');
-  const changes = suggestions.map(item => {
-    const current = parts.find(part => part.slot === item.part.slot);
+  const changes = (comparison?.changes || suggestions).map(item => {
+    const current = item.before || parts.find(part => part.slot === item.part?.slot);
+    const slot = item.part?.slot || current.slot;
+    const operation = item.remove ? t('Entfernen', 'Remove', 'Quitar', 'Снять') : current ?
+      t('Ersetzen', 'Replace', 'Sustituir', 'Заменить') : t('Hinzufügen', 'Add', 'Añadir', 'Добавить');
+    const title = match ? operation : t('Empfohlene Alternative', 'Recommended alternative', 'Alternativa recomendada', 'Рекомендуемая альтернатива');
+    const targetName = item.remove ? t('Nicht im Vergleichs-Loadout', 'Outside the reference build', 'Fuera de la configuración de referencia', 'Нет в эталонной сборке') : partName(item.part);
+    const replacement = current && current.slot !== slot ? current.id : '';
+    const unavailable = item.part?.id ? t('Prüfe zuerst die belegten und inkompatiblen Aufsatzplätze.',
+      'Check occupied and incompatible attachment slots first.') :
+      t('Dieser Aufsatz ist im Waffencheck noch nicht auswählbar.', 'This attachment is not selectable in the checker yet.',
+        'Este accesorio aún no se puede seleccionar.', 'Этот модуль пока нельзя выбрать.');
+    const action = item.remove ? `<button class="v2-action" type="button" data-check-apply-remove="${html(current.id)}">${operation}</button>` :
+      item.part.id && item.enabled !== false ? `<button class="v2-action solid gold" type="button" data-check-apply="${html(item.part.id)}"
+        data-check-replace="${html(replacement)}">${t('Übernehmen', 'Apply', 'Aplicar', 'Применить')}</button>` :
+        `<small>${unavailable}</small>`;
     return `<article class="v2-panel tone-gold quick-suggestion">
-      <div class="quick-suggestion-copy"><small>${html(item.type)} · ${html(category(item.part.slot))}</small>
-        <h3>${t('Empfohlene Alternative', 'Recommended alternative', 'Alternativa recomendada', 'Рекомендуемая альтернатива')}</h3>
-        <p>${html(item.reason)}</p>${source(item.source)}</div>
+      <div class="quick-suggestion-copy"><small>${html(item.type || (isMetaPick ? 'eUpdate-Meta' : t('Vergleichs-Loadout', 'Reference build')))} · ${html(category(slot))}</small>
+        <h3>${title}</h3>
+        ${item.reason ? `<p>${html(item.reason)}</p>` : ''}${source(item.source)}</div>
       <div class="quick-compare">
-        <span>${partArt(item.part.slot)}<b>${html(current ? partName(current) : t('Freier Platz','Empty slot','Ranura libre','Свободный слот'))}</b></span>
+        <span>${partArt(current?.slot || slot)}<b>${html(current ? partName(current) : t('Freier Platz','Empty slot','Ranura libre','Свободный слот'))}</b></span>
         ${ico('chevron')}
-        <span class="quick-recommended">${partArt(item.part.slot)}<b>${html(partName(item.part))}</b></span>
+        <span class="quick-recommended">${partArt(slot)}<b>${html(targetName)}</b></span>
       </div>
-      <button class="v2-action solid gold" type="button" data-check-apply="${html(item.part.id)}">${t('Übernehmen', 'Apply', 'Aplicar', 'Применить')}</button></article>`;
+      ${action}</article>`;
   }).join('');
+  const matched = comparison && t(`${comparison.overlap} von ${parts.length} gewählten Aufsätzen stimmen mit dem Vergleichs-Loadout überein.`,
+    `${comparison.overlap} of your ${parts.length} selected attachments match the reference build.`,
+    `${comparison.overlap} de tus ${parts.length} accesorios coinciden con la configuración de referencia.`,
+    `Совпало модулей: ${comparison.overlap} из ${parts.length}.`);
+  const referenceType = isMetaPick ? 'eUpdate-Meta' : t('Vergleichs-Loadout', 'Reference build', 'Configuración de referencia', 'Эталонная сборка');
   target.innerHTML = reportStart + `<ul class="quick-signals">${signal('check', html(local.choices))}
-    ${match && overlap ? signal('chart', html(t(`${overlap} deiner Aufsätze findest du auch im empfohlenen Setup.`, `${overlap} of your attachments are in the recommended build.`))) : ''}
+    ${comparison ? signal('chart', html(matched)) : ''}
+    ${match ? signal('info', html([referenceType, modeTitle(preferredMode()), match.distance && distanceName(match.distance, appLanguage)].filter(Boolean).join(' · '))) : ''}
     ${count ? signal('chart', matches + ' · ' + count) : ''}
     ${signal('info', html(match ? summary(match.summary) || local.hint : local.hint))}
     ${match ? '' : signal('info', html(note))}</ul>${assessment}</div></section>${changes}
     <button class="v2-action" type="button" id="quickSavePrivate">${draft.reference ? t('Änderungen speichern', 'Save changes', 'Guardar cambios', 'Сохранить изменения') :
       t('Privat speichern', 'Save privately', 'Guardar en privado', 'Сохранить для себя')}</button>`;
+}
+
+function compareToSetup(current, reference, limit) {
+  const slots = new Set(reference.map(part => part.slot).filter(Boolean));
+  const completeSlots = slots.size === reference.length && reference.length >= 5;
+  const extras = completeSlots ? current.filter(part => !slots.has(part.slot)) : [];
+  const same = (active, wanted) => active && (wanted.id ? active.id === wanted.id :
+    active.name.normalize('NFKC').toLowerCase() === wanted.name.normalize('NFKC').toLowerCase());
+  const changes = [];
+  let overlap = 0;
+  for (const part of reference) {
+    const before = current.find(active => active.slot === part.slot);
+    if (same(before, part)) { overlap++; continue; }
+    let replaced = before;
+    let enabled = part.id && Boolean(planAttachmentChange(current, part, limit).parts);
+    if (part.id && !enabled && !before) {
+      const extra = extras.find(active => planAttachmentChange(current.filter(value => value.id !== active.id), part, limit).parts);
+      if (extra) {
+        replaced = extra;
+        extras.splice(extras.indexOf(extra), 1);
+        enabled = true;
+      }
+    }
+    changes.push({ part, before: replaced, enabled });
+  }
+  for (const before of extras) changes.push({ before, remove: true });
+  return { changes, overlap };
 }
 
 function attachmentTiles(allowed, parts) {
@@ -328,12 +376,13 @@ function updateDraft() {
   renderQuickCheck();
 }
 
-function equip(id) {
+function equip(id, replace) {
   const w = activeWeapon();
   const allowed = knownAttachmentIds(w, weaponMode());
   const part = normalizePart(w, id, allowed);
   if (!part) return false;
-  const next = planAttachmentChange(selectedParts(w, allowed), part, maxParts());
+  const current = selectedParts(w, allowed);
+  const next = planAttachmentChange(replace ? current.filter(item => item.id !== replace) : current, part, maxParts());
   if (!next.parts) {
     const message = t('Der Aufsatz passt erst, wenn du einen belegten oder inkompatiblen Aufsatz entfernst.', 'Remove an occupied or incompatible attachment slot before applying this part.',
       'Quita un accesorio incompatible o libera un espacio antes de añadir este.', 'Освободите слот или снимите несовместимый модуль.');
@@ -373,7 +422,7 @@ async function analyse() {
   renderQuickCheck();
   const mode = preferredMode();
   const [intel, posts, guide] = await Promise.all([
-    loadIntel(mode), serverGet('/api/sets').catch(() => null), loadWeaponGuide(mode, w.id),
+    loadIntel(mode), serverGet('/api/sets').catch(() => null), loadWeaponGuide(mode, w.id), loadWeaponCatalog().catch(() => null),
   ]);
   if (ownRequest !== request) return;
   const allowed = knownAttachmentIds(w, playMode(mode));
@@ -387,10 +436,15 @@ async function analyse() {
   };
   const canEquip = p => Boolean(planAttachmentChange(current, p, maxParts()).parts);
   const snapshot = intel?.snapshot;
-  const pool = guide?.availability === 'upcoming' ? [] : (guide?.guides?.length ? guide.guides :
-    snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => !r.stale && metaCatalogWeapon(r.build)?.id === w.id) : []);
-  const match = draft.range ? pool.find(r => r.distance === draft.range) || pool.find(r => r.distance === 'allround') ||
-    pool.find(r => !r.distance) : pool[0];
+  const forWeapon = item => !item.stale && (metaCatalogWeapon(item.build)?.id === w.id ||
+    (item.build.weapons?.[0]?.name || '').normalize('NFKC').toLowerCase() === name(w).normalize('NFKC').toLowerCase());
+  const publicMeta = [...Object.values(snapshot?.picks || {}), ...Object.values(snapshot?.classPicks || {})].filter(forWeapon);
+  const pick = entries => entries.find(item => draft.range && item.distance === draft.range) ||
+    entries.find(item => item.distance === 'allround') || entries[0];
+  const pool = (guide?.guides || []).filter(forWeapon);
+  const fallback = (snapshot?.recommendations || []).filter(forWeapon);
+  const match = guide?.availability === 'upcoming' || intel?.modeStatus?.state === 'upcoming' ? null :
+    pick(publicMeta) || pick(pool) || pick(fallback);
   const range = draft.range || match?.distance;
   const sample = range && Number.isSafeInteger(siteConfig.weaponCheckSeason) ? weaponCheck(
     [...(posts?.sets || []), ...(posts?.creators || [])],
@@ -405,15 +459,11 @@ async function analyse() {
     present.add(part.id);
     suggestions.push({ part, type, reason, source: ref });
   }
-  const isMetaPick = match && Object.values(snapshot?.picks || {}).some(item => item.id === match.id);
-  const meta = isMetaPick ? 'eUpdate-Meta' : t('Waffenempfehlung', 'Weapon recommendation', 'Recomendación de arma', 'Рекомендация по оружию');
+  const isMetaPick = Boolean(match && (publicMeta.includes(match) || match.meta));
   const reportedParts = entry => entry?.build.weapons?.[0]?.parts ||
     resolve(entry?.build.attachments?.[w.id], entry?.build || {});
-  const originalParts = reportedParts(match);
-  const overlap = originalParts.map(part => normalize(part) || metaPartForCheck(part, allowed)).filter(part => part && present.has(part.id)).length;
-  for (const part of originalParts) add(part, meta,
-    summary(match.summary) || t('Dieser Aufsatz gehört zum veröffentlichten Setup für deine Waffe.', 'This attachment is part of the published build for your weapon.'), match.sources?.[0]);
-  for (const alt of match?.alternatives || []) add(alt.part, meta, summary(alt.reason), alt.source);
+  const reference = (reportedParts(match) || []).map(part => normalize(part) || metaPartForCheck(part, allowed) ||
+    { slot: metaAttachmentSlot(part.slot), name: part.name });
   for (const pro of snapshot && !snapshot.stale ? snapshot.pro || [] : []) {
     if (pro.stale || pro.olderThanPatch || metaCatalogWeapon(pro.build)?.id !== w.id || pro.build.mode !== playMode(mode)) continue;
     for (const part of reportedParts(pro)) add(part, 'Pro-Loadout',
@@ -423,7 +473,7 @@ async function analyse() {
   for (const { part, count } of sample.suggestions) add(part, 'Community',
     t(`In ${count} passenden Community-Setups verwendet.`, `Used in ${count} matching community builds.`,
       `Se usa en ${count} configuraciones similares de la comunidad.`, `Используется в ${count} подходящих сборках сообщества.`));
-  report = { match, count: sample.count, suggestions: suggestions.slice(0, 5), overlap,
+  report = { match, count: sample.count, suggestions: suggestions.slice(0, 5), reference, isMetaPick,
     queuedAt: guide?.checkedAt, upcoming: guide?.availability === 'upcoming' || intel?.modeStatus?.state === 'upcoming',
     researchedAt: match?.checkedAt || snapshot?.researchedAt };
   pending = false;
@@ -482,7 +532,13 @@ document.addEventListener('click', event => {
     updateDraft();
     el('quickAddPart')?.focus({ preventScroll: true });
   }
-  if (button.dataset.checkApply && equip(button.dataset.checkApply)) {
+  if (button.dataset.checkApplyRemove) {
+    draft.ids = draft.ids.filter(id => id !== button.dataset.checkApplyRemove);
+    saveDraft();
+    renderQuickCheck();
+    (document.querySelector('[data-check-apply], [data-check-apply-remove]') || el('quickSavePrivate'))?.focus({ preventScroll: true });
+  }
+  if (button.dataset.checkApply && equip(button.dataset.checkApply, button.dataset.checkReplace)) {
     const selected = selectedParts(activeWeapon());
     report.suggestions = report.suggestions.filter(({ part }) => part.id !== button.dataset.checkApply &&
       !selected.some(item => item.id === part.id) && planAttachmentChange(selected, part, maxParts()).parts);

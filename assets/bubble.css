@@ -1326,6 +1326,30 @@ html[data-app-theme="light"] .eupdate-v2 :is(.v2-info-options,.v2-creator-option
 .v2-meta-pair { display: grid; gap: 13px; }
 .v2-meta-languages { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .v2-meta-languages > [aria-pressed="true"] { background: linear-gradient(#ffe97d,#ffbc00); color: #201306; border-color: #ffeb9c; }
+.v2-meta-board .v2-meta-languages { margin: 0 0 12px; }
+.v2-meta-languages > button { padding: .43rem .62rem; min-height: 36px; font-size: .79rem; white-space: nowrap; }
+.v2-meta-flag { display: inline-block; vertical-align: middle; width: 18px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px #ffffff38; }
+.v2-meta-flag.flag-de { background: linear-gradient(#1b1b1b 33.3%,#ce1729 33.3% 66.7%,#ffce17 66.7%); }
+.v2-meta-flag.flag-ru { background: linear-gradient(#ffffff 33.3%,#1746c4 33.3% 66.7%,#d52b35 66.7%); }
+.v2-meta-flag.flag-es { background: linear-gradient(#b01c28 25%,#ffcd1b 25% 75%,#b01c28 75%); }
+.v2-meta-flag.flag-en {
+  background: linear-gradient(90deg,transparent 42%,#c51836 42% 58%,transparent 58%),
+    linear-gradient(transparent 36%,#c51836 36% 64%,transparent 64%),
+    linear-gradient(90deg,transparent 35%,#fff 35% 65%,transparent 65%),
+    linear-gradient(transparent 26%,#fff 26% 74%,transparent 74%),
+    linear-gradient(33deg,transparent 43%,#fff 43% 57%,transparent 57%),
+    linear-gradient(-33deg,transparent 43%,#fff 43% 57%,transparent 57%), #163d84;
+}
+.v2-meta-pick li small { display: block; opacity: .8; font-weight: 500; }
+.v2-meta-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; }
+.v2-meta-filters label { display: grid; gap: 5px; font-weight: 720; font-size: .85rem; }
+.v2-meta-filters select { inline-size: 100%; min-width: 0; min-height: 44px; padding: 6px 9px; border: 1px solid #6c606d; border-radius: 12px; }
+.v2-distance-list > summary { cursor: pointer; font-weight: 800; }
+.v2-distance-list[open] > .v2-meta-pair { margin-block-start: 10px; }
+@media (min-width: 1000px) {
+  .v2-class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2-class-grid .v2-top-meta { min-height: 225px; }
+}
 .v2-news-status { margin-inline-start: 10px; text-decoration: none; }
 .v2-community-trend dl { display: flex; flex-wrap: wrap; gap: 12px 25px; margin: 10px 0 0; }
 .v2-community-trend dd { margin: 0; color: #ffe089; font-size: 1.7rem; font-weight: 850; }

@@ -25,9 +25,13 @@
 .update-review-result:empty { display: none; }
 .update-review-result { margin: 0; color: #ffdf71; }
 .update-publication { list-style: none; padding: 0; display: grid; gap: 6px; margin-block: 12px 19px; }
-.update-publication li { display: grid; padding: 8px 11px; gap: 3px; border-radius: 12px; background: #100d18b0; }
+.update-publication li { display: flex; flex-wrap: wrap; align-items: baseline; padding: 8px 11px; gap: 4px 10px; border-radius: 12px; background: #100d18b0; }
 .update-publication span { font-size: .9rem; }
 .update-publication a { color: #ffe085; }
+.update-meta-selectors { display: grid; gap: 9px; }
+.update-meta-selectors label { min-width: 0; }
+.update-meta-parts { display: flex; list-style: none; flex-wrap: wrap; gap: 6px; margin: 3px 0; padding: 0; }
+.update-meta-parts li { padding: 4px 8px; border-radius: 10px; background: #120e1c; color: #f5eefe; font-size: .87rem; }
 .update-log { padding-left: 19px; }
 .update-log li { padding-bottom: 6px; }
 .update-log span { display: block; color: #cec6d4; }

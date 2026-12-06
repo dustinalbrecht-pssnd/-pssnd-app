@@ -2,6 +2,8 @@ import { profileImageData } from './profil-bilder.js';
 import { distanceName } from './waffenprofil.js';
 
 const MODES = { wz: 'Warzone', resurgence: 'Resurgence', mp: 'Multiplayer', dmz: 'DMZ', ranked: 'Ranked' };
+const CLASSES = { ar: 'Sturmgewehre', smg: 'SMG', dmr: 'DMR', sniper: 'Sniper', shotgun: 'Schrotflinten',
+  lmg: 'LMG', br: 'Kampfgewehre', pistol: 'Pistolen', launcher: 'Werfer', melee: 'Nahkampf', special: 'Spezialwaffen' };
 const TYPES = { status: 'Serverstatus', issue: 'Bekannter Fehler', patch: 'Patchänderung', event: 'Event',
   reward: 'Belohnung oder kostenloser Inhalt', trend: 'Belegter Trend', comeback: 'Comeback-Hinweis',
   settings: 'Comeback · Spieleinstellung' };
@@ -50,6 +52,8 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   let generation = 0;
   const busy = new Set();
   let researchFeedback = {};
+  let reviewMode = 'wz';
+  let reviewChoice = '';
 
   function status(area, text, error = false) {
     const { message } = area;
@@ -76,6 +80,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         (item.ranges?.length ? ' · ' + h(item.ranges.map(range => distanceName(range, 'de')).join(', ')) :
           Array.isArray(item.ranges) ? ' · Für die Meta fehlt ein aktuelles Setup mit belegter Distanz' : '') +
         (item.guideCount ? ' · ' + h(item.guideCount) + ' für den Waffencheck' : '') +
+        (item.classes?.length ? ' · ' + h(item.classes.map(category => CLASSES[category]).filter(Boolean).join(', ')) : '') +
         (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
   async function load() {
@@ -89,11 +94,9 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         request('/api/admin/update'), target === 'streamerprofiles' ? request('/api/admin/creator-codes') : null,
       ]);
       if (version !== generation) return;
-      const open = new Set([...area.panel.querySelectorAll('details[data-report][open]')].map(item => item.dataset.report));
       records = next;
       if (invitations) codes = invitations.codes;
       render(target);
-      for (const detail of area.panel.querySelectorAll('details[data-report]')) detail.open = open.has(detail.dataset.report);
       status(area, '');
     } catch (error) {
       if (version === generation) status(area, error.message, true);
@@ -107,7 +110,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     const coverage = (records.guideCounts || []).reduce((total, item) => total + item.total, 0);
     return `<section class="update-panel admin-research">
       <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
-      <p class="update-research-modes" id="updateResearchModes">Die KI sucht in den verfügbaren Spielmodi nach je einem belegten Setup für kurze und weite Distanz. Weitere Läufe ergänzen den Waffencheck.</p>
+      <p class="update-research-modes" id="updateResearchModes">Die KI recherchiert in den verfügbaren Modi nach Loadouts für die Waffenklassen, für kurze und weite Distanz und für den Waffencheck.</p>
       ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
@@ -149,58 +152,81 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   }
 
   function reviewMarkup() {
-    const publication = records.publication || {};
-    const modeUrl = (mode, distance) => './Meta/?' + new URLSearchParams({ mode, ...(distance && { distance }) });
-    const choices = Object.entries(publication);
-    return `<section class="update-panel"><h2>Öffentliche Meta</h2>
-      <p>Hier siehst du die Waffen, die Besucher aktuell sehen. Öffne einen Recherchebericht, wähle eine Distanz und klicke auf „In Meta veröffentlichen“, um ein Setup zu übernehmen.</p>
-      ${choices.length ? `<ul class="update-publication">${choices.map(([mode, entry]) => `<li><strong>${h(MODES[mode])}</strong>
-        ${entry.upcoming ? '<span>Noch nicht verfügbar</span>' : ['short', 'long'].map(distance => {
-          const item = entry.picks[distance];
-          return `<span>${h(distanceName(distance, 'de'))} · ${item ?
-            '<a href="' + h(modeUrl(mode, distance)) + '" target="_blank" rel="noopener noreferrer">' + h(item.name) + ' ↗</a>' + (item.editorial ? ' · Manuell' : '') :
-            'Offen'}</span>`;
-        }).join('')}</li>`).join('')}</ul>` : ''}
-      <h2>Rechercheberichte</h2>
-      ${records.history.length ? records.history.map(record => `<details data-report="${h(record.id)}">
-        <summary>${h(MODES[record.mode])} · ${h(when(record.researchedAt))} · ${h(record.version)}${record.origin === 'editorial' ? ' · Redaktioneller Quellenvergleich' : ''}</summary>
-        ${[
-          ...record.recommendations.map(item => [item.id || item.build.weaponId, item.summary, item.sources, item.build, '', item.distance, item.rangeConfirmed]),
-          ...record.pro.map(item => ['pro:' + item.id, item.note, [item.source], item.build, item.name]),
-        ].map(([id, copy, sources, build, name, distance, confirmed]) => {
-          const review = records.reviews.find(item => item.snapshot_id === record.id && item.item === id);
-          const correction = review && JSON.parse(review.override || '{}');
-          const notes = correction?.summary || correction?.note || {};
-          const named = build.weapons?.map(item => item.name).join(' / ');
-          const parts = build.weapons?.flatMap(item => item.parts) || Object.values(build.attachments || {}).flat();
-          const current = publication[record.mode];
-          const activeSlot = Object.entries(current?.picks || {}).find(([, item]) => item.item === id && item.snapshotId === record.id)?.[0];
-          const manual = current?.picks?.[activeSlot]?.editorial;
-          const canPublish = !name && !current?.upcoming && current?.patchDate === record.patchDate &&
-            Date.now() - Date.parse(record.researchedAt) <= 96 * 3_600_000;
-          const chosen = activeSlot || (['short', 'long'].includes(distance) ? distance : '');
-          const description = activeSlot ? 'Sichtbar · ' + distanceName(activeSlot, 'de') :
-            review?.state === 'blocked' ? 'Ausgeblendet' : canPublish ? 'Zur Freigabe verfügbar' : 'Im Archiv';
-          return `<form class="update-review" data-update-form="review" data-snapshot="${h(record.id)}" data-item="${h(id)}">
-            <h3>${h([name, named || build.weaponId].filter(Boolean).join(' · '))}</h3>
-            <p><b>${h(description)}</b>${confirmed && distance ? ' · KI-Empfehlung für ' + h(distanceName(distance, 'de').toLowerCase()) : ''}</p>
-            <p>${h(notes.de || copy?.de)}</p>
-            <p>${parts.map(part => h(part.name)).join(' · ')}</p>
-            <ul>${sources.map(source => `<li><a href="${h(source.url)}" target="_blank" rel="noopener noreferrer">${h(source.title || source.url)}</a></li>`).join('')}</ul>
-            ${canPublish ? `<label>Öffentlicher Platz<select name="distance">${options({ '': 'Distanz wählen', short: distanceName('short', 'de'), long: distanceName('long', 'de') }, chosen, h)}</select></label>` : ''}
-            <details><summary>Beschreibung bearbeiten</summary>
-              <label>Deutsch<input name="de" maxlength="280" value="${h(notes.de)}"></label>
-              <label>Englisch<input name="en" maxlength="280" value="${h(notes.en)}"></label>
-              <button name="action" value="copy" type="submit">Beschreibung speichern</button>
-            </details>
-            <div class="update-review-actions">
-              ${canPublish ? '<button name="action" value="approved" type="submit" class="primary">In Meta veröffentlichen</button>' : ''}
-              ${manual || review?.state === 'blocked' ? '<button name="action" value="pending" type="submit">Automatik entscheiden lassen</button>' : ''}
-              ${review?.state !== 'blocked' ? '<button name="action" value="blocked" type="submit">Setup ausblenden</button>' : ''}
-            </div><p class="update-review-result" role="status"></p></form>`;
-        }).join('')}
-      </details>`).join('') : '<p>Die geprüften Ausgaben erscheinen nach der ersten erfolgreichen Recherche.</p>'}
-    </section>`;
+    const publication = records.publication?.[reviewMode];
+    const entries = records.history.filter(record => record.mode === reviewMode).flatMap(record => [
+      ...record.recommendations.map(entry => ({ record, id: entry.id || entry.build.weaponId, entry })),
+      ...record.pro.map(entry => ({ record, id: 'pro:' + entry.id, entry, creator: entry.name })),
+    ].map(item => ({ ...item, key: record.id + ':' + item.id,
+      name: item.entry.build.weapons?.map(weapon => weapon.name).join(' / ') || item.entry.build.weaponId,
+      current: !publication?.upcoming && publication?.patchDate === record.patchDate &&
+        Date.now() - Date.parse(record.researchedAt) <= 96 * 3_600_000,
+    })));
+    const selected = entries.find(item => item.key === reviewChoice) || entries.find(item => item.current && !item.creator) || entries[0];
+    reviewChoice = selected?.key || '';
+    const choiceGroup = (title, items) => items.length ? `<optgroup label="${title}">${items.map(({ record, entry, name, key, creator }) => {
+      const caption = [name, CLASSES[entry.category], distanceName(entry.distance, 'de'), creator,
+        record.season ? 'Season ' + record.season : '', when(record.researchedAt)].filter(Boolean).join(' · ');
+      return `<option value="${h(key)}"${reviewChoice === key ? ' selected' : ''}>${h(caption)}</option>`;
+    }).join('')}</optgroup>` : '';
+    const link = (key, item, category) => {
+      const params = new URLSearchParams({ mode: reviewMode, [category ? 'class' : 'distance']: key });
+      return `<li><span>${h(category ? CLASSES[key] : distanceName(key, 'de'))}</span>
+        <a href="./Meta/?${h(params)}" target="_blank" rel="noopener noreferrer">${h(item.name)} ↗</a>
+        ${item.editorial ? '<small>Manuell</small>' : ''}</li>`;
+    };
+    const publicChoices = [
+      ...Object.entries(publication?.classes || {}).map(([category, item]) => link(category, item, true)),
+      ...Object.entries(publication?.picks || {}).map(([distance, item]) => link(distance, item, false)),
+    ];
+    return `<section class="update-panel" id="adminMetaReview"><h2>Historie und Empfehlungen</h2>
+      <div class="update-meta-selectors">
+        <label>1. Spielmodus<select data-review-mode>${options(MODES, reviewMode, h)}</select></label>
+        <label>2. Loadout<select data-review-choice${selected ? '' : ' disabled'}>
+          ${choiceGroup('Aktueller Patch', entries.filter(item => item.current && !item.creator))}
+          ${choiceGroup('Archiv', entries.filter(item => !item.current && !item.creator))}
+          ${choiceGroup('Creator-Loadouts', entries.filter(item => item.creator))}
+          ${selected ? '' : '<option>Kein Loadout vorhanden</option>'}
+        </select></label>
+      </div>
+      ${selected ? reviewForm(selected, publication) : `<p>${publication?.upcoming ? 'Dieser Modus ist noch nicht verfügbar.' : 'Für diesen Spielmodus liegt noch kein recherchiertes Loadout vor.'}</p>`}
+      <details class="update-current-publication"><summary>Öffentliche Meta für ${h(MODES[reviewMode])}</summary>
+        ${publicChoices.length ? `<ul class="update-publication">${publicChoices.join('')}</ul>` : '<p>Für diesen Modus ist noch keine Empfehlung öffentlich sichtbar.</p>'}
+      </details></section>`;
+  }
+
+  function reviewForm({ record, id, entry, creator, name, current }, publication) {
+    const review = records.reviews.find(item => item.snapshot_id === record.id && item.item === id);
+    const correction = review && JSON.parse(review.override || '{}');
+    const notes = correction?.summary || correction?.note || {};
+    const links = creator ? [entry.source] : entry.sources || [];
+    const parts = entry.build.weapons?.flatMap(weapon => weapon.parts) || Object.values(entry.build.attachments || {}).flat();
+    const isActive = item => item?.item === id && item.snapshotId === record.id;
+    const activeRange = Object.entries(publication?.picks || {}).find(([, item]) => isActive(item))?.[0];
+    const activeClass = isActive(publication?.classes?.[entry.category]);
+    const manual = (activeClass && publication.classes[entry.category].editorial) || publication?.picks?.[activeRange]?.editorial;
+    const canPublish = current && !creator;
+    const publicPlace = [activeClass && CLASSES[entry.category], activeRange && distanceName(activeRange, 'de')].filter(Boolean).join(' · ');
+    const description = publicPlace ? 'Sichtbar · ' + publicPlace : review?.state === 'blocked' ? 'Ausgeblendet' : canPublish ? 'Zur Freigabe verfügbar' : 'Im Archiv';
+    const destinations = { ...(CLASSES[entry.category] && { class: 'Waffenklasse · ' + CLASSES[entry.category] }),
+      short: distanceName('short', 'de'), long: distanceName('long', 'de') };
+    return `<form class="update-review" data-update-form="review" data-snapshot="${h(record.id)}" data-item="${h(id)}">
+      <h3>${h(creator ? creator + ' · ' + name : name)}</h3>
+      <p><b>${h(description)}</b> · ${h(when(record.researchedAt))}</p>
+      <ul class="update-meta-parts">${parts.map(part => `<li>${h(part.name)}</li>`).join('')}</ul>
+      <div class="update-review-actions">
+        ${canPublish ? '<button name="action" value="approved" type="submit" class="primary">In Meta veröffentlichen</button>' : ''}
+        ${manual || review?.state === 'blocked' ? '<button name="action" value="pending" type="submit">Automatik verwenden</button>' : ''}
+        ${review?.state !== 'blocked' ? '<button name="action" value="blocked" type="submit">Setup ausblenden</button>' : ''}
+      </div><p class="update-review-result" role="status"></p>
+      ${canPublish ? `<details><summary>Öffentlichen Platz ändern</summary>
+        <label>Platz<select name="destination">${options(destinations, CLASSES[entry.category] ? 'class' : activeRange || entry.distance, h)}</select></label></details>` : ''}
+      <details><summary>Beschreibung und Quellen</summary>
+        <p>${h(notes.de || entry.summary?.de || entry.note?.de)}</p>
+        <label>Deutsch<input name="de" maxlength="280" value="${h(notes.de)}"></label>
+        <label>Englisch<input name="en" maxlength="280" value="${h(notes.en)}"></label>
+        <button name="action" value="copy" type="submit">Beschreibung speichern</button>
+        <ul>${links.filter(source => source?.url).map(source => `<li><a href="${h(source.url)}" target="_blank" rel="noopener noreferrer">${h(source.title || source.url)}</a></li>`).join('')}</ul>
+      </details></form>`;
   }
 
   function formContent(item = {}) {
@@ -267,6 +293,18 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     }
   }
 
+  areas.update.panel.addEventListener('change', event => {
+    const select = event.target;
+    const changingMode = select.hasAttribute('data-review-mode');
+    if (!changingMode && !select.hasAttribute('data-review-choice')) return;
+    if (changingMode) {
+      reviewMode = select.value;
+      reviewChoice = '';
+    } else reviewChoice = select.value;
+    areas.update.panel.querySelector('#adminMetaReview').outerHTML = reviewMarkup();
+    areas.update.panel.querySelector(changingMode ? '[data-review-mode]' : '[data-review-choice]')?.focus({ preventScroll: true });
+  });
+
   for (const [target, area] of Object.entries(areas)) area.panel.addEventListener('submit', async event => {
     const form = event.target.closest('form[data-update-form]');
     if (!form) return;
@@ -291,8 +329,8 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         const result = await request('/api/admin/update/refresh', 'POST', {});
         if (view === target) await load();
         const text = result.status === 'success' ? 'Für alle verfügbaren Spielmodi sind beide Distanzen belegt.' :
-          result.status === 'partial' ? 'Meta-Ergebnisse gespeichert. Die Übersicht zeigt, welche Distanzen belegt sind.' :
-          result.status === 'no_meta' ? 'Für diesen Lauf fehlt eine aktuelle Meta-Empfehlung mit belegter Distanz. Vorhandene gültige Empfehlungen bleiben sichtbar.' :
+          result.status === 'partial' ? 'Meta-Ergebnisse gespeichert. Die Übersicht zeigt die recherchierten Distanzen und Waffenklassen.' :
+          result.status === 'no_meta' ? 'Dieser Lauf hat keine aktuelle Meta-Empfehlung ergeben. Vorhandene gültige Empfehlungen bleiben sichtbar.' :
             (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
         showResearchFeedback({ text, results: result.results, error: result.status === 'failed' || result.status === 'unavailable' });
         return;
@@ -300,14 +338,17 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       if (kind === 'review') {
         const { item, snapshot } = form.dataset;
         const result = await request('/api/admin/update/review/' + snapshot, 'PUT', {
-          item, state: submit.value, distance: data.distance, correction: { de: data.de, en: data.en },
+          item, state: submit.value, ...(data.destination === 'class' ? { destination: 'class' } : { distance: data.destination }),
+          correction: { de: data.de, en: data.en },
         });
         if (view === target) {
           await load();
-          const current = records.publication?.[result.mode]?.picks?.[result.distance];
-          const message = result.distance && current?.snapshotId === snapshot && current.item === item ?
-            'In der öffentlichen Meta sichtbar · ' + MODES[result.mode] + ' · ' + distanceName(result.distance, 'de') :
-            result.distance ? 'Freigabe gespeichert. Prüfe den aktuellen Platz in der öffentlichen Meta.' :
+          const currentMode = records.publication?.[result.mode];
+          const current = result.category ? currentMode?.classes?.[result.category] : currentMode?.picks?.[result.distance];
+          const place = CLASSES[result.category] || distanceName(result.distance, 'de');
+          const message = place && current?.snapshotId === snapshot && current.item === item ?
+            'In der öffentlichen Meta sichtbar · ' + MODES[result.mode] + ' · ' + place :
+            place ? 'Freigabe gespeichert. Prüfe den aktuellen Platz in der öffentlichen Meta.' :
             result.state === 'copy' ? 'Beschreibung gespeichert.' :
               result.state === 'blocked' ? 'Setup ausgeblendet. Die öffentliche Übersicht zeigt den neuen Stand.' :
                 'Gespeichert. Die Automatik bestimmt die öffentlichen Plätze.';
@@ -356,7 +397,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   return {
     show(next) { generation++; view = next; if (areas[next]) void load(); },
     reset() {
-      generation++; view = ''; records = null; codes = []; researchFeedback = {};
+      generation++; view = ''; records = null; codes = []; researchFeedback = {}; reviewMode = 'wz'; reviewChoice = '';
       for (const area of Object.values(areas)) { area.panel.replaceChildren(); status(area, ''); }
     },
   };

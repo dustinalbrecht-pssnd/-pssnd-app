@@ -36,11 +36,16 @@ export function loadoutParts(loadout, id) {
 export function loadoutEquipment(loadout, language) {
   const english = { tactical: 'Tactical', lethal: 'Lethal', perk1: 'Perk 1', perk2: 'Perk 2', perk3: 'Perk 3',
     field: 'Field upgrade', wildcard: 'Wildcard' };
+  const spanish = { tactical: 'Táctico', lethal: 'Letal', perk1: 'Ventaja 1', perk2: 'Ventaja 2', perk3: 'Ventaja 3',
+    field: 'Mejora de campo', wildcard: 'Comodín' };
+  const russian = { tactical: 'Тактическое', lethal: 'Убойное', perk1: 'Перк 1', perk2: 'Перк 2', perk3: 'Перк 3',
+    field: 'Полевой модуль', wildcard: 'Особая карта' };
+  const labels = { en: english, es: spanish, ru: russian }[language];
   return Object.entries(GEAR_NAMES).flatMap(([key, name]) => {
     const value = loadout.gear?.[key] ?? loadout[key];
     return typeof value === 'string' && value && !['Keine', 'None'].includes(value)
-      ? [{ key, label: language === 'de' ? name : language === 'en' ? english[key] || label(name) : label(name), value,
-        name: gearLabel(key, value, loadout.mode, language) }]
+      ? [{ key, label: language === 'de' ? name : labels?.[key] || label(name), value,
+        name: gearLabel(key, value, loadout.mode, language) || gearLabel(key, value, loadout.mode, 'en') || value }]
       : [];
   });
 }
