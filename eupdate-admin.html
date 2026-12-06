@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-kqNk8ZmGU90TrofbcaTn5ecQ67VJz6KYganA6EX5Cgg='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-GQq0uTn5mWKIT/R2/y6M7mGPtW2Wh8nGaA3rWqUI5Zg='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
     <link rel="stylesheet" href="assets/waffenbuehne.css?v=eupdate-2.5.0" />
     <script>
       if (location.protocol === 'http:' && location.hostname === 'eupdategaming.com') {
@@ -2772,7 +2773,7 @@ label :is(input, textarea, select) {
               </form>
               <section class="panel seo-indexing">
                 <h2>Google-Indexierung</h2>
-                <p>Reiche die Sitemap in der Google Search Console ein. Dort kannst du die URL der gewünschten Seite prüfen und eine erneute Indexierung beantragen.</p>
+                <p>Die Sitemap enthält die sechs Bereiche der Hauptnavigation. Nach der Veröffentlichung kannst du sie in der Google Search Console einreichen und die Startseite erneut prüfen lassen.</p>
                 <p><a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">Sitemap öffnen</a> ·
                   <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Google Search Console öffnen</a></p>
               </section>
@@ -3094,7 +3095,7 @@ label :is(input, textarea, select) {
       import { distanceOptions, loadoutWeaponProfiles, WEAPON_HINT_LENGTH } from './assets/waffenprofil.js';
       import { mountAdminSettings } from './assets/admin-einstellungen.js?v=mw4-community-20261126';
       import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.6.8';
-      import { mountAdminSeo } from './assets/admin-seo.js?v=datenschutz-seo-20261125';
+      import { mountAdminSeo } from './assets/admin-seo.js?v=eupdate-2.6.9';
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
       import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=eupdate-2.5.0';
       import { usesExpandedSkins, usesStudioSkins } from './assets/waffenskin-katalog.js?v=eupdate-2.1.0';
@@ -6221,7 +6222,7 @@ label :is(input, textarea, select) {
             });
             note('Datenschutz gespeichert.');
           } else if (form.id === 'seoForm') {
-            if (!serverHealth?.features?.includes('seo-settings')) throw Error('Aktualisiere zuerst den Worker für SEO.');
+            if (!serverHealth?.features?.includes('seo-public-routes')) throw Error('Aktualisiere zuerst den Worker für die neuen SEO-Seiten.');
             await request('/api/admin/extended-config', 'PUT', data);
             adminSeo.saved(data);
             note('SEO-Angaben gespeichert.');

@@ -4,28 +4,29 @@
     <base href="./">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#09090D">
-    <meta name="eupdate-revision" content="eupdate-2.6.8">
-    <meta name="eupdate-version" content="2.6.8">
+    <meta name="eupdate-revision" content="eupdate-2.6.9">
+    <meta name="eupdate-version" content="2.6.9">
     <meta name="referrer" content="no-referrer">
-    <title>eUpdate · Dein COD-Update</title>
-    <meta name="description" content="Aktuelle Meta. Trends. Fehler. Alles auf einen Blick.">
+    <title>Call of Duty – Meta &amp; Waffencheck | eUpdate Gaming</title>
+    <meta name="description" content="Entdecke die aktuelle Call-of-Duty-Meta für Warzone und Multiplayer. Prüfe deine Loadouts und sieh, was sich seit deiner Spielpause geändert hat.">
     <link rel="canonical" href="https://eupdategaming.com/">
-    <meta property="og:site_name" content="eUpdateGaming">
+    <meta property="og:site_name" content="eUpdate Gaming">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="eUpdate · Dein COD-Update">
-    <meta property="og:description" content="Aktuelle Meta. Trends. Fehler. Alles auf einen Blick.">
+    <meta property="og:title" content="Call of Duty – Meta &amp; Waffencheck | eUpdate Gaming">
+    <meta property="og:description" content="Entdecke die aktuelle Call-of-Duty-Meta für Warzone und Multiplayer. Prüfe deine Loadouts und sieh, was sich seit deiner Spielpause geändert hat.">
     <meta property="og:url" content="https://eupdategaming.com/">
-    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "eUpdateGaming", "alternateName": ["eUpdate Gaming", "eUpdate"], "url": "https://eupdategaming.com/"}</script>
+    <meta property="og:image" content="https://eupdategaming.com/assets/bilder/eupdate-2/icon-512.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://eupdategaming.com/#website","name":"eUpdate Gaming","alternateName":["eUpdateGaming","eUpdate"],"url":"https://eupdategaming.com/","publisher":{"@id":"https://eupdategaming.com/#organization"}},{"@type":"Organization","@id":"https://eupdategaming.com/#organization","name":"eUpdate Gaming","url":"https://eupdategaming.com/","logo":"https://eupdategaming.com/assets/bilder/eupdate-2/icon-512.png"}]}</script>
     <link rel="stylesheet" href="assets/eupdate.css?v=einzelwaffen-20261127">
     <link rel="stylesheet" href="assets/oberflaeche.css?v=werbewechsel-3s-20261129">
     <link rel="stylesheet" href="assets/waffenbuehne.css?v=eupdate-2.5.0">
     <link rel="stylesheet" href="assets/sammelkarten.css?v=logo-sprache-20261129">
     <link rel="stylesheet" href="assets/streamer-profile.css?v=streamerprofil-mobil-20261129">
-    <link rel="stylesheet" href="assets/eupdate-2.css?v=2.6.8">
-    <link rel="stylesheet" href="assets/bubble.css?v=2.6.8">
+    <link rel="stylesheet" href="assets/eupdate-2.css?v=2.6.9">
+    <link rel="stylesheet" href="assets/bubble.css?v=2.6.9">
     <link rel="preload" as="image" href="assets/bilder/eupdate-2/character.webp?v=2.1.0">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="icon" href="assets/bilder/eupdate-profil.webp">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
     <link rel="apple-touch-icon" href="assets/bilder/eupdate-2/icon-192.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
   </head>
@@ -55,7 +56,7 @@
     </section>
     <header class="topbar">
       <a class="brand" data-view="home" aria-label="eUpdate Startseite" href="./"><span class="logo-disc"><img src="assets/bilder/eupdate-profil.webp" alt=""></span><span>eUpdate<small>LOADOUTS AUS DER COMMUNITY</small></span></a>
-      <nav class="bottom-nav" aria-label="Hauptmenü"><a data-view="home" href="./">Start</a><a data-view="checker" href="Bauen/">Waffencheck</a><a data-view="comeback" href="Comeback/">Comeback</a><a data-view="streamers" href="Streamer/">Streamer</a></nav>
+      <nav class="bottom-nav" aria-label="Hauptmenü"><a data-view="home" href="./">Start</a><a data-view="meta" href="Meta/">Meta</a><a data-view="checker" href="Waffencheck/">Waffencheck</a><a data-view="comeback" href="Comeback/">Comeback</a><a data-view="streamers" href="Streamer/">Streamer</a><a data-view="updates" href="Aktuell/">Aktuelle Infos</a></nav>
       <div class="topbar-actions">
         <button class="topbar-tool" type="button" id="openAppGuide" aria-haspopup="dialog">Hilfe</button>
         <button class="support-top vote-button" type="button" id="quickSupportLike" aria-label="App liken" aria-pressed="false">
@@ -95,22 +96,22 @@
       {
         "imports": {
           "./assets/community-verification.js": "./assets/community-verification.js?v=eupdate-2.5.0",
-          "./assets/schnellcheck.js": "./assets/schnellcheck.js?v=eupdate-2.6.8",
+          "./assets/schnellcheck.js": "./assets/schnellcheck.js?v=eupdate-2.6.9",
           "./assets/streamer-studio.js": "./assets/streamer-studio.js?v=eupdate-2.5.0",
-          "./assets/app-einstellungen.js": "./assets/app-einstellungen.js?v=eupdate-2.6.8",
+          "./assets/app-einstellungen.js": "./assets/app-einstellungen.js?v=eupdate-2.6.9",
           "./assets/app-uebersetzungen.js": "./assets/app-uebersetzungen.js?v=eupdate-2.5.0",
-          "./assets/seo.js": "./assets/seo.js?v=eupdate-2.5.0",
+          "./assets/seo.js": "./assets/seo.js?v=eupdate-2.6.9",
           "./assets/app-sprache.js": "./assets/app-sprache.js?v=eupdate-2.5.0",
           "./assets/loadout-gestaltung.js": "./assets/loadout-gestaltung.js?v=logo-sprache-20261129",
           "./assets/waffenprofil.js": "./assets/waffenprofil.js?v=eupdate-2.5.0",
           "./assets/news.js": "./assets/news.js?v=logo-sprache-20261129",
           "./assets/aufsaetze.js": "./assets/aufsaetze.js?v=eupdate-2.5.0",
-          "./assets/navigation.js": "./assets/navigation.js?v=eupdate-2.5.0",
+          "./assets/navigation.js": "./assets/navigation.js?v=eupdate-2.6.9",
           "./assets/admin-baukasten-kontext.js": "./assets/admin-baukasten-kontext.js?v=eupdate-2.5.0",
           "./assets/katalog.js": "./assets/katalog.js?v=eupdate-2.5.0",
-          "./assets/app.js": "./assets/app.js?v=eupdate-2.6.8",
-          "./assets/eupdate-2.js": "./assets/eupdate-2.js?v=eupdate-2.6.8",
-          "./assets/bubble-elements.js": "./assets/bubble-elements.js?v=eupdate-2.6.8",
+          "./assets/app.js": "./assets/app.js?v=eupdate-2.6.9",
+          "./assets/eupdate-2.js": "./assets/eupdate-2.js?v=eupdate-2.6.9",
+          "./assets/bubble-elements.js": "./assets/bubble-elements.js?v=eupdate-2.6.9",
           "./assets/waffen-premium.js": "./assets/waffen-premium.js?v=eupdate-2.5.0",
           "./assets/waffen-studio.js": "./assets/waffen-studio.js?v=eupdate-2.1.0",
           "./assets/werbeslideshow.js": "./assets/werbeslideshow.js?v=logo-sprache-20261129",
@@ -122,7 +123,7 @@
           "./assets/bildexport.js": "./assets/bildexport.js?v=eupdate-2.5.0",
           "./assets/creator.js": "./assets/creator.js?v=logo-sprache-20261129",
           "./assets/streamer-kanaele.js": "./assets/streamer-kanaele.js?v=streamerprofile-20261129",
-          "./assets/loadout.js": "./assets/loadout.js?v=eupdate-2.5.0",
+          "./assets/loadout.js": "./assets/loadout.js?v=eupdate-2.6.9",
           "./assets/ranking.js": "./assets/ranking.js?v=logo-sprache-20261129",
           "./assets/waffenskin-katalog.js": "./assets/waffenskin-katalog.js?v=eupdate-2.1.0",
           "./assets/waffenskin-dialog.js": "./assets/waffenskin-dialog.js?v=logo-sprache-20261129",

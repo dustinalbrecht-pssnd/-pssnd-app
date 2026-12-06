@@ -14,7 +14,7 @@
     { "src": "assets/bilder/eupdate-2/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Waffencheck", "url": "Bauen/" },
+    { "name": "Waffencheck", "url": "Waffencheck/" },
     { "name": "Comeback", "url": "Comeback/" }
   ]
 }

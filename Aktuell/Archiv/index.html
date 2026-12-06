@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="de"><head>
+    <meta charset="utf-8">
+    <base href="../../">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#09090D">
+    <meta name="eupdate-revision" content="eupdate-2.6.9">
+    <meta name="eupdate-version" content="2.6.9">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,follow">
+    <title>Newsarchiv | eUpdate Gaming</title>
+    <meta name="description" content="Verfolge neue Seasons, Spielupdates und Patchnotes für MW4 und Warzone. Dazu findest du Meldungen aus der Call of Duty League.">
+    <link rel="canonical" href="https://eupdategaming.com/Aktuell/Archiv/">
+    <meta property="og:site_name" content="eUpdate Gaming">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Newsarchiv | eUpdate Gaming">
+    <meta property="og:description" content="Verfolge neue Seasons, Spielupdates und Patchnotes für MW4 und Warzone. Dazu findest du Meldungen aus der Call of Duty League.">
+    <meta property="og:url" content="https://eupdategaming.com/Aktuell/Archiv/">
+    <link rel="stylesheet" href="assets/eupdate.css?v=einzelwaffen-20261127">
+    <link rel="stylesheet" href="assets/oberflaeche.css?v=werbewechsel-3s-20261129">
+    <link rel="stylesheet" href="assets/waffenbuehne.css?v=eupdate-2.5.0">
+    <link rel="stylesheet" href="assets/sammelkarten.css?v=logo-sprache-20261129">
+    <link rel="stylesheet" href="assets/streamer-profile.css?v=streamerprofil-mobil-20261129">
+    <link rel="stylesheet" href="assets/eupdate-2.css?v=2.6.9">
+    <link rel="stylesheet" href="assets/bubble.css?v=2.6.9">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
+    <link rel="apple-touch-icon" href="assets/bilder/eupdate-2/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+  </head>
+  <body class="app-interface eupdate-v2">
+    <section id="termsGate" class="terms-gate" hidden="" role="dialog" aria-modal="true" aria-labelledby="termsHeading">
+      <div class="terms-shell">
+        <div class="terms-brand">eUpdate.</div>
+        <h1 id="termsHeading">Kurz lesen.<br>Dann loslegen.</h1>
+        <p>Bitte bestätige vor der Nutzung unsere Nutzungsbedingungen. Du brauchst kein Benutzerkonto.</p>
+        <div id="termsText" class="terms-scroll" tabindex="0">Nutzungsbedingungen werden geladen …</div>
+        <form id="entryTermsForm">
+          <label class="terms-agree"><input id="entryTermsAccepted" name="accept" type="checkbox" required=""><span>Ich habe die Nutzungsbedingungen gelesen und akzeptiere sie.</span></label>
+          <div class="terms-buttons">
+            <button id="acceptEntryTerms" class="primary-btn" type="submit">
+              Akzeptieren &amp; App öffnen →</button><button id="declineEntryTerms" class="ghost-btn" type="button">Nicht akzeptieren</button>
+          </div>
+          <p id="termsError" class="terms-error" role="status"></p>
+        </form>
+        <div class="terms-links">
+          <button id="entryPrivacy" type="button">Datenschutz</button><button id="entryImprint" type="button">Impressum</button><button id="entryOwn" type="button">Meine Beiträge / löschen</button><button id="entryReport" type="button">Inhalt melden</button>
+          <button type="button" data-open-data-erasure="">Meine Daten löschen</button>
+        </div>
+        <small>Die Bestätigung ist keine Einwilligung zur Veröffentlichung. Diese wird vor einem Upload separat
+          abgefragt. Die Bestätigung wird auf diesem Gerät gespeichert und bei Serververbindung mit Zeit und
+          Fassung protokolliert.</small>
+      </div>
+    </section>
+    <header class="topbar">
+      <a class="brand" data-view="home" aria-label="eUpdate Startseite" href="./"><span class="logo-disc"><img src="assets/bilder/eupdate-profil.webp" alt=""></span><span>eUpdate<small>LOADOUTS AUS DER COMMUNITY</small></span></a>
+      <nav class="bottom-nav" aria-label="Hauptmenü"><a data-view="home" href="./">Start</a><a data-view="meta" href="Meta/">Meta</a><a data-view="checker" href="Waffencheck/">Waffencheck</a><a data-view="comeback" href="Comeback/">Comeback</a><a data-view="streamers" href="Streamer/">Streamer</a><a data-view="updates" href="Aktuell/">Aktuelle Infos</a></nav>
+      <div class="topbar-actions">
+        <button class="topbar-tool" type="button" id="openAppGuide" aria-haspopup="dialog">Hilfe</button>
+        <button class="support-top vote-button" type="button" id="quickSupportLike" aria-label="App liken" aria-pressed="false">
+          <span class="vote-symbol" aria-hidden="true">♡</span><span class="vote-count" id="supportCount">–</span><small>App liken</small>
+        </button>
+        <button class="topbar-tool support-more" type="button" data-support aria-label="Unterstützung und Feedback" title="Unterstützung und Feedback" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="16" cy="10" r="1.5"/></svg>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="my-posts-access">
+        <button id="ownPosts" class="my-posts-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3h8l4 4v14H8zM16 3v5h4M4 7v14M11 12h6M11 16h6"></path></svg><span><strong>Meine Beiträge</strong><small>Beiträge verwalten</small></span><span class="my-posts-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="erase-data-button" data-open-data-erasure="">Meine Daten löschen</button>
+      </div>
+      <section class="view active" id="view-events" data-title="Newsarchiv">
+        <div class="page-heading news-heading">
+          <div>
+            <h1>News<span class="title-dot">.</span></h1>
+            <p>Meldungen, Patchnotes und Turniere</p>
+          </div>
+          <button id="liveRefresh" class="news-refresh-button" type="button">Meldungen laden</button>
+        </div>
+        <div class="news-health" aria-label="Aktualität der Meldungen">
+          <p id="patchStatus" role="status">Meldungen werden geladen …</p>
+          <p id="latestNewsDate" hidden></p>
+        </div>
+        <div id="liveFilters" class="news-tabs" role="group" aria-label="Meldungen filtern">
+          <button type="button" data-live-filter="all" aria-pressed="true">Alle</button>
+          <button type="button" data-live-filter="mw4" aria-pressed="false">MW4</button>
+          <button type="button" data-live-filter="mp" aria-pressed="false">Multiplayer</button>
+          <button type="button" data-live-filter="dmz" aria-pressed="false">DMZ</button>
+          <button type="button" data-live-filter="wz" aria-pressed="false">Warzone</button>
+          <button type="button" data-live-filter="cdl" aria-pressed="false">CDL</button>
+        </div>
+        <div class="news-content">
+          <article id="latestNewsHero" class="news-feature" hidden aria-label="Neueste passende Meldung"></article>
+          <aside class="news-aside">
+            <section class="news-calendar" aria-labelledby="newsCalendarHeading">
+              <h2 id="newsCalendarHeading">Kommende Termine</h2>
+              <div id="eventTimeline" class="news-dates"></div>
+              <p id="emptyNewsDates" class="news-empty-dates" hidden>Aktuell sind keine Termine eingetragen.</p>
+            </section>
+            <details id="liveSources" class="live-sources">
+              <summary>Geprüfte Newsquellen</summary>
+              <ul id="liveSourcesList"></ul>
+              <p class="live-footnote">
+                Offizielle COD- und CDL-Quellen werden auf dem Server im eingerichteten Zeitplan geprüft.
+              </p>
+            </details>
+          </aside>
+          <section class="news-articles" aria-labelledby="newsArticlesHeading">
+            <h2 id="newsArticlesHeading">Weitere Meldungen</h2>
+            <div id="patchList" class="news-article-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <div id="advertisingContact" class="fine-print"></div>
+      <footer class="legal-footer">
+        <button id="openPrivacy">Datenschutz</button><button id="openImprint">Impressum</button><button id="openUsage">Nutzungsregeln</button><button id="myReports">Meine Meldungen</button>
+      </footer>
+    </main>
+    <div id="modal" class="modal" hidden="">
+      <div class="shade" data-close=""></div>
+      <section class="dialog" role="dialog" aria-modal="true" aria-label="Auswahl">
+        <div class="handle"></div>
+        <div id="modalBody"></div>
+      </section>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="importmap">
+      {
+        "imports": {
+          "./assets/community-verification.js": "./assets/community-verification.js?v=eupdate-2.5.0",
+          "./assets/schnellcheck.js": "./assets/schnellcheck.js?v=eupdate-2.6.9",
+          "./assets/streamer-studio.js": "./assets/streamer-studio.js?v=eupdate-2.5.0",
+          "./assets/app-einstellungen.js": "./assets/app-einstellungen.js?v=eupdate-2.6.9",
+          "./assets/app-uebersetzungen.js": "./assets/app-uebersetzungen.js?v=eupdate-2.5.0",
+          "./assets/seo.js": "./assets/seo.js?v=eupdate-2.6.9",
+          "./assets/app-sprache.js": "./assets/app-sprache.js?v=eupdate-2.5.0",
+          "./assets/loadout-gestaltung.js": "./assets/loadout-gestaltung.js?v=logo-sprache-20261129",
+          "./assets/waffenprofil.js": "./assets/waffenprofil.js?v=eupdate-2.5.0",
+          "./assets/news.js": "./assets/news.js?v=logo-sprache-20261129",
+          "./assets/aufsaetze.js": "./assets/aufsaetze.js?v=eupdate-2.5.0",
+          "./assets/navigation.js": "./assets/navigation.js?v=eupdate-2.6.9",
+          "./assets/admin-baukasten-kontext.js": "./assets/admin-baukasten-kontext.js?v=eupdate-2.5.0",
+          "./assets/katalog.js": "./assets/katalog.js?v=eupdate-2.5.0",
+          "./assets/app.js": "./assets/app.js?v=eupdate-2.6.9",
+          "./assets/eupdate-2.js": "./assets/eupdate-2.js?v=eupdate-2.6.9",
+          "./assets/bubble-elements.js": "./assets/bubble-elements.js?v=eupdate-2.6.9",
+          "./assets/waffen-premium.js": "./assets/waffen-premium.js?v=eupdate-2.5.0",
+          "./assets/waffen-studio.js": "./assets/waffen-studio.js?v=eupdate-2.1.0",
+          "./assets/werbeslideshow.js": "./assets/werbeslideshow.js?v=logo-sprache-20261129",
+          "./assets/private-loadouts.js": "./assets/private-loadouts.js?v=eupdate-2.5.0",
+          "./assets/waffenlevel.js": "./assets/waffenlevel.js?v=sammelkarten-20261129",
+          "./assets/sammelkarten.js": "./assets/sammelkarten.js?v=eupdate-2.5.0",
+          "./assets/ausruestung.js": "./assets/ausruestung.js?v=eupdate-2.5.0",
+          "./assets/bauen.js": "./assets/bauen.js?v=eupdate-2.5.0",
+          "./assets/bildexport.js": "./assets/bildexport.js?v=eupdate-2.5.0",
+          "./assets/creator.js": "./assets/creator.js?v=logo-sprache-20261129",
+          "./assets/streamer-kanaele.js": "./assets/streamer-kanaele.js?v=streamerprofile-20261129",
+          "./assets/loadout.js": "./assets/loadout.js?v=eupdate-2.6.9",
+          "./assets/ranking.js": "./assets/ranking.js?v=logo-sprache-20261129",
+          "./assets/waffenskin-katalog.js": "./assets/waffenskin-katalog.js?v=eupdate-2.1.0",
+          "./assets/waffenskin-dialog.js": "./assets/waffenskin-dialog.js?v=logo-sprache-20261129",
+          "./assets/waffenskin-renderer.js": "./assets/waffenskin-renderer.js?v=eupdate-2.1.0",
+          "./assets/waffenbilder.js": "./assets/waffenbilder.js?v=einzelwaffen-20261127"
+        }
+      }
+    </script>
+    <script type="module">import "./assets/app.js";</script>
+
+
+</body></html>

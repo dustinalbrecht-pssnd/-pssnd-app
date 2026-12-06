@@ -1,14 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://eupdategaming.com/Bauen/</loc>
-  </url>
-  <url>
-    <loc>https://eupdategaming.com/News/</loc>
-  </url>
   <url><loc>https://eupdategaming.com/</loc></url>
   <url><loc>https://eupdategaming.com/Meta/</loc></url>
-  <url><loc>https://eupdategaming.com/Aktuell/</loc></url>
+  <url><loc>https://eupdategaming.com/Waffencheck/</loc></url>
   <url><loc>https://eupdategaming.com/Comeback/</loc></url>
   <url><loc>https://eupdategaming.com/Streamer/</loc></url>
+  <url><loc>https://eupdategaming.com/Aktuell/</loc></url>
 </urlset>

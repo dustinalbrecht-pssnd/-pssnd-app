@@ -1,10 +1,11 @@
-const RELEASE = '2.6.8';
+const RELEASE = '2.6.9';
 const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
-const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
-  'Einstellungen/', 'Loadout/', 'News/'];
+const ROUTES = ['', 'Waffencheck/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
+  'Aktuell/Archiv/', 'Einstellungen/', 'Loadout/', 'Bauen/', 'News/'];
 const CORE = [
-  'manifest.webmanifest', 'assets/bubble.css', 'assets/eupdate-2.css', 'assets/eupdate.css', 'assets/oberflaeche.css',
+  'manifest.webmanifest', 'favicon-96.png', 'favicon.ico', 'assets/bubble.css', 'assets/eupdate-2.css',
+  'assets/eupdate.css', 'assets/oberflaeche.css',
   'assets/sammelkarten.css', 'assets/waffenbuehne.css', 'assets/streamer-profile.css',
   'assets/bilder/eupdate-profil.webp', 'assets/bilder/eupdate-2/character.webp',
   'assets/bilder/eupdate-2/kachel-icons.webp', 'assets/bilder/eupdate-2/headset.webp',
@@ -79,7 +80,7 @@ self.addEventListener('fetch', event => {
         return await cache.match(key) || Response.error();
       }
     })());
-  } else if (path.startsWith('assets/') || path === 'manifest.webmanifest') {
+  } else if (path.startsWith('assets/') || ['manifest.webmanifest', 'favicon-96.png', 'favicon.ico'].includes(path)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const local = await cache.match(request);
