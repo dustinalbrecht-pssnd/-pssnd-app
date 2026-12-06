@@ -11,6 +11,7 @@ import { WEAPON_DISTANCES, distanceOptions, weaponProfile } from './waffenprofil
 import { storePrivateWeapon } from './private-loadouts.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { graffiti, ico, modeChooser, modeTitle, navigationArt, pageHero } from './bubble-elements.js';
+import { metaCatalogWeapon, metaPartForCheck } from './meta-build.js';
 
 const KEY = 'eupdate_quick_check_v1';
 let draft = { id: '', ids: [], range: '', loot: false, skin: '' };
@@ -22,6 +23,7 @@ let report;
 let checkMode;
 let request = 0;
 let pending = false;
+let partPickerSlot = '';
 const name = w => weaponNames(w)[contentLanguage] || w?.name || '';
 const partName = p => p?.[contentLanguage] || p?.name || p?.en || '';
 const category = slot => {
@@ -157,19 +159,21 @@ function attachmentTiles(allowed, parts) {
     'This weapon has no selectable attachments in this mode.', 'Esta arma no tiene accesorios seleccionables en este modo.',
     'Для этого оружия нет доступных модулей в данном режиме.')}</p>`;
   const slots = new Set([...allowed].map(id => ATTACHMENT_BY[id]?.slot));
-  const chosen = new Set(parts.map(part => part.slot));
   const available = [...new Set([...FEATURED_SLOTS, ...slots])].filter(slot => slots.has(slot));
-  const ordered = [...available.filter(slot => chosen.has(slot)), ...available.filter(slot => !chosen.has(slot))];
-  const buttons = ordered.slice(0, Math.max(5, parts.length)).map(slot => {
+  const buttons = available.slice(0, 5).map(slot => {
     const part = parts.find(item => item.slot === slot);
     const title = part ? category(slot) + ' · ' + partName(part) : category(slot);
     return `<button class="quick-slot${part ? ' is-equipped' : ''}" type="button" data-check-slot="${slot}" aria-label="${html(choosePart() + ' · ' + title)}"
       title="${html(title)}">${partArt(slot)}<span>${html(category(slot))}</span></button>`;
   });
   return `<div class="quick-slot-grid">${buttons.join('')}</div>
-    ${parts.length ? `<details class="quick-chosen"><summary>${t('Gewählte Aufsätze', 'Selected attachments', 'Accesorios seleccionados', 'Выбранные модули')}</summary>
-      <ul class="quick-parts">${parts.map(part => `<li><div><small>${html(category(part.slot))}</small><strong>${html(partName(part))}</strong></div>
-        <button class="v2-action" type="button" data-check-remove="${html(part.id)}" aria-label="${html(t('Entfernen','Remove','Quitar','Убрать') + ' ' + partName(part))}">×</button></li>`).join('')}</ul></details>` : ''}`;
+    ${parts.length ? `<section class="quick-chosen" aria-labelledby="quickChosenTitle"><h3 id="quickChosenTitle">${t('Gewählte Aufsätze', 'Selected attachments', 'Accesorios seleccionados', 'Выбранные модули')}</h3>
+      <ul class="quick-parts">${parts.map(part => `<li>
+        <button class="quick-part-change" type="button" data-check-slot="${html(part.slot)}" data-quick-part-row aria-label="${html(choosePart() + ' · ' + partName(part))}">
+          ${partArt(part.slot)}<span><small>${html(category(part.slot))}</small><strong>${html(partName(part))}</strong></span>${ico('chevron')}
+        </button>
+        <button class="v2-action quick-part-remove" type="button" data-check-remove="${html(part.id)}" aria-label="${html(t('Entfernen','Remove','Quitar','Убрать') + ' ' + partName(part))}">×</button>
+      </li>`).join('')}</ul></section>` : ''}`;
 }
 
 export function renderQuickCheck() {
@@ -266,7 +270,7 @@ function renderPartOptions() {
   const target = el('quickPartResults');
   if (!target) return;
   const w = activeWeapon();
-  const slot = el('quickPartSlot').value;
+  const slot = partPickerSlot;
   const term = el('quickPartSearch').value.trim().toLocaleLowerCase(locale);
   const allowed = knownAttachmentIds(w, weaponMode());
   const current = selectedParts(w, allowed).find(p => p.slot === slot)?.id;
@@ -285,11 +289,14 @@ function renderPartOptions() {
 function openParts(selected) {
   const w = activeWeapon();
   if (!w) return;
-  const slots = new Set([...knownAttachmentIds(w, weaponMode())].map(id => ATTACHMENT_BY[id]?.slot));
+  const available = new Set([...knownAttachmentIds(w, weaponMode())].map(id => ATTACHMENT_BY[id]?.slot));
+  const slots = CAT.filter(([slot]) => available.has(slot));
+  if (!slots.length) return;
+  partPickerSlot = available.has(selected) ? selected : slots[0][0];
   const search = t('Aufsatz suchen', 'Search attachments', 'Buscar accesorio', 'Поиск модуля');
   modal(head(choosePart(), name(w)) + `<div class="v2-form quick-part-picker">
-    <label>${label('Kategorie')}<select id="quickPartSlot" class="field">${CAT.filter(([slot]) => slots.has(slot))
-      .map(([slot]) => option(slot, category(slot), selected)).join('')}</select></label>
+    <div class="quick-part-categories" role="group" aria-label="${label('Kategorie')}">${slots.map(([slot]) =>
+      `<button type="button" data-quick-part-category="${slot}" aria-pressed="${slot === partPickerSlot}">${html(category(slot))}</button>`).join('')}</div>
     <label>${search}<input type="search" id="quickPartSearch" class="field" autocomplete="off"></label>
     <p role="alert" id="quickPartError"></p>
     <div class="attachment-options" id="quickPartResults"></div></div>`);
@@ -363,7 +370,7 @@ async function analyse() {
   };
   const canEquip = p => Boolean(planAttachmentChange(current, p, maxParts()).parts);
   const snapshot = intel?.snapshot;
-  const pool = snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => r.build.weaponId === w.id) : [];
+  const pool = snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => metaCatalogWeapon(r.build)?.id === w.id) : [];
   const match = draft.range ? pool.find(r => r.distance === draft.range) || pool.find(r => r.distance === 'allround') ||
     pool.find(r => !r.distance) : pool[0];
   const range = draft.range || match?.distance;
@@ -374,19 +381,22 @@ async function analyse() {
   ) : { count: 0, suggestions: [] };
   const suggestions = [];
   function add(raw, type, reason, ref) {
-    const part = normalize(raw);
+    if (raw?.custom) return;
+    const part = normalize(raw) || (raw?.id ? null : metaPartForCheck(raw, allowed));
     if (!part || present.has(part.id) || !canEquip(part)) return;
     present.add(part.id);
     suggestions.push({ part, type, reason, source: ref });
   }
   const meta = 'eUpdate AI';
-  for (const part of resolve(match?.build.attachments?.[w.id], match?.build || {})) add(part, meta,
+  const reportedParts = entry => entry?.build.weapons?.[0]?.parts ||
+    resolve(entry?.build.attachments?.[w.id], entry?.build || {});
+  for (const part of reportedParts(match)) add(part, meta,
     t('Dieser Aufsatz gehört zu einem aktuellen, belegten Setup für deine Waffe.', 'This attachment is part of a current sourced build for your weapon.',
       'Este accesorio forma parte de una configuración actual con fuentes para tu arma.', 'Этот модуль входит в актуальную сборку с подтверждённым источником.'), match.sources?.[0]);
   for (const alt of match?.alternatives || []) add(alt.part, meta, summary(alt.reason), alt.source);
   for (const pro of snapshot && !snapshot.stale ? snapshot.pro || [] : []) {
-    if (pro.olderThanPatch || pro.build.weaponId !== w.id || pro.build.mode !== playMode(mode)) continue;
-    for (const part of resolve(pro.build.attachments?.[w.id], pro.build)) add(part, 'Pro-Loadout',
+    if (pro.olderThanPatch || metaCatalogWeapon(pro.build)?.id !== w.id || pro.build.mode !== playMode(mode)) continue;
+    for (const part of reportedParts(pro)) add(part, 'Pro-Loadout',
       t('Dieser Aufsatz kommt im verlinkten Pro-Setup vor.', 'This attachment appears in the linked pro build.',
         'Este accesorio aparece en la configuración del profesional.', 'Этот модуль есть в сборке профессионала по ссылке.'), pro.source);
   }
@@ -410,7 +420,6 @@ export function selectQuickCheckMode(mode) {
 }
 
 document.addEventListener('change', event => {
-  if (event.target.id === 'quickPartSlot') renderPartOptions();
   if (event.target.id === 'quickWeaponClass') renderWeaponOptions();
   if (currentView() !== 'checker') return;
   const { id, value, checked } = event.target;
@@ -431,11 +440,17 @@ document.addEventListener('click', event => {
   if (!button) return;
   if (button.id === 'quickPickWeapon') openWeapon();
   if (button.dataset.checkWeapon) selectWeapon(button.dataset.checkWeapon);
+  if (button.dataset.quickPartCategory) {
+    partPickerSlot = button.dataset.quickPartCategory;
+    for (const category of button.parentElement.children)
+      category.setAttribute('aria-pressed', String(category === button));
+    renderPartOptions();
+  }
   if (button.dataset.checkAttachment && equip(button.dataset.checkAttachment)) {
-    const slot = el('quickPartSlot').value;
+    const slot = partPickerSlot;
     closeModal();
     updateDraft();
-    document.querySelector('[data-check-slot="' + slot + '"]')?.focus({ preventScroll: true });
+    document.querySelector('[data-quick-part-row][data-check-slot="' + slot + '"]')?.focus({ preventScroll: true });
   }
   if (button.id === 'quickAddPart' || button.dataset.checkSlot) openParts(button.dataset.checkSlot);
   if (button.id === 'quickCheckRun') void analyse();
@@ -443,8 +458,6 @@ document.addEventListener('click', event => {
   if (button.dataset.checkRemove) {
     draft.ids = draft.ids.filter(id => id !== button.dataset.checkRemove);
     updateDraft();
-    const chosen = document.querySelector('.quick-chosen');
-    if (chosen) chosen.open = true;
     el('quickAddPart')?.focus({ preventScroll: true });
   }
   if (button.dataset.checkApply && equip(button.dataset.checkApply)) {

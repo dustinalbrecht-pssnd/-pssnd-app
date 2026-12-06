@@ -7,13 +7,14 @@ const TYPES = { status: 'Serverstatus', issue: 'Bekannter Fehler', patch: 'Patch
   settings: 'Comeback · Spieleinstellung' };
 const PLATFORMS = { all: 'Alle', pc: 'PC', ps: 'PlayStation', xbox: 'Xbox', switch2: 'Switch 2' };
 const STATES = { success: 'Gespeichert', partial: 'Teilweise gespeichert', failed: 'Fehlgeschlagen', running: 'Läuft',
+  no_evidence: 'Kein belegtes Setup gefunden',
   in_progress: 'Eine Recherche läuft bereits', budget_reached: 'Das verbleibende Monatsbudget reicht für diesen Lauf nicht aus',
   disabled: 'KI deaktiviert', missing_secret: 'OpenAI-Secret fehlt', cooldown: 'Rechercheintervall noch aktiv',
   budget_or_busy: 'Budget erreicht oder Recherche läuft', mode_disabled: 'Modus ist für die Recherche deaktiviert', unavailable: 'Recherche nicht verfügbar' };
 const MESSAGES = {
   patch_source_unavailable: 'Die offiziellen Patchnotes für diesen Modus konnten nicht bestätigt werden. Für den Modus fallen 0 € an.',
   insufficient_patch_evidence: 'Es fehlt eine bestätigte Patchquelle.',
-  insufficient_loadout_evidence: 'Die gefundenen Builds erfüllen die Quellen- oder Katalogprüfung nicht.',
+  insufficient_loadout_evidence: 'Früherer Lauf ohne übernommene Builds.',
   incomplete_research: 'Die Suche oder Modellantwort war unvollständig.',
   invalid_research_json: 'Die Modellantwort konnte nicht gelesen werden.',
   openai_400: 'OpenAI hat die Anfrage abgelehnt (openai_400).',
@@ -38,23 +39,26 @@ const selectModes = (selected, h) => `<fieldset class="update-modes"><legend>Spi
   ${Object.entries(MODES).map(([mode,name]) => `<label><input type="checkbox" name="mode" value="${mode}"${bool(selected?.includes(mode))}>${h(name)}</label>`).join('')}</fieldset>`;
 
 export function mountAdminUpdate({ request, note, esc: h }) {
-  const panel = document.getElementById('adminUpdatePanel');
-  const message = document.getElementById('adminUpdateMessage');
+  const areas = Object.fromEntries(Object.entries({ update: 'adminUpdate', intel: 'adminIntel', streamerprofiles: 'adminStreamer' })
+    .map(([view, id]) => [view, { panel: document.getElementById(id + 'Panel'), message: document.getElementById(id + 'Message') }]));
   let records;
+  let view;
   let codes = [];
   let generation = 0;
-  let block;
+  const busy = new Set();
   let researchFeedback = {};
 
-  function status(text, error = false) {
+  function status(area, text, error = false) {
+    const { message } = area;
     message.textContent = text;
     message.classList.toggle('error', error);
   }
 
   function showResearchFeedback(feedback = researchFeedback) {
-    const form = panel.querySelector('[data-update-form="refresh"]');
-    if (!form) return;
     researchFeedback = feedback;
+    const { panel } = areas.update;
+    const form = panel.querySelector('[data-update-form="refresh"]');
+    if (!form || !records) return;
     const { text = '', pending = false, error = false, results = [] } = feedback;
     const button = form.querySelector('button');
     const notice = panel.querySelector('#updateResearchFeedback');
@@ -66,47 +70,55 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     outcomes.hidden = !results.length;
     outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
       <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
-        ' · ' + h(item.recommendations) + ' Meta-Empfehlungen'}</span></li>`).join('');
+        ' · ' + h(item.recommendations) + ' Setups' + (item.pro ? ' · ' + h(item.pro) + ' Creator-Setups' : '') +
+        (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
   async function load() {
+    const target = view;
+    const area = areas[target];
+    if (!area) return;
     const version = ++generation;
-    status('Gespeicherte Daten werden geladen …');
+    status(area, 'Daten werden geladen …');
     try {
       const [next, invitations] = await Promise.all([
-        request('/api/admin/update'), request('/api/admin/creator-codes'),
+        request('/api/admin/update'), target === 'streamerprofiles' ? request('/api/admin/creator-codes') : null,
       ]);
       if (version !== generation) return;
       records = next;
-      codes = invitations.codes;
-      render();
-      status('');
+      if (invitations) codes = invitations.codes;
+      render(target);
+      status(area, '');
     } catch (error) {
-      if (version === generation) status(error.message, true);
+      if (version === generation) status(area, error.message, true);
     }
   }
 
   function configMarkup() {
-    const { config, budget, currency, secretConfigured, twitchConfigured } = records;
+    const { config, budget, currency, secretConfigured } = records;
     const latest = records.runs.find(item => item.status === 'success');
-    return `<section class="update-panel"><h2>AI-Meta und Kosten</h2>
-      <p>Letzte erfolgreiche Analyse · <b>${h(when(latest?.finished))}</b></p>
-      <p>Konservativ gebucht für ${h(budget.month)} · <b>${euro(budget.euro)} / ${euro(budget.maximum)}</b>.
-        ${currency?.day ? 'EZB-Umrechnung vom ' + h(currency.day) + ' mit Kostenpuffer.' : 'Der Wechselkurs wird bei der ersten Anfrage geprüft.'}</p>
-      <p>${secretConfigured ? 'OpenAI-Secret ist serverseitig verfügbar.' : 'Das serverseitige Secret OPENAI_API_KEY fehlt.'}</p>
-      <p>Twitch-Live-Abgleich · ${twitchConfigured ? 'verbunden' : 'optionaler API-Zugang fehlt'}</p>
-      <form data-update-form="config">
-        <label class="update-check"><input name="enabled" type="checkbox"${bool(config.enabled)}>Recherche aktiv</label>
-        <label>Automatisches Intervall in Stunden<input type="number" name="interval" min="2" max="168" step="1" value="${config.interval}" required></label>
-        <label class="update-check"><input name="autoPatch" type="checkbox"${bool(config.autoPatch)}>Auf neu erkannte offizielle Patches reagieren</label>
-        <label>Erlaubte Quellen-Domains<textarea name="domains" rows="4" required>${h(config.domains.join('\n'))}</textarea></label>
-        <button type="submit" class="primary">KI-Einstellungen speichern</button>
-      </form>
-      <p class="update-research-modes" id="updateResearchModes">Jeder Lauf prüft Warzone, Resurgence, Multiplayer, DMZ und Ranked.</p>
+    return `<section class="update-panel admin-research">
+      <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
+      <p class="update-research-modes" id="updateResearchModes">Warzone, Resurgence, Multiplayer, DMZ und Ranked</p>
+      ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
       </form>
+      <div class="admin-research-stats">
+        <div><small>Monatsbudget ${h(budget.month)}</small><b>${euro(budget.euro)} / ${euro(budget.maximum)}</b></div>
+        <div><small>Letzte erfolgreiche Recherche</small><b>${h(when(latest?.finished))}</b></div>
+      </div>
       <p class="notice update-research-feedback" id="updateResearchFeedback" role="status" aria-atomic="true"></p>
       <ul class="update-log" id="updateResearchResults" hidden></ul>
+      <details><summary>Automatik und Quellen · ${config.domains.length} Domains</summary>
+        <form data-update-form="config">
+          <label class="update-check"><input name="enabled" type="checkbox"${bool(config.enabled)}>Recherche aktiv</label>
+          <label>Automatisches Intervall in Stunden<input type="number" name="interval" min="2" max="168" step="1" value="${config.interval}" required></label>
+          <label class="update-check"><input name="autoPatch" type="checkbox"${bool(config.autoPatch)}>Auf neue offizielle Patches reagieren</label>
+          <label>Erlaubte Quellen-Domains<textarea name="domains" rows="8" required>${h(config.domains.join('\n'))}</textarea></label>
+          <p>Die Kostenanzeige enthält den Sicherheitspuffer.${currency?.day ? ' EZB-Wechselkurs vom ' + h(currency.day) + '.' : ''}</p>
+          <button type="submit" class="primary">KI-Einstellungen speichern</button>
+        </form>
+      </details>
       <details><summary>Recherche- und Fehlerprotokoll</summary>
         ${records.runs.length ? `<ul class="update-log">${records.runs.map(item =>
           `<li><b>${h(when(item.started))} · ${h(MODES[item.mode])}</b><span>${h(STATES[item.status] || item.status)}
@@ -126,10 +138,12 @@ export function mountAdminUpdate({ request, note, esc: h }) {
           const review = records.reviews.find(item => item.snapshot_id === record.id && item.item === id);
           const correction = review && JSON.parse(review.override || '{}');
           const notes = correction?.summary || correction?.note || {};
+          const named = build.weapons?.map(item => item.name).join(' / ');
+          const parts = build.weapons?.flatMap(item => item.parts) || Object.values(build.attachments || {}).flat();
           return `<form class="update-review" data-update-form="review" data-snapshot="${h(record.id)}" data-item="${h(id)}">
-            <h3>${h([name, build.weaponId, distanceName(distance)].filter(Boolean).join(' · '))}</h3>
+            <h3>${h([name, named || build.weaponId, distanceName(distance)].filter(Boolean).join(' · '))}</h3>
             <p>${h(copy?.de)} </p>
-            <p>${Object.values(build.attachments || {}).flat().map(part => h(part.name)).join(' · ')}</p>
+            <p>${parts.map(part => h(part.name)).join(' · ')}</p>
             <ul>${sources.map(source => `<li><a href="${h(source.url)}" target="_blank" rel="noopener noreferrer">${h(source.title || source.url)}</a></li>`).join('')}</ul>
             <label>Status<select name="state">${options({ pending: 'Mit KI-Kennzeichnung anzeigen', approved: 'Redaktionell bestätigt', blocked: 'Sperren' }, review?.state || 'pending', h)}</select></label>
             <label>Korrektur auf Deutsch<input name="de" maxlength="280" value="${h(notes.de)}"></label>
@@ -183,31 +197,36 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       <button type="submit" class="primary">Profil speichern</button></form>`;
   }
 
-  function render() {
-    panel.innerHTML = configMarkup() + reviewMarkup() +
-      `<section class="update-panel"><h2>Serverstatus, Comeback und Trends</h2>
+  function render(target) {
+    const { panel } = areas[target];
+    if (target === 'update') {
+      panel.innerHTML = configMarkup() + reviewMarkup();
+      showResearchFeedback();
+    } else if (target === 'intel') {
+      panel.innerHTML = `<section class="update-panel"><h2>Serverstatus, Comeback und Trends</h2>
         <details><summary>Information erstellen</summary>${formContent()}</details>
         ${records.content.map(item => `<details><summary>${h(item.title.de || item.title.en)} · ${h(TYPES[item.kind])}</summary>${formContent(item)}</details>`).join('')}
-      </section>
-      <section class="update-panel"><h2>Streamer-Profile</h2><p>Profile werden mit einem bestehenden individuellen Code verknüpft.</p>
+      </section>`;
+    } else {
+      panel.innerHTML = `<section class="update-panel"><h2>Profile verwalten</h2><p>Twitch-Live-Abgleich · ${records.twitchConfigured ? 'verbunden' : 'optionaler API-Zugang fehlt'}</p>
         <button type="button" data-tab="codes">Streamer-Codes verwalten</button>
         <details><summary>Profil anlegen</summary>${profileForm()}</details>
         ${records.profiles.map(item => `<details><summary>${h(item.name || item.slug)}${item.active ? '' : ' · pausiert'}</summary>
           <p><a href="./Profil/?slug=${encodeURIComponent(item.slug)}" target="_blank" rel="noopener noreferrer">Profil-Link öffnen ↗</a></p>${profileForm(item)}</details>`).join('')}
       </section>`;
-    showResearchFeedback();
+    }
   }
 
-  panel.addEventListener('submit', async event => {
+  for (const [target, area] of Object.entries(areas)) area.panel.addEventListener('submit', async event => {
     const form = event.target.closest('form[data-update-form]');
     if (!form) return;
     event.preventDefault();
-    if (block) return;
     const kind = form.dataset.updateForm;
+    if (busy.has(target)) return;
     const fields = form.elements;
     const data = Object.fromEntries(new FormData(form));
     const selected = new FormData(form).getAll('mode');
-    block = form;
+    busy.add(target);
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
@@ -220,7 +239,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       if (kind === 'refresh') {
         showResearchFeedback({ text: 'Alle fünf Spielmodi werden geprüft. Das kann bis zu etwa zwei Minuten dauern.', pending: true });
         const result = await request('/api/admin/update/refresh', 'POST', {});
-        await load();
+        if (view === target) await load();
         const text = result.status === 'success' ? 'Ergebnisse für alle fünf Spielmodi gespeichert.' :
           result.status === 'partial' ? 'Die geprüften Ergebnisse wurden gespeichert. Weitere Hinweise stehen beim jeweiligen Modus.' :
             (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
@@ -250,19 +269,22 @@ export function mountAdminUpdate({ request, note, esc: h }) {
           photo, banner, active: fields.active.checked, rising: fields.rising.checked,
         });
       }
-      await load();
+      if (view === target) await load();
       note('Gespeichert');
     } catch (error) {
       if (kind === 'refresh') showResearchFeedback({ text: error.message, error: true });
-      else status(error.message, true);
+      else status(area, error.message, true);
     } finally {
       if (kind !== 'refresh') submit.disabled = false;
-      block = null;
+      busy.delete(target);
     }
   });
 
   return {
-    show(view) { if (view === 'update') load(); },
-    reset() { generation++; records = null; codes = []; researchFeedback = {}; panel.replaceChildren(); status(''); },
+    show(next) { generation++; view = next; if (areas[next]) void load(); },
+    reset() {
+      generation++; view = ''; records = null; codes = []; researchFeedback = {};
+      for (const area of Object.values(areas)) { area.panel.replaceChildren(); status(area, ''); }
+    },
   };
 }

@@ -14,6 +14,7 @@ import { loadoutEquipment } from './sammelkarten.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 import { WEAPON_DISTANCES, distanceName } from './waffenprofil.js';
+import { metaBuildForCheck, metaCatalogWeapon } from './meta-build.js';
 
 import { arrow, ico, modeChooser, modeTitle, navigationArt, operator, pageHero, sprite } from './bubble-elements.js';
 const ACTIVISION_STATUS = 'https://support.activision.com/onlineservices';
@@ -105,7 +106,15 @@ function weaponTitle(id) {
   return weapon ? weaponNames(weapon)[contentLanguage] || weapon.name : '';
 }
 function recommendations(data) {
-  return (data?.snapshot?.recommendations || []).filter(item => actualWeapon(item.build.weaponId));
+  return (data?.snapshot?.recommendations || []).filter(item => item.build &&
+    (item.build.weapons?.[0]?.name || actualWeapon(item.build.weaponId)));
+}
+function metaTitle(build) {
+  return build.weapons?.[0]?.name || weaponTitle(build.weaponId);
+}
+function metaArt(build, className, priority = false) {
+  const weapon = metaCatalogWeapon(build);
+  return weapon ? `<div class="${className}" aria-hidden="true">${art(weapon, '', { priority })}</div>` : '';
 }
 const metaDistance = () => {
   return currentParam('distance') === 'long' ? 'long' : 'short';
@@ -115,21 +124,17 @@ const metaRanges = {
   long: ['Long Range Meta', t('Lange Entfernung', 'Long range', 'Distancia larga', 'Дальняя дистанция')],
 };
 const distanceLabel = item => Object.hasOwn(WEAPON_DISTANCES, item?.distance) ? distanceName(item.distance, appLanguage) : '';
-function checkable(build) {
-  return [build.primary, build.secondary].filter(Boolean).every(id => actualWeapon(id));
-}
-
 function supportStatus(info) {
   return `<span class="v2-status status-${html(info?.severity || 'unknown')}"><i></i>${statusText(info)}</span>`;
 }
 
 function onHome(data, pending) {
-  const current = recommendations(data).find(item => Object.hasOwn(metaRanges, item.distance));
+  const list = recommendations(data);
+  const current = list.find(item => Object.hasOwn(metaRanges, item.distance)) || list[0];
   const snapshot = data?.snapshot;
   const recommendation = current && !snapshot.stale ? current : null;
-  const weapon = actualWeapon((recommendation || current)?.build.weaponId) ||
-    actualWeapon('mw4-cronen-osprey') || Object.values(BY).find(item => item.active !== false);
-  const title = recommendation ? weaponTitle(weapon.id) : snapshot?.stale ? t('Letzter Meta-Stand', 'Last saved meta') :
+  const stockArt = !current && actualWeapon('mw4-cronen-osprey');
+  const title = recommendation ? metaTitle(recommendation.build) : snapshot?.stale ? t('Letzter Meta-Stand', 'Last saved meta') :
     t('Meta im Blick', 'See the meta');
   const distance = distanceLabel(recommendation);
   const message = recommendation ? B(recommendation.summary) : pending ? t('Stand wird geladen …', 'Loading latest analysis …') :
@@ -145,14 +150,15 @@ function onHome(data, pending) {
   </header>
   <div class="v2-home-modes"><h2>${t('Spielmodus', 'Game mode', 'Modo de juego', 'Режим игры')}</h2>${modeChooser(mode)}</div>
   ${data?.status?.severity === 'critical' ? `<a class="v2-alert" data-view="updates" href="Aktuell/">${ico('bell')}${html(B(data.status.title))} ${ico('arrow')}</a>` : ''}
-  <a class="v2-tile v2-meta-tile v2-weapon-split v2-home-meta tone-gold" data-view="meta" href="${html(q('Meta/', { mode, distance: recommendation?.distance === 'long' ? 'long' : 'short' }))}">
+  <a class="v2-tile v2-meta-tile v2-weapon-split v2-home-meta tone-gold${current && !metaCatalogWeapon(current.build) ? ' v2-sourced-text' : ''}" data-view="meta" href="${html(q('Meta/', { mode, distance: recommendation?.distance === 'long' ? 'long' : 'short' }))}">
     <span class="v2-meta-spatter" aria-hidden="true">${ico('crown')}</span>
     <div class="meta-tile-copy">
       <span class="v2-tile-label">${ico('crown')}${t('AKTUELLE META', 'CURRENT META')}</span>
       <h2>${html(title)}</h2>
       <span class="v2-rank-brush">${recommendation ? '#'+recommendation.publishedRank+' META' : 'eUPDATE AI'}</span>
     </div>
-    ${weapon ? `<div class="v2-feature-weapon" aria-hidden="true">${art(weapon, '', { priority: true })}${!current ? `<small>${t('Katalogmotiv', 'Catalogue image')}</small>` : ''}</div>` : ''}
+    ${current ? metaArt(current.build, 'v2-feature-weapon', true) : stockArt ?
+      `<div class="v2-feature-weapon" aria-hidden="true">${art(stockArt, '', { priority: true })}<small>${t('Katalogmotiv', 'Catalogue image')}</small></div>` : ''}
     <div class="v2-home-meta-summary"><p>${html(message)}</p>
       <div class="v2-tile-facts"><span>${modeTitle(mode)}</span>${distance ? `<span>${html(distance)}</span>` : ''}${snapshot?.researchedAt ? `<time datetime="${html(snapshot.researchedAt)}">${html(jobTime(snapshot.researchedAt))}</time>` : ''}</div></div>
     ${arrow()}
@@ -179,25 +185,24 @@ function onHome(data, pending) {
     ${t('Trends auf Steam', 'Steam trends')} ${ico('arrow')}</a>` : ''}`;
 }
 
-function rememberBuild(key, build) {
-  snapshotActions.set(key, build);
+function rememberBuild(key, item) {
+  snapshotActions.set(key, item);
   return html(key);
 }
 
 
 function metaLink(item) {
   const weapon = item.build.weaponId;
-  return q('Meta/', { weapon, mode, variant: item.id || weapon, distance: item.distance || metaDistance() });
+  return q('Meta/', { weapon, mode, variant: item.id || weapon, ...(Object.hasOwn(metaRanges, item.distance) && { distance: item.distance }) });
 }
 
 function cardBuild(item) {
   const id = item.build.weaponId;
-  const weapon = actualWeapon(id);
   const distance = distanceLabel(item);
-  return `<a class="v2-tile v2-meta-list-item tone-gold" href="${html(metaLink(item))}" data-intel-weapon="${html(id)}">
+  return `<a class="v2-tile v2-meta-list-item tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item))}" data-intel-weapon="${html(id)}">
     <span class="v2-meta-rank" aria-label="${t('Platz','Rank','Puesto','Место')} ${item.publishedRank}">${ico('crown')}<b>${item.publishedRank}</b></span>
-    <div class="v2-meta-list-copy"><h2>${html(weaponTitle(id))}</h2>${distance ? `<p>${html(distance)}</p>` : ''}</div>
-    <div class="v2-weapon-thumb">${art(weapon)}</div>${arrow()}</a>`;
+    <div class="v2-meta-list-copy"><h2>${html(metaTitle(item.build))}</h2>${distance ? `<p>${html(distance)}</p>` : ''}</div>
+    ${metaArt(item.build, 'v2-weapon-thumb')}${arrow()}</a>`;
 }
 
 function topMeta(item, snapshot, pending, disabled) {
@@ -207,14 +212,13 @@ function topMeta(item, snapshot, pending, disabled) {
     disabled ? t('Die automatische Meta-Recherche ist im Adminbereich deaktiviert.', 'Automatic meta research is disabled in the admin area.') :
     t('Für diese Kombination ist noch kein belegtes Setup gespeichert.', 'No sourced build is saved for this combination.',
       'Aún no hay una configuración con fuentes para esta combinación.', 'Для этого сочетания пока нет подтверждённой сборки.')}</p></section>`;
-  const weapon = actualWeapon(item.build.weaponId);
-  return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold" href="${html(metaLink(item))}" data-intel-weapon="${html(weapon.id)}">
+  return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item))}" data-intel-weapon="${html(item.build.weaponId)}">
     <div class="meta-tile-copy">
       <span class="v2-tile-label">${ico('crown')}${snapshot?.stale ? t('Letzter Meta-Stand','Last saved meta') : 'TOP META'}</span>
-      <h2>${html(weaponTitle(weapon.id))}</h2><p>${html(L(item.summary))}</p>
+      <h2>${html(metaTitle(item.build))}</h2>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}
       <div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span><span>${metaRanges[metaDistance()][0]}</span></div>
     </div>
-    <div class="v2-feature-weapon">${art(weapon, '', { priority: true })}</div>${arrow()}</a>`;
+    ${metaArt(item.build, 'v2-feature-weapon', true)}${arrow()}</a>`;
 }
 
 function breakdown(title, values) {
@@ -222,30 +226,51 @@ function breakdown(title, values) {
   return `<section class="v2-panel"><h3>${title}</h3><ul class="v2-points">${values.map(value => `<li>${html(L(value))}</li>`).join('')}</ul></section>`;
 }
 
+function setupWeapons(build) {
+  return build.weapons || [build.primary, build.secondary].filter(Boolean).map(id => ({
+    name: weaponTitle(id) || id, parts: build.attachments?.[id] || [],
+  }));
+}
+const setupSlot = slot => CAT.find(entry => entry[0] === slot)?.[appLanguage === 'en' ? 2 : 1] || slot;
 function partList(build) {
-  return [build.primary, build.secondary].filter(Boolean).map(weaponId => {
-    const parts = build.attachments?.[weaponId] || [];
-    return `<section class="v2-panel"><h3>${html(weaponTitle(weaponId))} · ${label('Aufsätze')}</h3>
-      <ul class="v2-parts">${parts.map(part => `<li><small>${html(CAT.find(entry => entry[0] === part.slot)?.[appLanguage === 'en' ? 2 : 1] || part.slot)}</small><b>${html(attachmentName(part) || part.name)}</b></li>`).join('')}</ul></section>`;
-  }).join('');
+  return setupWeapons(build).filter(weapon => weapon.parts.length).map(({ name, parts }) =>
+    `<section class="v2-panel"><h3>${html(name)} · ${label('Aufsätze')}</h3>
+      <ul class="v2-parts">${parts.map(part => `<li>${part.slot ? `<small>${html(setupSlot(part.slot))}</small>` : ''}<b>${html(build.weapons ? part.name : attachmentName(part) || part.name)}</b></li>`).join('')}</ul></section>`
+  ).join('');
+}
+function downloadSourcedSetup(item) {
+  const { build, sources } = item;
+  const sections = setupWeapons(build).map(({ name, parts }) => [
+    name, ...parts.map(part => [setupSlot(part.slot), part.name].filter(Boolean).join(' · ')),
+  ].join('\n'));
+  const equipment = loadoutEquipment(build).map(entry => entry.label + ' · ' + entry.name);
+  const text = ['eUpdate AI · ' + modeTitle(mode), ...sections,
+    ...(equipment.length ? [equipment.join('\n')] : []),
+    (sources || []).map(source => safeHttps(source.url)).filter(Boolean).join('\n')].join('\n\n');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'eUpdate-' + build.weaponId + '.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function metaDetail(item, snapshot) {
-  const weapon = actualWeapon(item.build.weaponId);
-  const action = rememberBuild('meta-detail', item.build);
+  const action = rememberBuild('meta-detail', item);
   const equipment = loadoutEquipment(item.build);
   const distance = distanceLabel(item);
-  return `<div class="v2-tile v2-detail-hero v2-weapon-split tone-gold">
+  return `<div class="v2-tile v2-detail-hero v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}">
     <div class="meta-tile-copy"><span class="v2-tile-label">eUpdate AI · ${MODE_LABELS[mode]}${distance ? ' · ' + html(distance) : ''}</span>
-    <h1>${html(weaponTitle(weapon.id))}</h1><p>${html(L(item.summary))}</p></div>
-    <div class="v2-detail-weapon">${art(weapon)}</div>
+    <h1>${html(metaTitle(item.build))}</h1>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}</div>
+    ${metaArt(item.build, 'v2-detail-weapon')}
   </div>
   ${snapshot.stale ? textPanel(t('Ältere Analyse', 'Older analysis'), t('Seit der Analyse kann sich das Spiel geändert haben.', 'The game may have changed since this analysis.')) : ''}
   <p class="v2-evidence-line">${t('Recherchiert', 'Researched')} ${html(jobTime(snapshot.researchedAt))} · ${sourceLink(snapshot.versionSource?.url, snapshot.version)}</p>
   ${rowActions(
-    `<button class="v2-action solid" type="button" data-intel-import="${action}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button>`,
-    `<button class="v2-action" type="button" data-intel-download="${action}">${label('Bild speichern')}</button>`
+    metaBuildForCheck(item) ? `<button class="v2-action solid" type="button" data-intel-import="${action}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button>` : '',
+    `<button class="v2-action" type="button" data-intel-download="${action}">${item.build.weapons ?
+      t('Setup als Text speichern', 'Save setup as text', 'Guardar como texto', 'Сохранить текстом') : label('Bild speichern')}</button>`
   )}
-  ${distance && item.distanceReason ? `<section class="v2-panel"><h3>${t('Warum diese Distanz?', 'Why this range?')}</h3>
+  ${distance && B(item.distanceReason) ? `<section class="v2-panel"><h3>${t('Warum diese Distanz?', 'Why this range?')}</h3>
     <p>${html(L(item.distanceReason))}</p>${sourceLink(item.distanceSource?.url, item.distanceSource?.title)}</section>` : ''}
   ${partList(item.build)}
   ${equipment.length ? `<section class="v2-panel"><h3>${label('Ausrüstung und Extras')}</h3><ul class="v2-parts">
@@ -277,6 +302,7 @@ function onMeta(data, pending) {
   const snapshot = data?.snapshot;
   const list = recommendations(data);
   const visible = list.filter(item => item.distance === metaDistance());
+  const other = list.filter(item => !Object.hasOwn(metaRanges, item.distance));
   const requested = currentParam('weapon');
   const variant = currentParam('variant');
   const requestedDistance = currentParam('distance');
@@ -291,6 +317,7 @@ function onMeta(data, pending) {
         ${snapshot.stale ? ' · ' + t('Älterer Stand', 'Older analysis') : ''}</p>` : ''}
       ${topMeta(visible[0], snapshot, pending, data?.research === 'disabled')}
       ${visible.length > 1 ? `<div class="v2-stack v2-meta-list">${visible.slice(1).map(cardBuild).join('')}</div>` : ''}
+      ${other.length ? `<div class="v2-stack v2-meta-list"><h2>${t('Weitere Setups', 'More setups', 'Más configuraciones', 'Другие сборки')}</h2>${other.map(cardBuild).join('')}</div>` : ''}
     </section>
     ${rowActions(localLink('checker', 'Bauen/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
 }
@@ -364,7 +391,7 @@ function onUpdates(data) {
   const events = current.filter(item => ['event','reward'].includes(item.kind));
   const trends = current.filter(item => item.kind === 'trend');
   const trendDetails = positionChanges.length ? `<section><h3>${t('Änderungen in der AI-Meta', 'AI meta changes')}</h3><ul class="v2-points">
-    ${positionChanges.map(item => `<li>${html([weaponTitle(item.build.weaponId), distanceLabel(item)].filter(Boolean).join(' · '))} · #${item.previousRank} → #${item.publishedRank}</li>`).join('')}</ul></section>` : '';
+    ${positionChanges.map(item => `<li>${html([metaTitle(item.build), distanceLabel(item)].filter(Boolean).join(' · '))} · #${item.previousRank} → #${item.publishedRank}</li>`).join('')}</ul></section>` : '';
   return `${pageHero(t('AKTUELLE INFOS', 'LATEST UPDATES', 'ÚLTIMAS NOVEDADES', 'СВЕЖИЕ НОВОСТИ'), 'gold', { character: true,
     description: t('Serverstatus, bekannte Fehler und wichtige Änderungen.', 'Server status, known issues and important changes.',
       'Estado de servidores, errores conocidos y cambios importantes.', 'Статус серверов, известные ошибки и важные изменения.') })}
@@ -456,7 +483,7 @@ function comebackBriefing(data, pending) {
     ${foldFeature('brief-changes', changesLabel(), changesDescription, 'changes', 'cyan',
       itemsOr(briefingItems.filter(item => item.kind === 'patch'), noChanges()))}
     ${linkedFeature('meta', q('Meta/', {mode}), t('Aktuelle Meta', 'Current meta', 'Meta actual', 'Текущая мета'), rec ?
-      html(weaponTitle(rec.build.weaponId)) + (distanceLabel(rec) ? ' · ' + html(distanceLabel(rec)) : '') :
+      html(metaTitle(rec.build)) + (distanceLabel(rec) ? ' · ' + html(distanceLabel(rec)) : '') :
       t('Top-Waffen und belegte Setups für deinen Spielmodus.', 'Top weapons and sourced setups for your mode.',
         'Armas destacadas y configuraciones con fuentes para tu modo.', 'Лучшее оружие и подтверждённые сборки для твоего режима.'),
       'crown', 'gold', navigationArt('waffencheck'))}
@@ -778,13 +805,16 @@ function click(event) {
     if (intelPost) navigate('detail', { params: { id: intelPost, kind: 'creators' } });
   }
   if (intelImport || intelDownload) {
-    const build = snapshotActions.get(intelImport || intelDownload);
-    if (!build || !checkable(build)) return;
+    const item = snapshotActions.get(intelImport || intelDownload);
+    if (!item) return;
     if (intelImport) {
+      const build = metaBuildForCheck(item);
+      if (!build) return;
       mode = build.mode === 'wz' && mode === 'resurgence' ? mode : build.mode;
       storeMode(mode);
       useLoadoutForCheck(build);
-    } else downloadSnapshot(build);
+    } else if (item.build.weapons) downloadSourcedSetup(item);
+    else downloadSnapshot(item.build);
   }
   if (v2Utility === 'install') offerInstall();
   if (intelShare) {
@@ -817,8 +847,24 @@ export function mountExperience() {
     href="Aktuell/" aria-label="${t('Aktuelle Infos','Latest updates')}">${ico('bell')}<i></i></a>`);
   const actions = document.createElement('div');
   actions.className = 'v2-header-app-actions';
+  const quick = document.createElement('div');
+  quick.className = 'v2-header-quick';
   const like = top.querySelector('#quickSupportLike');
-  if (like) actions.append(like);
+  if (like) {
+    like.classList.add('v2-app-like');
+    const count = like.querySelector('.vote-count');
+    const caption = like.querySelector('small');
+    caption.className = 'v2-app-like-label';
+    caption.textContent = t('App liken', 'Like the app', 'Me gusta', 'Лайк');
+    const total = document.createElement('span');
+    total.className = 'v2-app-like-total';
+    total.append(count);
+    const unit = document.createElement('small');
+    unit.textContent = t('Likes', 'Likes', 'Me gusta', 'Лайков');
+    total.append(unit);
+    like.append(total);
+    quick.append(like);
+  }
   actions.insertAdjacentHTML('beforeend', `<button class="v2-header-feedback" data-open-feedback type="button"
     aria-label="${feedback}" title="${feedback}">${ico('feedback')} <span>${t('Feedback','Feedback','Opinión','Отзыв')}</span></button>
     <a class="v2-notice v2-prefs" data-view="settings" href="Einstellungen/" aria-label="${settings}" title="${settings}">
@@ -827,7 +873,8 @@ export function mountExperience() {
   menu.className = 'v2-header-menu';
   menu.innerHTML = `<summary>${ico('menu')}<span class="v2-sr">${t('Menü','Menu','Menú','Меню')}</span></summary>`;
   menu.append(actions);
-  top.prepend(menu);
+  quick.append(menu);
+  top.prepend(quick);
   const wide = matchMedia('(min-width: 760px)');
   const matchHeader = () => { menu.open = wide.matches; };
   wide.addEventListener('change', matchHeader);

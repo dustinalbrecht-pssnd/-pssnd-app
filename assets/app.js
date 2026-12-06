@@ -1538,7 +1538,6 @@ function updateSupportHeart(vote = supportVote(), busy = likeBusy.has('support')
     const count = vote.likes === null || vote.likes === undefined ? '' : ` · ${displayLikeCount(vote.likes)} ${text('Likes','likes','Me gusta','лайков')}`;
     button.setAttribute('aria-label', action + count);
     button.title = action + count;
-    if (vote.likes >= 1000) button.querySelector('.vote-count').textContent = vote.likes.toLocaleString(locale, { notation: 'compact' });
   }
   const modalButton = el('likeApp');
   if (modalButton) {
