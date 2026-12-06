@@ -6,14 +6,20 @@ const TYPES = { status: 'Serverstatus', issue: 'Bekannter Fehler', patch: 'Patch
   reward: 'Belohnung oder kostenloser Inhalt', trend: 'Belegter Trend', comeback: 'Comeback-Hinweis',
   settings: 'Comeback · Spieleinstellung' };
 const PLATFORMS = { all: 'Alle', pc: 'PC', ps: 'PlayStation', xbox: 'Xbox', switch2: 'Switch 2' };
-const STATES = { success: 'Gespeichert', failed: 'Fehlgeschlagen', running: 'Läuft',
+const STATES = { success: 'Gespeichert', partial: 'Teilweise gespeichert', failed: 'Fehlgeschlagen', running: 'Läuft',
+  in_progress: 'Eine Recherche läuft bereits', budget_reached: 'Das verbleibende Monatsbudget reicht für diesen Lauf nicht aus',
   disabled: 'KI deaktiviert', missing_secret: 'OpenAI-Secret fehlt', cooldown: 'Rechercheintervall noch aktiv',
   budget_or_busy: 'Budget erreicht oder Recherche läuft', mode_disabled: 'Modus ist für die Recherche deaktiviert', unavailable: 'Recherche nicht verfügbar' };
 const MESSAGES = {
+  patch_source_unavailable: 'Die offiziellen Patchnotes für diesen Modus konnten nicht bestätigt werden. Für den Modus fallen 0 € an.',
   insufficient_patch_evidence: 'Es fehlt eine bestätigte Patchquelle.',
   insufficient_loadout_evidence: 'Die gefundenen Builds erfüllen die Quellen- oder Katalogprüfung nicht.',
   incomplete_research: 'Die Suche oder Modellantwort war unvollständig.',
   invalid_research_json: 'Die Modellantwort konnte nicht gelesen werden.',
+  openai_400: 'OpenAI hat die Anfrage abgelehnt (openai_400).',
+  openai_401: 'OpenAI hat den API-Schlüssel abgelehnt (openai_401).',
+  openai_403: 'OpenAI hat den API-Zugriff verweigert (openai_403). Prüfe die Berechtigungen im API-Projekt.',
+  openai_429: 'OpenAI meldet ein Anfragelimit (openai_429). Prüfe die API-Abrechnung und Nutzungslimits.',
   openai_timeout: 'Die OpenAI-Anfrage hat das Zeitlimit erreicht.',
   research_failed: 'Die Recherche konnte nicht abgeschlossen werden.',
 };
@@ -38,10 +44,29 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   let codes = [];
   let generation = 0;
   let block;
+  let researchFeedback = {};
 
   function status(text, error = false) {
     message.textContent = text;
     message.classList.toggle('error', error);
+  }
+
+  function showResearchFeedback(feedback = researchFeedback) {
+    const form = panel.querySelector('[data-update-form="refresh"]');
+    if (!form) return;
+    researchFeedback = feedback;
+    const { text = '', pending = false, error = false, results = [] } = feedback;
+    const button = form.querySelector('button');
+    const notice = panel.querySelector('#updateResearchFeedback');
+    const outcomes = panel.querySelector('#updateResearchResults');
+    button.disabled = pending || !records.config.enabled || !records.secretConfigured;
+    button.textContent = pending ? 'Recherche läuft …' : 'Jetzt alle Spielmodi recherchieren';
+    notice.textContent = text;
+    notice.classList.toggle('error', error);
+    outcomes.hidden = !results.length;
+    outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
+      <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
+        ' · ' + h(item.recommendations) + ' Meta-Empfehlungen'}</span></li>`).join('');
   }
   async function load() {
     const version = ++generation;
@@ -71,16 +96,17 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       <p>Twitch-Live-Abgleich · ${twitchConfigured ? 'verbunden' : 'optionaler API-Zugang fehlt'}</p>
       <form data-update-form="config">
         <label class="update-check"><input name="enabled" type="checkbox"${bool(config.enabled)}>Recherche aktiv</label>
-        <label>Intervall in Stunden<input type="number" name="interval" min="2" max="168" step="1" value="${config.interval}" required></label>
+        <label>Automatisches Intervall in Stunden<input type="number" name="interval" min="2" max="168" step="1" value="${config.interval}" required></label>
         <label class="update-check"><input name="autoPatch" type="checkbox"${bool(config.autoPatch)}>Auf neu erkannte offizielle Patches reagieren</label>
         <label>Erlaubte Quellen-Domains<textarea name="domains" rows="4" required>${h(config.domains.join('\n'))}</textarea></label>
-        ${selectModes(config.modes,h)}
         <button type="submit" class="primary">KI-Einstellungen speichern</button>
       </form>
-      <form class="update-inline" data-update-form="refresh">
-        <label>Spielmodus<select name="mode">${options(MODES, 'wz', h)}</select></label>
-        <button type="submit" class="primary"${!config.enabled || !secretConfigured ? ' disabled' : ''}>Jetzt recherchieren</button>
+      <p class="update-research-modes" id="updateResearchModes">Jeder Lauf prüft Warzone, Resurgence, Multiplayer, DMZ und Ranked.</p>
+      <form data-update-form="refresh">
+        <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
       </form>
+      <p class="notice update-research-feedback" id="updateResearchFeedback" role="status" aria-atomic="true"></p>
+      <ul class="update-log" id="updateResearchResults" hidden></ul>
       <details><summary>Recherche- und Fehlerprotokoll</summary>
         ${records.runs.length ? `<ul class="update-log">${records.runs.map(item =>
           `<li><b>${h(when(item.started))} · ${h(MODES[item.mode])}</b><span>${h(STATES[item.status] || item.status)}
@@ -169,6 +195,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         ${records.profiles.map(item => `<details><summary>${h(item.name || item.slug)}${item.active ? '' : ' · pausiert'}</summary>
           <p><a href="./Profil/?slug=${encodeURIComponent(item.slug)}" target="_blank" rel="noopener noreferrer">Profil-Link öffnen ↗</a></p>${profileForm(item)}</details>`).join('')}
       </section>`;
+    showResearchFeedback();
   }
 
   panel.addEventListener('submit', async event => {
@@ -187,17 +214,18 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       if (kind === 'config') {
         await request('/api/admin/update/config', 'PUT', {
           enabled: fields.enabled.checked, interval: Number(data.interval), autoPatch: fields.autoPatch.checked,
-          domains: data.domains.split(/[\s,]+/).filter(Boolean), modes: selected,
+          domains: data.domains.split(/[\s,]+/).filter(Boolean),
         });
       }
       if (kind === 'refresh') {
-        status('OpenAI recherchiert. Das kann etwa eine Minute dauern.');
-        const result = await request('/api/admin/update/refresh', 'POST', { mode: data.mode });
-        if (result.status !== 'success') {
-          await load();
-          status((STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : ''), result.status === 'failed');
-          return;
-        }
+        showResearchFeedback({ text: 'Alle fünf Spielmodi werden geprüft. Das kann bis zu etwa zwei Minuten dauern.', pending: true });
+        const result = await request('/api/admin/update/refresh', 'POST', {});
+        await load();
+        const text = result.status === 'success' ? 'Ergebnisse für alle fünf Spielmodi gespeichert.' :
+          result.status === 'partial' ? 'Die geprüften Ergebnisse wurden gespeichert. Weitere Hinweise stehen beim jeweiligen Modus.' :
+            (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
+        showResearchFeedback({ text, results: result.results, error: result.status === 'failed' || result.status === 'unavailable' });
+        return;
       }
       if (kind === 'review') {
         await request('/api/admin/update/review/' + form.dataset.snapshot, 'PUT', {
@@ -223,13 +251,18 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         });
       }
       await load();
-      note(kind === 'refresh' ? 'Recherche gespeichert' : 'Gespeichert');
-    } catch (error) { status(error.message, true); }
-    finally { submit.disabled = false; block = null; }
+      note('Gespeichert');
+    } catch (error) {
+      if (kind === 'refresh') showResearchFeedback({ text: error.message, error: true });
+      else status(error.message, true);
+    } finally {
+      if (kind !== 'refresh') submit.disabled = false;
+      block = null;
+    }
   });
 
   return {
     show(view) { if (view === 'update') load(); },
-    reset() { generation++; records = null; codes = []; panel.replaceChildren(); status(''); },
+    reset() { generation++; records = null; codes = []; researchFeedback = {}; panel.replaceChildren(); status(''); },
   };
 }
