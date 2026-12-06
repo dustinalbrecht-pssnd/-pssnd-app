@@ -4,15 +4,13 @@ import { currentAttachmentId, weaponNames } from './katalog-abgleich.js';
 import { attachmentArtwork, knownAttachmentIds, planAttachmentChange, standardCount, apexConflictMessage } from './aufsaetze.js';
 import { availableInMode } from './mw4-ausruestung.js';
 import { appLanguage, contentLanguage, label, locale, text as t } from './app-sprache.js';
-import { MODE_LABELS, loadIntel, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
+import { loadIntel, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
 import { currentView, navigate } from './navigation.js';
 import { weaponCheck } from './waffencheck.js';
 import { WEAPON_DISTANCES, distanceOptions, weaponProfile } from './waffenprofil.js';
 import { storePrivateWeapon } from './private-loadouts.js';
-import { chooseWeaponSkin } from './waffenskin-dialog.js';
 import { weaponSkin } from './waffenskin-katalog.js';
-import { renderWeaponSkins } from './waffenskin-renderer.js';
-import { arrow, graffiti, ico, modeChooser, operator, pageHero } from './bubble-elements.js';
+import { graffiti, ico, modeChooser, modeTitle, navigationArt, pageHero } from './bubble-elements.js';
 
 const KEY = 'eupdate_quick_check_v1';
 let draft = { id: '', ids: [], range: '', loot: false, skin: '' };
@@ -97,7 +95,7 @@ function source(ref) {
 const summary = copy => typeof copy === 'string' ? copy : copy?.[contentLanguage] || copy?.de || '';
 
 
-const FEATURED_SLOTS = ['muzzle', 'barrel', 'optic', 'grip', 'stock'];
+const FEATURED_SLOTS = ['muzzle', 'barrel', 'optic', 'underbarrel', 'magazine'];
 const gunsInMode = () => WM.filter(w => w.game === 'mw4' && availableInMode(w, weaponMode()));
 const pickWeapon = () => t('Waffe auswählen', 'Choose weapon', 'Elige un arma', 'Выбрать оружие');
 
@@ -110,12 +108,12 @@ function signal(icon, value) {
 function renderReport() {
   const target = el('quickCheckReport');
   if (!target) return;
-  const title = t('Build-Analyse', 'Build analysis', 'Análisis de la configuración', 'Анализ сборки');
+  const title = t('Setup analysieren', 'Analyse your build', 'Analiza tu configuración', 'Анализ сборки');
   const status = pending ? t('Passende Setups werden verglichen …', 'Comparing matching builds …',
     'Comparando configuraciones …', 'Сравниваем подходящие сборки …') :
     t('Vergleiche deine Aufsätze mit verfügbaren Meta- und Pro-Setups.', 'Compare your attachments with available meta and pro builds.',
       'Compara tus accesorios con las configuraciones de la meta y de los profesionales.', 'Сравни свои модули с доступными сборками меты и профи.');
-  const reportStart = `<section class="v2-tile tone-gold quick-analysis-card">${operator()}${graffiti()}
+  const reportStart = `<section class="v2-tile tone-gold quick-analysis-card"><span class="quick-analysis-art">${navigationArt('waffencheck')}</span>${graffiti()}
     <h2 tabindex="-1">${ico('chart')}${title}</h2><div class="quick-analysis-content">`;
   target.setAttribute('aria-busy', String(pending));
   if (!report || pending) {
@@ -191,17 +189,18 @@ export function renderQuickCheck() {
   const allowed = w ? knownAttachmentIds(w, weaponMode()) : new Set();
   const parts = w ? selectedParts(w, allowed) : [];
   const sameFocus = document.activeElement?.id;
-  root.innerHTML = `${pageHero(t('WAFFENCHECK', 'WEAPON CHECK', 'ANALIZA TU ARMA', 'ПРОВЕРКА ОРУЖИЯ'), 'gold')}
+  root.innerHTML = `${pageHero(t('WAFFENCHECK', 'WEAPON CHECK', 'ANALIZA TU ARMA', 'ПРОВЕРКА ОРУЖИЯ'), 'gold', { dot: true,
+    description: t('Wähle deine Waffe und prüfe dein Setup.', 'Choose your weapon and check your build.',
+      'Elige tu arma y analiza tu configuración.', 'Выбери оружие и проверь свою сборку.') })}
     ${modeChooser(mode)}
     <button type="button" id="quickPickWeapon" class="v2-tile v2-meta-tile v2-weapon-split v2-quick-weapon tone-gold"${guns.length ? '' : ' disabled'}>
       <span class="v2-meta-spatter" aria-hidden="true">${ico('crown')}</span>
       <span class="meta-tile-copy">
-        <span class="v2-tile-label">${ico('crown')}${pickWeapon()}</span>
+        <span class="v2-tile-label">${w ? html(label(CLASS[w.cls])) : pickWeapon()}</span>
         <strong class="quick-weapon-title">${html(w ? name(w) : t('Keine Waffe verfügbar', 'No weapon available', 'No hay armas disponibles', 'Нет доступного оружия'))}</strong>
-        ${w ? `<span class="v2-rank-brush">${t('Aktueller Build', 'Current build', 'Configuración actual', 'Текущая сборка')}</span>` : ''}
       </span>
-      ${w ? `<span class="v2-feature-weapon weapon-stage" data-skin-foil="${html(draft.skin)}">${art(w, draft.skin, { priority: true })}</span>` : ''}
-      ${arrow()}
+      ${w ? `<span class="v2-feature-weapon">${art(w, '', { priority: true })}</span>` : ''}
+      ${w ? `<span class="quick-weapon-switch">${ico('search')}${t('Wechseln', 'Change', 'Cambiar', 'Сменить')}</span>` : ''}
     </button>
     <section class="v2-panel quick-attachments"><div class="quick-heading"><h2>${ico('settings')}${label('Aufsätze')}</h2>
       <div class="quick-slot-actions"><span>${standardCount(parts)} / ${maxParts()}${parts.some(p => p.slot === 'apex') ? ' + Apex' : ''}</span>
@@ -218,10 +217,8 @@ export function renderQuickCheck() {
         ${mode === 'dmz' ? `<label class="quick-toggle"><input type="checkbox" id="quickCheckLoot"${draft.loot ? ' checked' : ''}>
           ${t('Im Match gefunden', 'Looted in a match', 'Encontrada en partida', 'Найдено в матче')}</label>` : ''}
         </div></details>
-      ${w ? `<button class="v2-action" type="button" id="quickPickSkin">${label('Skin wählen')}</button>` : ''}
       <button class="v2-action" type="button" data-open-private-loadouts>${label('Meine Loadouts')}</button>
     </div>`;
-  renderWeaponSkins(root);
   renderReport();
   if (sameFocus) document.getElementById(sameFocus)?.focus({ preventScroll: true });
 }
@@ -231,22 +228,28 @@ function renderWeaponOptions() {
   const target = el('quickWeaponResults');
   if (!target) return;
   const term = el('quickWeaponSearch').value.trim().toLocaleLowerCase(locale);
-  const guns = gunsInMode().filter(w => Object.values(weaponNames(w)).some(value => value.toLocaleLowerCase(locale).includes(term)));
+  const kind = el('quickWeaponClass').value;
+  const guns = gunsInMode().filter(w => (!kind || w.cls === kind) &&
+    Object.values(weaponNames(w)).some(value => value.toLocaleLowerCase(locale).includes(term)));
   target.innerHTML = guns.map(w => {
     const selected = draft.id === w.id;
     return `<button type="button" class="weapon-option${selected ? ' is-selected' : ''}" data-check-weapon="${html(w.id)}" aria-pressed="${selected}">
-      <span class="weapon-picture weapon-stage">${art(w, selected ? draft.skin : '')}</span>
+      <span class="weapon-picture">${art(w)}</span>
       <span class="weapon-option-meta"><strong class="weapon-name">${html(name(w))}</strong><small>${html(label(CLASS[w.cls]))}</small>
       ${selected ? `<em>${t('Ausgewählt', 'Selected', 'Seleccionada', 'Выбрано')} ✓</em>` : ''}</span></button>`;
   }).join('') || `<p class="empty">${t('Keine Waffe gefunden.', 'No weapons found.', 'No se encontraron armas.', 'Оружие не найдено.')}</p>`;
-  renderWeaponSkins(target, true, 560);
 }
 
 function openWeapon() {
   const search = t('Waffe suchen', 'Search weapons', 'Buscar arma', 'Поиск оружия');
-  modal(head(pickWeapon(), MODE_LABELS[preferredMode()]) +
-    `<div class="weapon-picker-tools"><input id="quickWeaponSearch" class="field search" type="search" aria-label="${search}"
-      placeholder="${search} …" autocomplete="off"></div><div class="weapon-options" id="quickWeaponResults"></div>`, 'weapons');
+  const filter = t('Waffenklasse', 'Weapon class', 'Clase de arma', 'Класс оружия');
+  const classes = new Set(gunsInMode().map(w => w.cls));
+  modal(head(pickWeapon(), modeTitle(preferredMode())) +
+    `<div class="weapon-picker-tools quick-weapon-filters"><input id="quickWeaponSearch" class="field search" type="search" aria-label="${search}"
+      placeholder="${search} …" autocomplete="off"><select id="quickWeaponClass" class="field" aria-label="${filter}">
+        ${option('', t('Alle Klassen', 'All classes', 'Todas las clases', 'Все классы'), '')}
+        ${[...classes].map(id => option(id, label(CLASS[id]), '')).join('')}</select></div>
+      <div class="weapon-options" id="quickWeaponResults"></div>`, 'weapons');
   renderWeaponOptions();
 }
 
@@ -408,6 +411,7 @@ export function selectQuickCheckMode(mode) {
 
 document.addEventListener('change', event => {
   if (event.target.id === 'quickPartSlot') renderPartOptions();
+  if (event.target.id === 'quickWeaponClass') renderWeaponOptions();
   if (currentView() !== 'checker') return;
   const { id, value, checked } = event.target;
   if (id === 'quickCheckRange') {
@@ -426,11 +430,6 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.id === 'quickPickWeapon') openWeapon();
-  if (button.id === 'quickPickSkin' && activeWeapon()) chooseWeaponSkin(activeWeapon(), draft.skin, skin => {
-    draft.skin = skin;
-    saveDraft();
-    renderQuickCheck();
-  });
   if (button.dataset.checkWeapon) selectWeapon(button.dataset.checkWeapon);
   if (button.dataset.checkAttachment && equip(button.dataset.checkAttachment)) {
     const slot = el('quickPartSlot').value;

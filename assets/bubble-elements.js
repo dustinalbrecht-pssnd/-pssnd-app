@@ -15,6 +15,7 @@ const ICONS = {
   back: '<path d="M19 12H6m5 5-5-5 5-5"/>',
   crown: '<path d="m2 6 5 5 5-8 5 8 5-5-3 13H5Z"/><path d="M5 22h14"/>',
   multiplayer: '<path d="m3 3 6 1 12 12-5 5L4 9 3 3Zm18 0-6 1-3 3m-5 5-4 4 5 5 4-4M7 17l-4 4m14-4 4 4"/>',
+  return: '<path d="M4 10a8 8 0 1 1 2 8M4 5v5h5"/>',
   skull: '<path d="M21 11a9 9 0 1 0-15 6v3h12v-3a8 8 0 0 0 3-6Z"/><path d="M10 15h.1m3.9 0h.1m-4.1 3v2m4-2v2"/><circle cx="8" cy="11" r="1.5"/><circle cx="16" cy="11" r="1.5"/>',
   rank: '<path d="m12 2 8 4v5c0 4-2 7-8 11-6-4-8-7-8-11V6Z"/><path d="m8 12 4-3 4 3m-8 4 4-3 4 3"/>',
   screen: '<path d="M3 4h18v12h-8l-5 4v-4H3Z"/><path d="m10 8 5 2-5 3Z"/>',
@@ -27,7 +28,7 @@ const ICONS = {
   youtube: '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>',
   instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/>',
   tiktok: '<path d="M14 4v12a4 4 0 1 1-4-4m4-8c1 4 3 6 6 6" stroke-width="2.8"/>',
-  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h10" stroke-width="2.2"/><circle cx="19" cy="18" r="1.3" fill="currentColor" stroke="none"/>',
   settings: '<path d="m9 3-.8 2.4-2 .9-2.4-.7-1.6 2.8 1.8 1.7v2.6l-1.8 1.7 1.6 2.8 2.4-.7 2 .9L9 21h3.3l.8-2.6 2-.9 2.4.7 1.6-2.8-1.8-1.7v-2.6l1.8-1.7-1.6-2.8-2.4.7-2-.9L12.3 3Z" transform="translate(1 0)"/><circle cx="11.7" cy="12" r="3"/>',
   feedback: '<path d="M4 5h16v12H9l-5 3V5Z"/><path d="M8 9h8M8 13h5"/>',
 };
@@ -35,32 +36,30 @@ export const ico = name => `<svg viewBox="0 0 24 24" fill="none" stroke="current
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 export const arrow = () => `<span class="bubble-arrow">${ico('chevron')}</span>`;
 export const sprite = name => `<span class="v2-object object-${name}" aria-hidden="true"></span>`;
+export const navigationArt = name => `<img class="v2-nav-product nav-product-${name}" width="256" height="256"
+  src="${new URL(`./bilder/eupdate-2/navigation/${name}.webp`, import.meta.url).href}" alt="" decoding="async">`;
 
-const MODE_ICONS = { wz: 'target', mp: 'multiplayer', dmz: 'skull', resurgence: 'target', ranked: 'rank' };
-const FEATURED_MODES = ['wz', 'mp', 'dmz'];
+const MODE_ICONS = { wz: 'target', mp: 'multiplayer', dmz: 'skull', resurgence: 'return', ranked: 'rank' };
+const MODE_ORDER = ['wz', 'mp', 'dmz', 'resurgence', 'ranked'];
+export const modeTitle = id => id === 'resurgence'
+  ? t('Wiederbelebung', 'Resurgence', 'Resurgimiento', 'Возрождение') : MODE_LABELS[id];
 
-export function modeChooser(mode, modes = Object.keys(MODE_LABELS), { allVisible = false } = {}) {
-  const available = id => id === mode || modes.includes(id);
-  const featured = FEATURED_MODES.filter(available);
-  const other = Object.keys(MODE_LABELS).filter(id => !FEATURED_MODES.includes(id) && available(id));
-  const button = (id, css = '') => `<button type="button" class="${css}" data-preferred-mode="${id}"
-    aria-pressed="${id === mode}">${ico(MODE_ICONS[id])}<span>${MODE_LABELS[id]}</span></button>`;
-  return `<fieldset class="v2-modes${allVisible ? ' v2-modes-all' : ''}" aria-label="${t('Spielmodus wählen', 'Choose game mode', 'Elegir modo de juego', 'Выбрать режим игры')}">
+export function modeChooser(mode, modes = MODE_ORDER) {
+  const available = MODE_ORDER.filter(id => id === mode || modes.includes(id));
+  return `<fieldset class="v2-modes v2-modes-all${available.length === 5 ? ' v2-modes-five' : ''}">
     <legend class="v2-sr">${t('Spielmodus', 'Game mode', 'Modo de juego', 'Режим игры')}</legend>
-    ${featured.map(id => button(id)).join('')}
-    ${other.map(id => button(id, allVisible ? '' : 'mode-wide')).join('')}
-    ${!allVisible && other.length ? `<details class="v2-more-modes"><summary aria-label="${t('Weitere Spielmodi','More game modes','Más modos','Другие режимы')}">${ico('more')}</summary>
-      <div>${other.map(id => button(id)).join('')}</div></details>` : ''}
+    ${available.map(id => `<button type="button" data-preferred-mode="${id}" aria-pressed="${id === mode}">
+      ${ico(MODE_ICONS[id])}<span>${modeTitle(id)}</span></button>`).join('')}
   </fieldset>`;
 }
 
 export const operator = () => `<img class="v2-character" src="${HERO}?v=2.1.0" width="800" height="731" alt="" fetchpriority="high">`;
 export const graffiti = () => `<span class="v2-graffiti" aria-hidden="true">${ico('crown')}</span>`;
 
-export function pageHero(title, tone, { description = '', welcome = '', character = false } = {}) {
-  return `<header class="v2-page-hero tone-${tone}${character ? ' has-character' : ''}">
-    ${graffiti()}${character ? operator() : ''}
-    <div class="v2-page-hero-copy"><h1>${title}</h1><span class="v2-brush" aria-hidden="true"></span>
-      ${welcome ? `<strong>${welcome}</strong>` : ''}${description ? `<p>${description}</p>` : ''}</div>
+export function pageHero(title, tone, { description = '', character = false, artwork = '', dot = false } = {}) {
+  return `<header class="v2-page-hero tone-${tone}${character ? ' has-character' : ''}${artwork ? ' has-object' : ''}">
+    ${graffiti()}${character ? operator() : ''}${artwork ? sprite(artwork) : ''}
+    <div class="v2-page-hero-copy"><h1>${title}${dot ? '<span aria-hidden="true">.</span>' : ''}</h1><span class="v2-brush" aria-hidden="true"></span>
+      ${description ? `<p>${description}</p>` : ''}</div>
   </header>`;
 }

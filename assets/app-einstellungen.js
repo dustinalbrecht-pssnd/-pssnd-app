@@ -1,5 +1,6 @@
 import { appLanguage, LANGUAGES, switchLanguage, text as t } from './app-sprache.js';
 import { MODE_LABELS, preferredMode, storeMode } from './eupdate-2-daten.js';
+import { modeTitle } from './bubble-elements.js';
 
 const KEY = 'eupdate_display_preferences_v1';
 const values = {
@@ -55,10 +56,11 @@ export function renderAppPreferences() {
     </section>
     <section class="v2-panel tone-gold v2-form"><h2>${t('Spielmodus', 'Game mode')}</h2>
       <label>${t('Bevorzugter Spielmodus', 'Preferred game mode', 'Modo de juego preferido', 'Предпочитаемый режим')}
-      <select id="appPreferredMode">${select(MODE_LABELS, preferredMode())}</select></label></section>
+      <select id="appPreferredMode">${select(Object.fromEntries(Object.keys(MODE_LABELS).map(id => [id, modeTitle(id)])), preferredMode())}</select></label></section>
     <section class="v2-panel tone-violet"><h2>${t('Hilfe und Feedback', 'Help and feedback', 'Ayuda y comentarios', 'Помощь и отзывы')}</h2>
       <div class="v2-actions"><button type="button" class="v2-action" data-open-feedback>${t('Feedback senden', 'Send feedback')}</button>
       <button type="button" class="v2-action" data-app-guide>${t('Anleitung', 'App guide', 'Guía', 'Руководство')}</button>
+      <button type="button" class="v2-action" data-v2-utility="install">${t('App installieren', 'Install app', 'Instalar app', 'Установить приложение')}</button>
       <button type="button" class="v2-action" data-open-private-loadouts>${t('Meine Loadouts', 'My loadouts')}</button>
       <button type="button" class="v2-action" data-open-my-posts>${t('Meine Beiträge', 'My posts', 'Mis publicaciones', 'Мои публикации')}</button>
       <button type="button" class="v2-action" data-open-data-erasure>${t('Meine Daten löschen', 'Delete my data', 'Eliminar mis datos', 'Удалить мои данные')}</button></div></section>`;
