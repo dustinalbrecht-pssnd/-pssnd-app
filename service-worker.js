@@ -1,4 +1,4 @@
-const RELEASE = '2.6.4';
+const RELEASE = '2.6.5';
 const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
@@ -9,7 +9,7 @@ const CORE = [
   'assets/bilder/eupdate-profil.webp', 'assets/bilder/eupdate-2/character.webp',
   'assets/bilder/eupdate-2/kachel-icons.webp', 'assets/bilder/eupdate-2/headset.webp',
   'assets/bilder/eupdate-2/info-icons.webp', 'assets/bilder/eupdate-2/aufsatz-icons.webp',
-  ...['start', 'waffencheck', 'comeback', 'streamer', 'infos'].map(name =>
+  ...['start', 'meta', 'waffencheck', 'comeback', 'streamer', 'infos'].map(name =>
     'assets/bilder/eupdate-2/navigation/' + name + '.webp'),
   'assets/schriften/geist-latein.woff2',
   'assets/schriften/barlow-condensed-800-italic.woff2',
