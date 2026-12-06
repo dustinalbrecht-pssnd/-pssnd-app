@@ -1,4 +1,4 @@
-const CACHE = 'eupdate-public-2.4.0';
+const CACHE = 'eupdate-public-2.5.0';
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
   'Einstellungen/', 'Loadout/', 'News/'];

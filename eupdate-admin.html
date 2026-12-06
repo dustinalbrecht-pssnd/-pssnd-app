@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-mgCUHfAAIYatAxGIwOrStQLr84gZLEpcEhunxBMqBLM='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-aTmfxGmNLFbRfp43ezvEmF6QU3uPTOM06Pm95mTsXEA='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
-    <link rel="stylesheet" href="assets/waffenbuehne.css?v=20261128" />
+    <link rel="stylesheet" href="assets/waffenbuehne.css?v=eupdate-2.5.0" />
     <script>
       if (location.protocol === 'http:' && location.hostname === 'eupdategaming.com') {
         location.replace('https://' + location.host + location.pathname + location.search + location.hash);
@@ -3099,9 +3099,9 @@ label :is(input, textarea, select) {
       import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.2.0';
       import { mountAdminSeo } from './assets/admin-seo.js?v=datenschutz-seo-20261125';
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
-      import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=eupdate-2.4.0';
+      import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=eupdate-2.5.0';
       import { usesExpandedSkins, usesStudioSkins } from './assets/waffenskin-katalog.js?v=eupdate-2.1.0';
-      import { studioWeaponImage } from './assets/waffen-premium.js?v=eupdate-2.4.0';
+      import { studioWeaponImage } from './assets/waffen-premium.js?v=eupdate-2.5.0';
       import { STREAMER_BIO_LIMIT, STREAMER_CHANNELS, streamerChannelUrl } from './assets/streamer-kanaele.js?v=streamerprofile-20261129';
       import {
         attachmentNames,

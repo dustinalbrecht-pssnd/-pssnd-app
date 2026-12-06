@@ -16,7 +16,7 @@
 | `eupdategaming.com/Loadout?id=…` | `Loadout/index.html` | `assets/loadout.js` |
 | `eupdategaming.com/eupdate-admin.html` | `eupdate-admin.html` | In der Admin-Datei |
 
-Die feste Navigation verbindet Start, Waffencheck, Comeback und Streamer. Meta und Aktuelle Infos haben eine Zurück-Funktion. Im Waffencheck lassen sich Aufsätze direkt nach Kategorie auswählen. **Meine Loadouts** öffnet die lokal gespeicherten Setups. Die Suche im Streamerbereich filtert die Creator-Liste. Für eigene Veröffentlichungen führt **Streamer-Studio** zur Anmeldung mit Creator-Code.
+Die feste Navigation verbindet Start, Waffencheck, Comeback, Streamer und Aktuelle Infos. Das Comeback-Briefing lässt sich direkt von der Startseite öffnen. Im Waffencheck lassen sich Waffen und Aufsätze in einer Bildauswahl suchen und auswählen. Unter **Meine Loadouts** kannst du lokale Setups öffnen, herunterladen und löschen. Die Streamer-Suche findet öffentliche Profile nach Name oder Handle. Veröffentlichungen im **Streamer-Studio** sind dem angemeldeten Creator-Code zugeordnet.
 
 Die Oberflächen teilen sich `assets/eupdate-2.css`, `assets/bubble.css` und `assets/bubble-elements.js`. Die 35 transparenten Waffenbilder in `assets/bilder/waffen-studio/` nutzen einen gemeinsamen Rahmen von 1600 × 900 Pixeln. Dieselbe Zuordnung gilt für den Waffencheck, die Meta-Empfehlungen, den Baukasten und die Bildexporte. `manifest.webmanifest` und `service-worker.js` dienen der Installation und dem lokalen Offline-Zugriff.
 
@@ -25,3 +25,9 @@ Die Oberflächen teilen sich `assets/eupdate-2.css`, `assets/bubble.css` und `as
 Die Website ist statisch. Starte im vollständigen Website-Ordner `python -m http.server 3000` und öffne `http://localhost:3000`. Für echte Serverdaten braucht der Test-Host einen passenden Test-Worker und eine erlaubte Origin. Verwende dafür getrennte Testdaten und die Freigabehinweise zum Paket.
 
 Im Admin unter **Website → eUpdate 2.0** findest du die Meta-Recherche, die Kosten, Korrekturen und Sperren, aktuelle Hinweise, Comeback-Inhalte und Creator-Profile. Der Worker speichert diese Bereiche in zusätzlichen D1-Tabellen.
+
+## Meta-Daten und Datenschutz
+
+Die zentrale Recherche speichert pro Spielmodus belegte Empfehlungen. Die Meta-Ansicht liest die gespeicherten Ergebnisse und zeigt die Einträge für **Close Range Meta** oder **Long Range Meta**. Ohne belegte Empfehlung zeigt die jeweilige Auswahl ihren Datenstand an.
+
+Vor der Freigabe sind für das konkrete OpenAI-Konto der Vertragspartner, die Auftragsverarbeitung, die Verarbeitungsregion und gegebenenfalls Garantien für Drittlandübermittlungen zu prüfen. Für öffentliche Personenangaben in der Recherche sind außerdem Rechtsgrundlage und Löschfrist zu klären. [OpenAI-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI-Vereinbarung zur Datenverarbeitung](https://openai.com/policies/data-processing-addendum/)
