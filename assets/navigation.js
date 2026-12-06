@@ -1,26 +1,23 @@
 import { ADMIN_BUILDER_PARAM, STUDIO_BUILDER_PARAM, inAdminBuilder, inBuilderFrame, inStudioBuilder } from './admin-baukasten-kontext.js';
 import { LANGUAGES, localizeStatic } from './app-sprache.js';
 import { reducedMotion } from './app-einstellungen.js';
+import { SEO_PAGES } from './seo.js';
 
 const routes = {
-  home: '',
-  meta: 'Meta',
-  comeback: 'Comeback',
-  streamers: 'Streamer',
+  ...Object.fromEntries(Object.entries(SEO_PAGES).map(([view, page]) => [view, page.path.slice(1, -1)])),
   streamer: 'Profil',
-  updates: 'Aktuell',
-  checker: 'Bauen',
   builder: 'Baukasten',
   studio: 'Studio',
   attachments: 'Aufsaetze',
   settings: 'Einstellungen',
-  events: 'News',
+  events: 'Aktuell/Archiv',
   detail: 'Loadout',
 };
 const menuViews = { attachments: 'checker', detail: 'checker',
   settings: 'home', events: 'updates', streamer: 'streamers', studio: 'streamers' };
 const siteRoot = new URL('../', import.meta.url);
 const pendingViews = new Map();
+const routePath = pathname => pathname.replace(/index\.html$/, '').replace(/\/$/, '') || '/';
 let activeView;
 let activeURL;
 let navigationNumber = 0;
@@ -77,6 +74,21 @@ function updateMenu(view) {
   }
 }
 
+function updateSearchMetadata(view) {
+  const canonical = new URL(routes[view] ? '/' + routes[view] + '/' : '/', 'https://eupdategaming.com').href;
+  document.head.querySelector('link[rel="canonical"]')?.setAttribute('href', canonical);
+  document.head.querySelector('meta[property="og:url"]')?.setAttribute('content', canonical);
+  const robots = document.head.querySelector('meta[name="robots"]');
+  if (Object.hasOwn(SEO_PAGES, view)) {
+    robots?.remove();
+  } else if (!robots) {
+    const directive = document.createElement('meta');
+    directive.name = 'robots';
+    directive.content = 'noindex,follow';
+    document.head.append(directive);
+  }
+}
+
 export function currentView() {
   return activeView;
 }
@@ -117,6 +129,7 @@ export async function navigate(view, { params, replace = false, fromHistory = fa
   activeView = view;
   activeURL = url;
   updateMenu(view);
+  updateSearchMetadata(view);
 
   if (!fromHistory && location.href !== url.href) {
     if (replace) history.replaceState(null, '', url);
@@ -150,8 +163,8 @@ export function startNavigation(activate) {
   });
 
   window.addEventListener('popstate', () => {
-    const path = location.pathname.replace(/\/index\.html$|\/$/, '') || '/';
-    const view = Object.keys(routes).find((name) => urlFor(name).pathname === path);
+    const path = routePath(location.pathname);
+    const view = Object.keys(routes).find(name => routePath(urlFor(name).pathname) === path);
     if (view) navigate(view, { params: new URLSearchParams(location.search), fromHistory: true });
   });
 

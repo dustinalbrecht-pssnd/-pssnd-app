@@ -19,7 +19,7 @@ function renderCurrentDetail() {
   const back = el('view-detail').querySelector('.back-link');
   if (back) {
     back.dataset.view = streamer ? 'streamers' : 'checker';
-    back.setAttribute('href', streamer ? 'Streamer/' : 'Bauen/');
+    back.setAttribute('href', streamer ? 'Streamer/' : 'Waffencheck/');
     back.textContent = '← ' + text('Zurück', 'Back');
   }
   if (!x) {

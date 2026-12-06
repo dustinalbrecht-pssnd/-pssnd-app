@@ -14,7 +14,7 @@ import { weaponNames } from './katalog-abgleich.js';
 import { createAdCarousel } from './werbeslideshow.js';
 import { countPageView } from './zugriffe.js';
 import { clearVisitorVerification, needsVisitorVerification, visitorVerification } from './community-verification.js';
-import { applyPageSeo, SEO_PAGES } from './seo.js';
+import { applyPageSeo } from './seo.js';
 import { ADMIN_AUTHOR, ADMIN_BUILDER_STORAGE_KEY, STUDIO_BUILDER_CHANNEL, inAdminBuilder, inBuilderFrame, inStudioBuilder, notifyAdminBuilder } from './admin-baukasten-kontext.js';
 import { ownLoadoutTitle } from './loadout-gestaltung.js';
 import { usesExpandedSkins, usesStudioSkins } from './waffenskin-katalog.js';
@@ -1258,14 +1258,8 @@ function applySiteContent() {
   }
   const activeView = document.querySelector('main > .view.active');
   const viewKey = activeView?.id.replace(/^view-/, '');
-  if (viewKey === 'checker') {
-    applyPageSeo(document, 'builder');
-  } else if (Object.hasOwn(SEO_PAGES, viewKey)) {
-    if (c.seoPages) applyPageSeo(document, viewKey, c);
-  } else if (activeView?.dataset.title) {
-    document.title = (c.appName || 'eUpdate') + ' · ' + activeView.dataset.title;
-  }
-  if (appLanguage !== 'de' && activeView?.dataset.title) {
+  const pageSeo = applyPageSeo(document, viewKey, c);
+  if ((!pageSeo || appLanguage !== 'de') && activeView?.dataset.title) {
     document.title = (c.appName || 'eUpdate') + ' · ' + activeView.dataset.title;
   }
   if (!communityCopyReady) return;

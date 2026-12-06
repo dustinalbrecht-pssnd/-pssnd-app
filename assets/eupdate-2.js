@@ -40,7 +40,7 @@ const META_LANGUAGES = ['de', 'en', 'ru', 'es'];
 const NAV = [
   ['home', './', 'start', 'Start', 'Home', 'Inicio', 'Главная'],
   ['meta', 'Meta/', 'meta', 'Meta', 'Meta', 'Meta', 'Мета'],
-  ['checker', 'Bauen/', 'waffencheck', 'Waffencheck', 'Weapon check', 'Armas', 'Оружие'],
+  ['checker', 'Waffencheck/', 'waffencheck', 'Waffencheck', 'Weapon check', 'Armas', 'Оружие'],
   ['comeback', 'Comeback/', 'comeback', 'Comeback', 'Comeback', 'Regreso', 'Возврат'],
   ['streamers', 'Streamer/', 'streamer', 'Streamer', 'Streamers', 'Creadores', 'Стримеры'],
   ['updates', 'Aktuell/', 'infos', 'Infos', 'Updates', 'Noticias', 'Новости'],
@@ -359,7 +359,7 @@ function onMeta(data, pending) {
         <div class="v2-meta-pair">${ranges.map(range => topMeta(pair[range], range, pending)).join('')}</div>
         ${pairAction ? rowActions(`<button class="v2-action solid gold" type="button" data-intel-download="${pairAction}">${t('Beide Loadouts als PNG', 'Download both loadouts as PNG')}</button>`) : ''}</details>` : ''}
     </section>
-    ${archive ? '' : rowActions(localLink('checker', 'Bauen/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
+    ${archive ? '' : rowActions(localLink('checker', 'Waffencheck/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
 }
 
 function infoItem(item) {
@@ -504,7 +504,7 @@ function onUpdates(data) {
   ${foldFeature('changes', changesLabel(), changes.length ? html(L(changes[0].title)) :
     t('Patchnotes, Balance und News.', 'Patch notes, balance and news.', 'Notas del parche, equilibrio y noticias.', 'Патчноуты, баланс и новости.'),
     'clipboard', 'cyan', itemsOr(changes, t('Aktuelle Meldungen findest du im Newsarchiv.', 'Find recent stories in the news archive.')) +
-    rowActions(localLink('events', 'News/', t('Newsarchiv', 'News archive', 'Archivo de noticias', 'Архив новостей'))))}
+    rowActions(localLink('events', 'Aktuell/Archiv/', t('Newsarchiv', 'News archive', 'Archivo de noticias', 'Архив новостей'))))}
   ${foldFeature('events', eventsLabel(), eventHeadline, 'xp', 'violet',
     itemsOr(events, noEvents()), liveEvents(events) ? liveBadge() : '')}
   ${foldFeature('trends', t('Community-Trends', 'Community trends', 'Tendencias de la comunidad', 'Тренды сообщества'),

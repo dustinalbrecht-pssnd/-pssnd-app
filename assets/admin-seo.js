@@ -1,4 +1,4 @@
-import { applyPageSeo, SEO_PAGES, seoForPage } from './seo.js';
+import { applyPageSeo, SEO_PAGES, seoForPage } from './seo.js?v=eupdate-2.6.9';
 
 export function mountAdminSeo({ getConfig, note }) {
   const form = document.getElementById('seoForm');
