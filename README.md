@@ -30,6 +30,8 @@ Im Admin unter **Website → eUpdate 2.0** findest du die Meta-Recherche, die Ko
 
 ## Meta-Daten und Datenschutz
 
-Die zentrale Recherche speichert pro Spielmodus belegte Empfehlungen. Die Meta-Ansicht liest die gespeicherten Ergebnisse und zeigt die Einträge für **Close Range Meta** oder **Long Range Meta**. Ohne belegte Empfehlung zeigt die jeweilige Auswahl ihren Datenstand an.
+Die zentrale Recherche speichert belegte Empfehlungen und prüft Waffen je Spielmodus in mehreren Runden. Das Ranking wird beim Abruf aus den aktuellen Quellenbelegen berechnet und lässt sich nach Waffenklasse, Distanz und Season filtern. Für Klassen ohne belegtes Setup zeigt die aktuelle Meta einen Einstieg zum Waffencheck mit einer Katalogwaffe. Die Meta-Karten im Admin können einzeln bearbeitet, ausgeblendet und saisonbezogen archiviert werden.
+
+Die Bilder zu JAK 12 und ZLR Talonhawk stammen aus der offiziellen Vorschau zu Season 1 Reloaded. Die Apex-Aufsätze und Waffenfreischaltungen sind dort dokumentiert. [Offizielle Vorschau zu Season 1 Reloaded](https://www.callofduty.com/blog/2026/12/call-of-duty-modern-warfare-4-warzone-season-1-reloaded-announcement)
 
 Vor der Freigabe sind für das konkrete OpenAI-Konto der Vertragspartner, die Auftragsverarbeitung, die Verarbeitungsregion und gegebenenfalls Garantien für Drittlandübermittlungen zu prüfen. Für öffentliche Personenangaben in der Recherche sind außerdem Rechtsgrundlage und Löschfrist zu klären. [OpenAI-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI-Vereinbarung zur Datenverarbeitung](https://openai.com/policies/data-processing-addendum/)

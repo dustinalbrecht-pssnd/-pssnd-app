@@ -1,4 +1,4 @@
-const RELEASE = '2.6.9';
+const RELEASE = '2.7.0';
 const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Waffencheck/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
@@ -8,6 +8,7 @@ const CORE = [
   'assets/eupdate.css', 'assets/oberflaeche.css',
   'assets/sammelkarten.css', 'assets/waffenbuehne.css', 'assets/streamer-profile.css',
   'assets/bilder/eupdate-profil.webp', 'assets/bilder/eupdate-2/character.webp',
+  'assets/bilder/waffen/jak-12.webp', 'assets/bilder/waffen/zlr-talonhawk.webp',
   'assets/bilder/eupdate-2/kachel-icons.webp', 'assets/bilder/eupdate-2/headset.webp',
   'assets/bilder/eupdate-2/info-icons.webp', 'assets/bilder/eupdate-2/aufsatz-icons.webp',
   ...['start', 'meta', 'waffencheck', 'comeback', 'streamer', 'infos'].map(name =>
@@ -15,7 +16,7 @@ const CORE = [
   'assets/schriften/geist-latein.woff2',
   'assets/schriften/barlow-condensed-800-italic.woff2',
   ...[
-    'app', 'eupdate-2', 'eupdate-2-daten', 'bubble-elements', 'meta-build', 'profil-bilder', 'admin-baukasten-kontext',
+    'app', 'eupdate-2', 'eupdate-2-daten', 'bubble-elements', 'meta-build', 'meta-card', 'profil-bilder', 'admin-baukasten-kontext',
     'app-sprache', 'navigation', 'katalog', 'katalog-abgleich', 'katalog-import',
     'bauen', 'aufsaetze', 'ausruestung', 'bildexport', 'loadout', 'ranking', 'creator',
     'streamer-kanaele', 'loadout-gestaltung', 'sammelkarten', 'private-loadouts', 'apex-regeln',
