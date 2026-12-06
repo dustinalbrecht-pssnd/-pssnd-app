@@ -10,6 +10,7 @@ const studioIds = new Set([
   'mw4-cronen-osprey', 'mw4-cronen-squall', 'mw4-csg-35', 'mw4-mosin-nagant',
   'mw4-oden', 'mw4-vel-46', 'mw4-warlord',
 ]);
+const reloadedStudioIds = new Set(['mw4-jak-12', 'mw4-zlr-talonhawk']);
 
 // The fingerprints refer to the catalog artwork used for this edition. A publisher can still replace an image in the catalog.
 const catalogFingerprints = {
@@ -36,8 +37,10 @@ function sameCatalogImage(id, source) {
 }
 
 export function studioWeaponImage(id, source, bundledSource) {
-  if (!studioIds.has(id) || (source && source !== bundledSource && !sameCatalogImage(id, source))) return '';
-  return studioRoot + id + '.webp?v=2.4.0';
+  const isReloadedImage = reloadedStudioIds.has(id);
+  if ((!studioIds.has(id) && !isReloadedImage) || (source && source !== bundledSource && !sameCatalogImage(id, source))) return '';
+  const version = isReloadedImage ? '2.7.1' : '2.4.0';
+  return studioRoot + id + '.webp?v=' + version;
 }
 
 export function isStudioWeaponImage(source) {
