@@ -32,6 +32,19 @@
 .update-meta-selectors label { min-width: 0; }
 .update-meta-parts { display: flex; list-style: none; flex-wrap: wrap; gap: 6px; margin: 3px 0; padding: 0; }
 .update-meta-parts li { padding: 4px 8px; border-radius: 10px; background: #120e1c; color: #f5eefe; font-size: .87rem; }
+.update-meta-weapons { grid-column: 1 / -1; }
+.update-weapon-filter, .update-weapon-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+.update-weapon-filter label, .update-weapon-parts label { min-width: 0; }
+.update-weapon-tiles { margin-block: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
+.update-weapon-tile { display: grid; gap: 3px; align-content: start; text-align: left; min-width: 0; padding: 8px;
+  background: linear-gradient(155deg,#373048,#1b1525 65%); border: 1px solid #b598bc64; border-radius: 16px;
+  box-shadow: inset 0 1px 5px #fff3, 0 4px 12px #08070e80; }
+.update-weapon-tile[hidden], .update-weapon-part label[hidden] { display: none; }
+.update-weapon-tile[aria-pressed="true"] { border-color: #ffe083; box-shadow: inset 0 0 12px #ffc43c44; }
+.update-weapon-tile img { width: 100%; height: 55px; object-fit: contain; }
+.update-weapon-tile span { color: #ffe095; font-size: .77rem; }
+#adminMetaWeaponEditor { scroll-margin-block-start: 80px; }
+.update-weapon-editor { padding-block-start: 10px; border-top: 1px solid #b598bc64; }
 .update-log { padding-left: 19px; }
 .update-log li { padding-bottom: 6px; }
 .update-log span { display: block; color: #cec6d4; }

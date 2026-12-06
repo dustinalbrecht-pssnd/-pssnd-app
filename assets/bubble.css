@@ -1346,6 +1346,7 @@ html[data-app-theme="light"] .eupdate-v2 :is(.v2-info-options,.v2-creator-option
 .v2-meta-filters select { inline-size: 100%; min-width: 0; min-height: 44px; padding: 6px 9px; border: 1px solid #6c606d; border-radius: 12px; }
 .v2-distance-list > summary { cursor: pointer; font-weight: 800; }
 .v2-distance-list[open] > .v2-meta-pair { margin-block-start: 10px; }
+.v2-issue-platform { display: inline-block; padding: 2px 7px; border-radius: 6px; background: #522e6d5e; color: inherit; }
 @media (min-width: 1000px) {
   .v2-class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v2-class-grid .v2-top-meta { min-height: 225px; }

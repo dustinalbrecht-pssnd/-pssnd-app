@@ -367,10 +367,11 @@ function infoItem(item) {
   const body = html(B(item.detail) || item.summary || '');
   const scheduled = item.state === 'upcoming' && item.start;
   return `<li><span>${scheduled ? t('Ab', 'From', 'Desde', 'С') + ' ' + html(jobDate(item.start)) : html(jobDate(item.date))}</span>
-    <div><h3>${title}</h3><p>${body}</p>
+    <div><h3>${title}</h3><p>${body}</p>${item.kind === 'issue' && B(item.platforms) ?
+      `<small class="v2-issue-platform">${html(B(item.platforms))}</small>` : ''}
     ${scheduled ? `<p>${html(jobTime(item.start))}${item.end ? ' – ' + html(jobTime(item.end)) : ''} · ${html(new Intl.DateTimeFormat(locale,
       {timeZone: 'Europe/Berlin', timeZoneName: 'short'}).formatToParts(item.start).find(part => part.type === 'timeZoneName')?.value || '')}</p>` : ''}
-    ${sourceLink(item.source, item.origin === 'official' ? t('Offizielle Quelle', 'Official source') : t('Quelle ansehen', 'View source'))}</div></li>`;
+    ${item.origin === 'activision-issues' ? '' : sourceLink(item.source, item.origin === 'official' ? t('Offizielle Quelle', 'Official source') : t('Quelle ansehen', 'View source'))}</div></li>`;
 }
 const listItems = items => `<ul class="v2-info-list">${(items || []).map(infoItem).join('')}</ul>`;
 function withNews(entries, news) {
@@ -378,7 +379,7 @@ function withNews(entries, news) {
   return [...entries, ...news.filter(item => !sources.has(item.date + '|' + item.source))]
     .sort((a, b) => b.date.localeCompare(a.date));
 }
-const issuesLink = () => sourceLink(ACTIVISION_ISSUES[mode === 'wz' || mode === 'resurgence' ? 'wz' : 'mw4'],
+const issuesLink = source => sourceLink(source || ACTIVISION_ISSUES[mode === 'wz' || mode === 'resurgence' ? 'wz' : 'mw4'],
   t('Offizielle Liste bekannter Fehler', 'Official known issues', 'Errores conocidos oficiales', 'Официальный список ошибок'));
 
 function steamPanel(steam) {
@@ -437,6 +438,23 @@ const noChanges = () => t('Für diese Auswahl sind keine bestätigten Änderunge
   'No confirmed changes are recorded for this selection.', 'No hay cambios confirmados para esta selección.', 'Для этого выбора нет подтверждённых изменений.');
 const noEvents = () => t('Derzeit ist hier kein aktives Angebot bestätigt.', 'No active offer is currently confirmed here.',
   'No hay ninguna oferta activa confirmada.', 'Активные предложения пока не подтверждены.');
+const currentIssues = data => data?.issues?.items || (data?.current || []).filter(item => item.kind === 'issue');
+const issuesCaption = (data, issues) => issues.length ? html(L(issues[0].title)) :
+  data?.issues?.verified ? t('Derzeit keine offenen Meldungen', 'No open reports right now',
+    'No hay avisos abiertos', 'Открытых сообщений пока нет') :
+    t('Offizielle Meldungen werden geprüft.', 'Checking official reports.',
+      'Se están comprobando los avisos oficiales.', 'Проверяются официальные сообщения.');
+
+function issuesBody(data, issues) {
+  const feed = data?.issues;
+  const stamp = feed?.checkedAt ? `<p class="v2-evidence-line">${feed.refreshPending ?
+    t('Letzter erfolgreicher Abruf', 'Last successful refresh') : t('Zuletzt geprüft', 'Last checked')}
+    ${html(jobTime(feed.checkedAt))}</p>` : '';
+  return itemsOr(issues, feed?.verified ?
+    t('Für deine Auswahl sind derzeit keine bekannten Fehler gelistet.', 'There are no known issues listed for your selection.') :
+    t('Die Liste wird aktualisiert. Aktuelle Meldungen findest du auch beim Support.', 'The list is being updated. You can also check the support page.')) +
+    stamp + issuesLink(feed?.source);
+}
 
 function featureArt(icon, graphic) {
   return `<span class="v2-feature-art">${graphic || sprite(icon)}${icon === 'xp' ? '<span class="v2-xp-mark" aria-hidden="true">XP</span>' : ''}</span>`;
@@ -447,8 +465,8 @@ function featureCopy(title, description, badge) {
     <span class="v2-feature-description">${description}</span></span>`;
 }
 
-function foldFeature(id, title, description, icon, tone, body, badge = '') {
-  return `<details class="v2-fold" id="${id}"${currentParam('section') === id || (id === 'new-content' && currentParam('briefing') === '1') ? ' open' : ''}>
+function foldFeature(id, title, description, icon, tone, body, badge = '', initiallyOpen = false) {
+  return `<details class="v2-fold" id="${id}"${initiallyOpen || currentParam('section') === id || (id === 'new-content' && currentParam('briefing') === '1') ? ' open' : ''}>
     <summary class="v2-tile v2-feature-row tone-${tone}">
       ${featureArt(icon)}${featureCopy(title, description, badge)}${arrow()}
     </summary>
@@ -467,7 +485,7 @@ function onUpdates(data) {
   const status = data?.status;
   const knownStatus = status?.kind === 'status';
   const changes = withNews(current.filter(item => ['patch', 'comeback'].includes(item.kind)), data?.news || []).slice(0, 6);
-  const issues = current.filter(item => item.kind === 'issue');
+  const issues = currentIssues(data);
   const events = current.filter(item => ['event','reward'].includes(item.kind));
   const eventTeaser = events.find(item => item.start && item.end) || events[0];
   const eventHeadline = eventTeaser ? html(L(eventTeaser.title)) + (eventTeaser.state === 'upcoming' && eventTeaser.start ?
@@ -482,9 +500,7 @@ function onUpdates(data) {
     ${status.platforms?.length ? `<p>${html(status.platforms.join(' · '))}</p>` : ''}
     <p>${t('Aktualisiert am', 'Updated')} ${html(jobTime(status.updatedAt))}${status.origin === 'activision' ? ' · Activision' : ''}</p>` : ''}
     ${sourceLink(status?.source || ACTIVISION_STATUS, t('Offizieller Serverstatus', 'Official server status', 'Estado oficial', 'Официальный статус'))}`, supportStatus(status))}
-  ${foldFeature('issues', issuesLabel(), issues.length ? html(L(issues[0].title)) :
-    t('Aktuelle Hinweise und Einschränkungen.', 'Current notices and restrictions.', 'Avisos y restricciones actuales.', 'Текущие уведомления и ограничения.'),
-    'bug', 'violet', itemsOr(issues, t('Die aktuelle Liste findest du beim offiziellen Support.', 'Find the current list at official support.')) + issuesLink())}
+  ${foldFeature('issues', issuesLabel(), issuesCaption(data, issues), 'bug', 'violet', issuesBody(data, issues), '', issues.length > 0)}
   ${foldFeature('changes', changesLabel(), changes.length ? html(L(changes[0].title)) :
     t('Patchnotes, Balance und News.', 'Patch notes, balance and news.', 'Notas del parche, equilibrio y noticias.', 'Патчноуты, баланс и новости.'),
     'clipboard', 'cyan', itemsOr(changes, t('Aktuelle Meldungen findest du im Newsarchiv.', 'Find recent stories in the news archive.')) +
@@ -554,7 +570,7 @@ function comebackBriefing(data, pending) {
   const briefingItems = data?.briefing || [];
   const settings = current.filter(item => item.kind === 'settings').slice(0, 3);
   const events = current.filter(item => ['event','reward'].includes(item.kind));
-  const issues = current.filter(item => item.kind === 'issue');
+  const issues = currentIssues(data);
   const news = data?.news || [];
   const newContent = withNews(briefingItems.filter(item => item.kind === 'comeback'), news.filter(item => !item.source.includes('/patchnotes/'))).slice(0, 4);
   const changes = withNews(briefingItems.filter(item => item.kind === 'patch'), news.filter(item => item.source.includes('/patchnotes/'))).slice(0, 4);
@@ -581,9 +597,7 @@ function comebackBriefing(data, pending) {
       t('Tipps für deine Plattform.', 'Tips for your platform.', 'Consejos para tu plataforma.', 'Советы для твоей платформы.'),
       'clipboard', 'cyan', listItems(settings)) : ''}
     ${data?.status?.severity === 'critical' ? linkedFeature('updates', 'Aktuell/?section=status', statusLabel(), html(L(data.status.title)), 'megaphone', 'violet') : ''}
-    ${foldFeature('brief-issues', issuesLabel(), issues.length ? html(L(issues[0].title)) :
-      t('Hinweise zum Wiedereinstieg.', 'What to watch out for when returning.'), 'bug', 'violet',
-      itemsOr(issues, t('Die aktuelle Liste findest du beim offiziellen Support.', 'Find the current list at official support.')) + issuesLink())}
+    ${foldFeature('brief-issues', issuesLabel(), issuesCaption(data, issues), 'bug', 'violet', issuesBody(data, issues))}
   </section>`;
 }
 
@@ -718,6 +732,7 @@ function visibleIntel(data, stamp) {
   const visible = items => (items || []).filter(item => stillVisible(item, stamp)).map(item =>
     item.state === 'upcoming' && item.start <= stamp ? { ...item, state: 'active' } : item);
   return { ...data, status: data.status && stillVisible(data.status, stamp) ? data.status : null,
+    issues: data.issues && { ...data.issues, items: visible(data.issues.items) },
     current: visible(data.current), briefing: visible(data.briefing), news: visible(data.news) };
 }
 
@@ -751,7 +766,7 @@ export async function activateExperience(view, options = {}) {
     const stamp = Date.now();
     const data = visibleIntel(received, stamp);
     if (data && ['home', 'updates', 'comeback'].includes(view)) {
-      const deadlines = [data.status, ...data.current, ...data.briefing, ...data.news].flatMap(item =>
+      const deadlines = [data.status, ...data.current, ...data.briefing, ...data.news, ...(data.issues?.items || [])].flatMap(item =>
         [item?.end, item?.reviewBy, item?.start].filter(time => time > stamp));
       if (deadlines.length) intelDeadline = setTimeout(() => paint(received, false, true),
         Math.min(Math.min(...deadlines) - stamp + 20, 2_147_483_647));
@@ -806,8 +821,8 @@ export async function activateExperience(view, options = {}) {
     result = /^[a-z0-9-]{1,70}$/.test(slug || '') ? await serverGet('/api/update/streamers/' + slug).catch(() => null) : null;
   } else {
     const season = view === 'meta' && archiveSeason();
-    const query = view === 'comeback' ? { since: briefing.since, platform: briefing.platform } :
-      view === 'meta' ? { history: '1', ...(season && { season }) } : {};
+    const query = view === 'comeback' ? { since: briefing.since, platform: briefing.platform, issues: '1' } :
+      view === 'meta' ? { history: '1', ...(season && { season }) } : view === 'updates' ? { issues: '1' } : {};
     const [data, directory] = await Promise.all([
       loadIntel(mode, query, options.fresh),
       view === 'streamers' ? serverGet('/api/update/streamers').catch(() => null) : null,

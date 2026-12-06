@@ -43,7 +43,7 @@ const actualTime = input => input ? new Date(input).toISOString() : '';
 const selectModes = (selected, h) => `<fieldset class="update-modes"><legend>Spielmodi</legend>
   ${Object.entries(MODES).map(([mode,name]) => `<label><input type="checkbox" name="mode" value="${mode}"${bool(selected?.includes(mode))}>${h(name)}</label>`).join('')}</fieldset>`;
 
-export function mountAdminUpdate({ request, note, esc: h }) {
+export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
   const areas = Object.fromEntries(Object.entries({ update: 'adminUpdate', intel: 'adminIntel', streamerprofiles: 'adminStreamer' })
     .map(([view, id]) => [view, { panel: document.getElementById(id + 'Panel'), message: document.getElementById(id + 'Message') }]));
   let records;
@@ -54,6 +54,15 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   let researchFeedback = {};
   let reviewMode = 'wz';
   let reviewChoice = '';
+  let weaponMode = 'wz';
+  let editingWeapon = '';
+  let weaponSearch = '';
+  let weaponClass = '';
+  const normal = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const categoryOf = weapon => weapon.cls === 'marksman' ? 'dmr' : weapon.cls;
+  const modeForWeapon = () => weaponMode === 'resurgence' ? 'wz' : weaponMode;
+  const available = weapon => weapon.active !== false && (!weapon.modes?.length || weapon.modes.includes(modeForWeapon()));
+  const weaponControl = weapon => records.weaponControls?.find(item => item.mode === weaponMode && item.weapon === weapon.id);
 
   function status(area, text, error = false) {
     const { message } = area;
@@ -75,12 +84,21 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     notice.textContent = text;
     notice.classList.toggle('error', error);
     outcomes.hidden = !results.length;
+    const coverage = item => {
+      const entries = Object.entries(item.classCoverage || {});
+      if (!entries.length) return '';
+      const checked = entries.filter(([,state]) => state !== 'unchecked').length;
+      const missing = entries.filter(([,state]) => state === 'unchecked').map(([key]) => CLASSES[key]);
+      return ' · ' + checked + ' von ' + entries.length + ' Waffenklassen geprüft' +
+        (missing.length ? ' · Prüfung offen bei ' + h(missing.join(', ')) : '');
+    };
     outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
       <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
         (item.ranges?.length ? ' · ' + h(item.ranges.map(range => distanceName(range, 'de')).join(', ')) :
           Array.isArray(item.ranges) ? ' · Für die Meta fehlt ein aktuelles Setup mit belegter Distanz' : '') +
         (item.guideCount ? ' · ' + h(item.guideCount) + ' für den Waffencheck' : '') +
         (item.classes?.length ? ' · ' + h(item.classes.map(category => CLASSES[category]).filter(Boolean).join(', ')) : '') +
+        coverage(item) +
         (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
   async function load() {
@@ -110,7 +128,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     const coverage = (records.guideCounts || []).reduce((total, item) => total + item.total, 0);
     return `<section class="update-panel admin-research">
       <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
-      <p class="update-research-modes" id="updateResearchModes">Die KI recherchiert in den verfügbaren Modi nach Loadouts für die Waffenklassen, für kurze und weite Distanz und für den Waffencheck.</p>
+      <p class="update-research-modes" id="updateResearchModes">Jeder Lauf deckt alle verfügbaren Waffenklassen je Spielmodus ab. Der Bericht zeigt, für welche Klassen ein Loadout gefunden wurde.</p>
       ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
@@ -136,8 +154,9 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         <form data-update-form="config">
           <label class="update-check"><input name="enabled" type="checkbox"${bool(config.enabled)}>Recherche aktiv</label>
           <p>Cloudflare-Zeitplan zuletzt ausgelöst · ${h(when(records.lastScheduledAt))}</p>
-          <label>Automatisches Intervall in Stunden<input type="number" name="interval" min="2" max="168" step="1" value="${config.interval}" required></label>
-          <label class="update-check"><input name="autoPatch" type="checkbox"${bool(config.autoPatch)}>Auf neue offizielle Patches reagieren</label>
+          <label>Meta-Intervall in Stunden<input type="number" name="interval" min="2" max="336" step="1" value="${config.interval}" required></label>
+          <p>336 Stunden entsprechen 14 Tagen. News und bekannte Fehler werden täglich geprüft.</p>
+          <label class="update-check"><input name="autoPatch" type="checkbox"${bool(config.autoPatch)}>Bei bestätigten Waffenänderungen früher recherchieren</label>
           <label>Erlaubte Quellen-Domains<textarea name="domains" rows="8" required>${h(config.domains.join('\n'))}</textarea></label>
           <p>${records.model ? `Recherchemodell ${h(records.model)}. ` : ''}Der Worker rechnet bei der Budgetprüfung einen Sicherheitspuffer ein.${currency?.day ? ' EZB-Wechselkurs vom ' + h(currency.day) + '.' : ''}</p>
           <button type="submit" class="primary">KI-Einstellungen speichern</button>
@@ -145,7 +164,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       </details>
       <details><summary>Recherche- und Fehlerprotokoll</summary>
         ${records.runs.length ? `<ul class="update-log">${records.runs.map(item =>
-          `<li><b>${h(when(item.started))} · ${h(MODES[item.mode])}</b><span>${h(STATES[item.status] || item.status)}
+          `<li><b>${h(when(item.started))} · ${h(MODES[item.mode])}</b><span>${h(STATES[item.status] || item.status)}${item.reason === 'balance' ? ' · Waffen-Balancing' : ''}
           · ${Number.isFinite(item.usage_eur) ? 'geschätzt ' + euro(item.usage_eur) : 'Budgetbuchung ' + euro(item.cost_eur)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) : ''}</span></li>`).join('')}</ul>` :
           '<p>Es liegt noch kein Recherchelauf vor.</p>'}
       </details></section>`;
@@ -158,8 +177,10 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       ...record.pro.map(entry => ({ record, id: 'pro:' + entry.id, entry, creator: entry.name })),
     ].map(item => ({ ...item, key: record.id + ':' + item.id,
       name: item.entry.build.weapons?.map(weapon => weapon.name).join(' / ') || item.entry.build.weaponId,
-      current: !publication?.upcoming && publication?.patchDate === record.patchDate &&
-        Date.now() - Date.parse(record.researchedAt) <= 96 * 3_600_000,
+      current: !publication?.upcoming && Boolean(publication?.patchDate) &&
+        (!publication.balanceDate || (record.patchDate >= publication.balanceDate &&
+          (!record.balanceKey || record.balanceDate !== publication.balanceDate || record.balanceKey === publication.balanceKey))) &&
+        Date.now() - Date.parse(record.researchedAt) <= (records.metaFreshDays || 4) * 86_400_000,
     })));
     const selected = entries.find(item => item.key === reviewChoice) || entries.find(item => item.current && !item.creator) || entries[0];
     reviewChoice = selected?.key || '';
@@ -229,6 +250,101 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       </details></form>`;
   }
 
+  function publishedWeapon(weapon) {
+    const active = records.publication?.[weaponMode];
+    const labels = [weapon.name, weapon.en, weapon.de, weapon.id.replace(/^mw4-/, '')].map(normal).filter(Boolean);
+    const same = item => item.build?.weaponId === weapon.id || labels.includes(normal(item.name));
+    const category = Object.values(active?.classes || {}).find(same);
+    const range = Object.entries(active?.picks || {}).find(([, item]) => same(item));
+    const saved = weaponControl(weapon)?.snapshotId;
+    if (range && (!category || range[1].snapshotId === saved)) return { slot: range[0], ...range[1] };
+    if (category) return { slot: 'class', ...category };
+  }
+
+  function weaponTiles(data) {
+    const search = normal(weaponSearch);
+    return data.weapons.map(weapon => {
+      const state = weaponControl(weapon);
+      const current = publishedWeapon(weapon);
+      const category = categoryOf(weapon);
+      const hidden = (weaponClass && category !== weaponClass) ||
+        (search && ![weapon.name, weapon.en, weapon.de, weapon.id].some(value => normal(value).includes(search)));
+      const art = data.image(weapon)?.src;
+      const status = state?.hidden ? 'Ausgeblendet' : current ? current.editorial ? 'Redaktionell in Meta' : 'In Meta' :
+        state?.saved ? 'Redaktionelles Loadout gespeichert' : available(weapon) ? 'Meta bearbeiten' : 'Für diesen Modus gesperrt';
+      return `<button class="update-weapon-tile" type="button" data-edit-meta-weapon="${h(weapon.id)}"
+        aria-pressed="${editingWeapon === weapon.id}"${hidden ? ' hidden' : ''}>
+        ${art ? `<img src="${h(art)}" alt="" loading="lazy">` : ''}
+        <strong>${h(weapon.name)}</strong><small>${h(CLASSES[category] || '')}</small><span>${status}</span>
+      </button>`;
+    }).join('');
+  }
+
+  function weaponEditor(weapon, data) {
+    if (!weapon) return '<p>Wähle eine Waffenkachel aus.</p>';
+    const state = weaponControl(weapon);
+    const current = publishedWeapon(weapon);
+    const source = current || state?.saved;
+    const mode = modeForWeapon();
+    const locked = !records.weaponControls || !available(weapon) || records.publication?.[weaponMode]?.upcoming;
+    const catalogueParts = new Map([...data.attachments, ...(weapon.customAttachments || [])].map(part => [part.id, part]));
+    const assigned = [...new Set([...(weapon.attachmentIds || []), ...(weapon.customAttachments || []).map(part => part.id)])]
+      .map(id => catalogueParts.get(id)).filter(part => part && part.active !== false && (!part.modes?.length || part.modes.includes(mode)));
+    const slotAlias = { reargrip: 'grip', ammunition: 'ammo', scope: 'optic', mag: 'magazine', triggeraction: 'trigger' };
+    const equipped = new Map((source?.build?.weapons?.[0]?.parts || source?.build?.attachments?.[weapon.id] || [])
+      .map(part => [slotAlias[normal(part.slot)] || normal(part.slot), part]));
+    const category = categoryOf(weapon);
+    const destinations = { class: 'Waffenklasse · ' + (CLASSES[category] || ''), short: distanceName('short', 'de'), long: distanceName('long', 'de') };
+    if (weaponMode === 'mp' && ['lmg', 'dmr', 'sniper', 'launcher', 'special'].includes(category)) delete destinations.short;
+    const selects = Object.entries(data.slots).map(([slot, title]) => {
+      const parts = assigned.filter(part => part.slot === slot).sort((a, b) => (a.de || a.name).localeCompare(b.de || b.name, 'de'));
+      const previous = equipped.get(slot);
+      if (!parts.length && !previous) return '';
+      const matched = previous && parts.find(part => part.id === previous.id ||
+        [part.name, part.en, part.de].some(name => name && normal(name) === normal(previous.name)));
+      const custom = Boolean(previous && !matched);
+      return `<div class="update-weapon-part"><label>${h(title)}<select data-meta-weapon-part="${h(slot)}">
+        <option value="">Kein Aufsatz</option>
+        ${parts.map(part => `<option value="${h(part.id)}" data-name="${h(part.en || part.name)}"${matched?.id === part.id ? ' selected' : ''}>${h(part.de || part.name)}</option>`).join('')}
+        <option value="custom"${custom ? ' selected' : ''}>Eigener Aufsatz</option>
+      </select></label><label${custom ? '' : ' hidden'}>Name · ${h(title)}
+        <input data-meta-weapon-part-name="${h(slot)}" maxlength="80" value="${custom ? h(previous.name) : ''}">
+      </label></div>`;
+    }).join('');
+    return `<form class="update-weapon-editor" data-update-form="meta-weapon" data-weapon="${h(weapon.id)}" data-revision="${h(state?.revision)}">
+      <h3>${h(weapon.name)}</h3>
+      ${locked ? `<p>${records.weaponControls ? 'Diese Waffe ist für Veröffentlichungen in diesem Modus gesperrt.' : 'Für die Waffenverwaltung ist der zugehörige Worker erforderlich.'}</p>` : `
+        <label>Öffentlicher Platz<select name="destination">${options(destinations, current?.slot || source?.distance || 'class', h)}</select></label>
+        ${selects ? `<div class="update-weapon-parts">${selects}</div>` : '<p>Für diese Waffe stehen im Katalog keine Aufsätze zur Auswahl.</p>'}
+        <details><summary>Beschreibung bearbeiten</summary>
+          <label>Deutsch<textarea name="de" maxlength="280" rows="2">${h(source?.summary?.de)}</textarea></label>
+          <label>Englisch<textarea name="en" maxlength="280" rows="2">${h(source?.summary?.en)}</textarea></label>
+        </details>`}
+      <div class="update-review-actions">
+        ${!locked ? '<button name="action" value="publish" type="submit" class="primary">Meta veröffentlichen</button>' : ''}
+        ${state?.saved && current?.snapshotId === state.snapshotId ? '<button name="action" value="auto" type="submit">Automatik wieder verwenden</button>' : ''}
+        ${records.weaponControls ? state?.hidden ? '<button name="action" value="restore" type="submit">Wieder für Meta zulassen</button>' :
+          '<button name="action" value="hide" type="submit">Aus Meta entfernen</button>' : ''}
+      </div>
+      <p class="update-review-result" role="status"></p>
+    </form>`;
+  }
+
+  function metaWeaponsMarkup() {
+    const data = catalogue();
+    const groups = Object.fromEntries([...new Set(data.weapons.map(categoryOf))].filter(key => CLASSES[key]).map(key => [key, CLASSES[key]]));
+    return `<section class="update-panel update-meta-weapons" id="adminMetaWeapons"><h2>Meta je Waffe</h2>
+      <p>Wähle eine Waffe und lege die Aufsätze fest. Über „Aus Meta entfernen“ blendest du sie für den gewählten Spielmodus aus.</p>
+      <div class="update-weapon-filter">
+        <label>Spielmodus<select data-meta-weapon-mode>${options(MODES, weaponMode, h)}</select></label>
+        <label>Klasse<select data-meta-weapon-class>${options({ '': 'Alle Waffenklassen', ...groups }, weaponClass, h)}</select></label>
+        <label>Waffe suchen<input type="search" data-meta-weapon-search value="${h(weaponSearch)}" placeholder="z. B. AXION"></label>
+      </div>
+      <div class="update-weapon-tiles">${weaponTiles(data)}</div>
+      <div id="adminMetaWeaponEditor">${weaponEditor(data.weapons.find(weapon => weapon.id === editingWeapon), data)}</div>
+    </section>`;
+  }
+
   function formContent(item = {}) {
     return `<form data-update-form="content" data-id="${h(item.id || 'new')}">
       <label>Typ<select name="kind">${options(TYPES, item.kind || 'patch', h)}</select></label>
@@ -276,7 +392,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   function render(target) {
     const { panel } = areas[target];
     if (target === 'update') {
-      panel.innerHTML = configMarkup() + reviewMarkup();
+      panel.innerHTML = configMarkup() + reviewMarkup() + metaWeaponsMarkup();
       showResearchFeedback();
     } else if (target === 'intel') {
       panel.innerHTML = `<section class="update-panel"><h2>Serverstatus, Comeback und Trends</h2>
@@ -295,6 +411,18 @@ export function mountAdminUpdate({ request, note, esc: h }) {
 
   areas.update.panel.addEventListener('change', event => {
     const select = event.target;
+    if (select.matches('[data-meta-weapon-mode], [data-meta-weapon-class]')) {
+      if (select.hasAttribute('data-meta-weapon-mode')) weaponMode = select.value;
+      else weaponClass = select.value;
+      const field = select.hasAttribute('data-meta-weapon-mode') ? 'data-meta-weapon-mode' : 'data-meta-weapon-class';
+      areas.update.panel.querySelector('#adminMetaWeapons').outerHTML = metaWeaponsMarkup();
+      areas.update.panel.querySelector(`[${field}]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (select.hasAttribute('data-meta-weapon-part')) {
+      select.closest('.update-weapon-part').querySelector('[data-meta-weapon-part-name]').closest('label').hidden = select.value !== 'custom';
+      return;
+    }
     const changingMode = select.hasAttribute('data-review-mode');
     if (!changingMode && !select.hasAttribute('data-review-choice')) return;
     if (changingMode) {
@@ -303,6 +431,26 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     } else reviewChoice = select.value;
     areas.update.panel.querySelector('#adminMetaReview').outerHTML = reviewMarkup();
     areas.update.panel.querySelector(changingMode ? '[data-review-mode]' : '[data-review-choice]')?.focus({ preventScroll: true });
+  });
+
+  areas.update.panel.addEventListener('input', event => {
+    if (!event.target.hasAttribute('data-meta-weapon-search')) return;
+    weaponSearch = event.target.value;
+    areas.update.panel.querySelector('.update-weapon-tiles').innerHTML = weaponTiles(catalogue());
+  });
+  areas.update.panel.addEventListener('click', event => {
+    const tile = event.target.closest('[data-edit-meta-weapon]');
+    if (!tile) return;
+    const data = catalogue();
+    editingWeapon = tile.dataset.editMetaWeapon;
+    for (const item of areas.update.panel.querySelectorAll('[data-edit-meta-weapon]')) {
+      item.setAttribute('aria-pressed', String(item === tile));
+    }
+    const editor = areas.update.panel.querySelector('#adminMetaWeaponEditor');
+    editor.innerHTML = weaponEditor(data.weapons.find(weapon => weapon.id === editingWeapon), data);
+    editor.scrollIntoView({ block: 'start' });
+    const title = editor.querySelector('h3');
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   });
 
   for (const [target, area] of Object.entries(areas)) area.panel.addEventListener('submit', async event => {
@@ -324,11 +472,41 @@ export function mountAdminUpdate({ request, note, esc: h }) {
           domains: data.domains.split(/[\s,]+/).filter(Boolean),
         });
       }
+      if (kind === 'meta-weapon') {
+        const mode = weaponMode;
+        const id = form.dataset.weapon;
+        const action = submit.value;
+        const parts = action === 'publish' ? [...form.querySelectorAll('[data-meta-weapon-part]')].flatMap(select => {
+          if (!select.value) return [];
+          const slot = select.dataset.metaWeaponPart;
+          if (select.value !== 'custom') return [{ slot, id: select.value, name: select.selectedOptions[0].dataset.name }];
+          const name = select.closest('.update-weapon-part').querySelector('[data-meta-weapon-part-name]').value.trim();
+          if (!name) throw Error('Gib jedem eigenen Aufsatz einen Namen.');
+          return [{ slot, name, custom: true }];
+        }) : [];
+        await request('/api/admin/update/meta-weapons/' + mode + '/' + encodeURIComponent(id), 'PUT', {
+          action, revision: form.dataset.revision, destination: data.destination, parts,
+          summary: { de: data.de, en: data.en },
+        });
+        if (view === target) {
+          await load();
+          const message = { publish: 'Redaktionelles Loadout veröffentlicht.', hide: 'Waffe aus der öffentlichen Meta entfernt.',
+            restore: 'Waffe ist wieder für die Meta zugelassen.', auto: 'Die Automatik kann den Platz wieder besetzen.' }[action];
+          const editor = area.panel.querySelector('[data-update-form="meta-weapon"]');
+          if (editor?.dataset.weapon === id && weaponMode === mode) {
+            const result = editor.querySelector('.update-review-result');
+            result.textContent = message;
+            result.scrollIntoView({ block: 'nearest' });
+          }
+          status(area, message);
+        }
+        return;
+      }
       if (kind === 'refresh') {
         showResearchFeedback({ text: 'Die verfügbaren Spielmodi werden geprüft. Bei wenig verbleibendem Budget läuft die Recherche in Etappen.', pending: true });
         const result = await request('/api/admin/update/refresh', 'POST', {});
         if (view === target) await load();
-        const text = result.status === 'success' ? 'Für alle verfügbaren Spielmodi sind beide Distanzen belegt.' :
+        const text = result.status === 'success' ? 'Alle Waffenklassen wurden geprüft. Die Übersicht zeigt die belegten Loadouts und Distanzen.' :
           result.status === 'partial' ? 'Meta-Ergebnisse gespeichert. Die Übersicht zeigt die recherchierten Distanzen und Waffenklassen.' :
           result.status === 'no_meta' ? 'Dieser Lauf hat keine aktuelle Meta-Empfehlung ergeben. Vorhandene gültige Empfehlungen bleiben sichtbar.' :
             (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
@@ -386,7 +564,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
       if (kind === 'refresh') showResearchFeedback({ text: error.message, error: true });
       else {
         status(area, error.message, true);
-        if (kind === 'review') form.querySelector('.update-review-result').textContent = error.message;
+        if (kind === 'review' || kind === 'meta-weapon') form.querySelector('.update-review-result').textContent = error.message;
       }
     } finally {
       if (kind !== 'refresh') submit.disabled = false;
@@ -398,6 +576,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     show(next) { generation++; view = next; if (areas[next]) void load(); },
     reset() {
       generation++; view = ''; records = null; codes = []; researchFeedback = {}; reviewMode = 'wz'; reviewChoice = '';
+      weaponMode = 'wz'; editingWeapon = ''; weaponSearch = ''; weaponClass = '';
       for (const area of Object.values(areas)) { area.panel.replaceChildren(); status(area, ''); }
     },
   };
