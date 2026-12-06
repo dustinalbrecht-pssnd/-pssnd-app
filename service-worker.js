@@ -1,4 +1,5 @@
-const CACHE = 'eupdate-public-2.5.0';
+const RELEASE = '2.6.0';
+const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
   'Einstellungen/', 'Loadout/', 'News/'];
@@ -8,6 +9,8 @@ const CORE = [
   'assets/bilder/eupdate-profil.webp', 'assets/bilder/eupdate-2/character.webp',
   'assets/bilder/eupdate-2/kachel-icons.webp', 'assets/bilder/eupdate-2/headset.webp',
   'assets/bilder/eupdate-2/info-icons.webp', 'assets/bilder/eupdate-2/aufsatz-icons.webp',
+  ...['start', 'waffencheck', 'comeback', 'streamer', 'infos'].map(name =>
+    'assets/bilder/eupdate-2/navigation/' + name + '.webp'),
   'assets/schriften/geist-latein.woff2',
   'assets/schriften/barlow-condensed-800-italic.woff2',
   ...[
@@ -26,7 +29,7 @@ const allowedRoute = path => ROUTES.includes(path) || ROUTES.includes(path + '/'
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll([...ROUTES, ...CORE].map(path => new URL(path, ROOT).href));
+    await cache.addAll([...ROUTES, ...CORE].map(path => new Request(new URL(path, ROOT), { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
@@ -38,6 +41,10 @@ self.addEventListener('activate', event => {
     }
     await self.clients.claim();
   })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'eupdate:version') event.source?.postMessage({ type: 'eupdate:version', version: RELEASE });
 });
 
 self.addEventListener('notificationclick', event => {
@@ -64,7 +71,7 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'no-cache' });
         if (response.ok && response.type === 'basic') await cache.put(key, response.clone());
         return response;
       } catch {

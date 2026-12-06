@@ -5,7 +5,7 @@
 | `/` | `index.html` | `assets/eupdate-2.js` |
 | `/Meta/` | `Meta/index.html` | AI-Meta und Empfehlungen |
 | `/Comeback/` | `Comeback/index.html` | Zeit- und plattformbezogenes Briefing |
-| `/Streamer/`, `/Profil/?slug=…` | `Streamer/index.html`, `Profil/index.html` | Creator, Pro-Loadouts und Profile |
+| `/Streamer/`, `/Profil/?slug=…` | `Streamer/index.html`, `Profil/index.html` | Creator-Profile, Social-Media-Kanäle und veröffentlichte Creator-Loadouts |
 | `/Aktuell/` | `Aktuell/index.html` | Status, Ereignisse und Trends |
 | `/Bauen/` | `Bauen/index.html` | `assets/schnellcheck.js` |
 | `/Einstellungen/` | `Einstellungen/index.html` | `assets/app-einstellungen.js` |
@@ -16,7 +16,7 @@
 | `eupdategaming.com/Loadout?id=…` | `Loadout/index.html` | `assets/loadout.js` |
 | `eupdategaming.com/eupdate-admin.html` | `eupdate-admin.html` | In der Admin-Datei |
 
-Die feste Navigation verbindet Start, Waffencheck, Comeback, Streamer und Aktuelle Infos. Das Comeback-Briefing lässt sich direkt von der Startseite öffnen. Im Waffencheck lassen sich Waffen und Aufsätze in einer Bildauswahl suchen und auswählen. Unter **Meine Loadouts** kannst du lokale Setups öffnen, herunterladen und löschen. Die Streamer-Suche findet öffentliche Profile nach Name oder Handle. Veröffentlichungen im **Streamer-Studio** sind dem angemeldeten Creator-Code zugeordnet.
+Die feste Navigation verbindet Start, Waffencheck, Comeback, Streamer und Aktuelle Infos. Das Comeback-Briefing erscheint beim Öffnen der Seite und aktualisiert seine Inhalte bei Änderungen des Zeitraums, Spielmodus oder der Plattform. Im Waffencheck kannst du Waffen im Standarddesign und ihre Aufsätze suchen und auswählen. Unter **Meine Loadouts** kannst du lokale Setups öffnen, herunterladen und löschen. Die Streamer-Suche findet öffentliche Profile nach Name oder Handle. Veröffentlichungen im **Streamer-Studio** sind dem angemeldeten Creator-Code zugeordnet.
 
 Die Oberflächen teilen sich `assets/eupdate-2.css`, `assets/bubble.css` und `assets/bubble-elements.js`. Die 35 transparenten Waffenbilder in `assets/bilder/waffen-studio/` nutzen einen gemeinsamen Rahmen von 1600 × 900 Pixeln. Dieselbe Zuordnung gilt für den Waffencheck, die Meta-Empfehlungen, den Baukasten und die Bildexporte. `manifest.webmanifest` und `service-worker.js` dienen der Installation und dem lokalen Offline-Zugriff.
 
