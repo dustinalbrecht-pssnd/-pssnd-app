@@ -4,7 +4,7 @@ import { currentAttachmentId, weaponNames } from './katalog-abgleich.js';
 import { attachmentArtwork, knownAttachmentIds, planAttachmentChange, standardCount, apexConflictMessage } from './aufsaetze.js';
 import { availableInMode } from './mw4-ausruestung.js';
 import { appLanguage, contentLanguage, label, locale, text as t } from './app-sprache.js';
-import { loadIntel, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
+import { loadIntel, loadWeaponGuide, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
 import { currentView, navigate } from './navigation.js';
 import { weaponCheck } from './waffencheck.js';
 import { WEAPON_DISTANCES, distanceOptions, weaponProfile } from './waffenprofil.js';
@@ -107,6 +107,24 @@ function signal(icon, value) {
   return `<li><span class="quick-signal-icon signal-${icon}">${ico(icon)}</span><span>${value}</span></li>`;
 }
 
+function localFeedback(weapon, selected, equipped) {
+  const slots = equipped.length;
+  const choices = slots === 1 ? t('1 Aufsatz gewählt.', '1 attachment selected.') : t(`${slots} Aufsätze gewählt.`, `${slots} attachments selected.`);
+  const range = selected || (['smg','shotgun','pistol','melee'].includes(weapon.cls) ? 'short' :
+    ['marksman','sniper','lmg'].includes(weapon.cls) ? 'long' : 'allround');
+  const hints = {
+    short: t('Für kurze Duelle lohnt sich ein Blick auf Zielzeit und Bewegung. Du kannst im Spiel prüfen, wie schnell du mit dem Setup nach dem Sprint ans Ziel kommst.',
+      'For close fights, pay attention to aim speed and movement. Test how quickly you can aim with this setup after sprinting.'),
+    long: t('Für weite Duelle sind Rückstoßkontrolle und ein klares Visier wichtig. Teste auf deiner üblichen Distanz, wie gut du Folgeschüsse am Ziel hältst.',
+      'For long fights, prioritise recoil control and a clear sight. Test how well you can keep follow-up shots on target at your usual distance.'),
+    mid: t('Auf mittlere Distanz hilft dir ein Setup, mit dem du schnell anvisierst und mehrere Treffer nacheinander platzierst.',
+      'At medium range, look for a build that lets you aim quickly and keep follow-up shots on target.'),
+    allround: t('Vergleiche bei einem Allround-Setup Zielzeit und Rückstoß auf den Entfernungen, auf denen du am häufigsten kämpfst.',
+      'For a general-purpose setup, compare aim speed and recoil at the ranges you fight at most often.'),
+  };
+  return { choices, hint: hints[range] || hints.allround };
+}
+
 function renderReport() {
   const target = el('quickCheckReport');
   if (!target) return;
@@ -122,18 +140,15 @@ function renderReport() {
     target.innerHTML = reportStart + `<p role="status">${status}</p></div></section>`;
     return;
   }
-  const { match, count, suggestions, sourceReady, researchedAt } = report;
-  const assessment = match ? `<div class="v2-social">${match.sources.map(source).join('')}</div>
-    ${researchedAt ? `<p class="v2-evidence-line">${t('Recherchiert', 'Researched')} ${html(new Date(researchedAt).toLocaleDateString(locale))}</p>` : ''}` : '';
-  const checked = t('Aufsätze passen zu Waffe und Modus.', 'Attachments fit the weapon and mode.',
-    'Los accesorios son compatibles con el arma y el modo.', 'Модули подходят к оружию и режиму.');
+  const { match, count, suggestions, researchedAt, queuedAt, overlap, upcoming } = report;
+  const assessment = match ? `<div class="v2-social">${(match.sources || []).map(source).join('')}</div>
+    ${researchedAt ? `<p class="v2-evidence-line">${t('Stand', 'As of')} ${html(new Date(researchedAt).toLocaleDateString(locale))}</p>` : ''}` :
+    queuedAt ? `<p class="v2-evidence-line">${t('Zuletzt nach einem Setup gesucht am', 'Last searched for a build on')} ${html(new Date(queuedAt).toLocaleDateString(locale))}</p>` : '';
   const matches = t('Passende Community-Setups', 'Matching community builds', 'Configuraciones de la comunidad', 'Подходящие сборки сообщества');
-  const bullet = suggestions.length || match ? '' : signal('info', sourceReady ?
-    t('Für dieses Setup liegt kein belegter Aufsatzwechsel vor.', 'There is no sourced attachment change for this setup.',
-      'No hay cambios de accesorios respaldados para esta configuración.', 'Для этой сборки нет подтверждённых замен модулей.') :
-    t('Vergleichsdaten sind gerade nicht erreichbar.', 'Comparison data is currently unavailable.',
-      'Los datos de comparación no están disponibles.', 'Данные для сравнения сейчас недоступны.'));
   const parts = selectedParts(activeWeapon());
+  const local = localFeedback(activeWeapon(), draft.range, parts);
+  const note = upcoming ? t('Ranked startet mit Season 2. Du kannst schon jetzt deine Auswahl durchgehen.', 'Ranked starts with Season 2. You can already review your selection.') :
+    t('Ein aktuelles Setup für diese Waffe und diesen Modus wird noch recherchiert.', 'A current build for this weapon and mode is still being researched.');
   const changes = suggestions.map(item => {
     const current = parts.find(part => part.slot === item.part.slot);
     return `<article class="v2-panel tone-gold quick-suggestion">
@@ -147,9 +162,11 @@ function renderReport() {
       </div>
       <button class="v2-action solid gold" type="button" data-check-apply="${html(item.part.id)}">${t('Übernehmen', 'Apply', 'Aplicar', 'Применить')}</button></article>`;
   }).join('');
-  target.innerHTML = reportStart + `<ul class="quick-signals">${signal('check', checked)}
-    ${count ? signal('chart', matches + ' · ' + count) : ''}${bullet}
-    ${match ? signal('info', html(summary(match.summary))) : ''}</ul>${assessment}</div></section>${changes}
+  target.innerHTML = reportStart + `<ul class="quick-signals">${signal('check', html(local.choices))}
+    ${match && overlap ? signal('chart', html(t(`${overlap} deiner Aufsätze findest du auch im empfohlenen Setup.`, `${overlap} of your attachments are in the recommended build.`))) : ''}
+    ${count ? signal('chart', matches + ' · ' + count) : ''}
+    ${signal('info', html(match ? summary(match.summary) || local.hint : local.hint))}
+    ${match ? '' : signal('info', html(note))}</ul>${assessment}</div></section>${changes}
     <button class="v2-action" type="button" id="quickSavePrivate">${draft.reference ? t('Änderungen speichern', 'Save changes', 'Guardar cambios', 'Сохранить изменения') :
       t('Privat speichern', 'Save privately', 'Guardar en privado', 'Сохранить для себя')}</button>`;
 }
@@ -355,8 +372,8 @@ async function analyse() {
   pending = true;
   renderQuickCheck();
   const mode = preferredMode();
-  const [intel, posts] = await Promise.all([
-    loadIntel(mode), serverGet('/api/sets').catch(() => null),
+  const [intel, posts, guide] = await Promise.all([
+    loadIntel(mode), serverGet('/api/sets').catch(() => null), loadWeaponGuide(mode, w.id),
   ]);
   if (ownRequest !== request) return;
   const allowed = knownAttachmentIds(w, playMode(mode));
@@ -370,7 +387,8 @@ async function analyse() {
   };
   const canEquip = p => Boolean(planAttachmentChange(current, p, maxParts()).parts);
   const snapshot = intel?.snapshot;
-  const pool = snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => !r.stale && metaCatalogWeapon(r.build)?.id === w.id) : [];
+  const pool = guide?.availability === 'upcoming' ? [] : (guide?.guides?.length ? guide.guides :
+    snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => !r.stale && metaCatalogWeapon(r.build)?.id === w.id) : []);
   const match = draft.range ? pool.find(r => r.distance === draft.range) || pool.find(r => r.distance === 'allround') ||
     pool.find(r => !r.distance) : pool[0];
   const range = draft.range || match?.distance;
@@ -387,12 +405,14 @@ async function analyse() {
     present.add(part.id);
     suggestions.push({ part, type, reason, source: ref });
   }
-  const meta = match?.origin === 'editorial' ? t('Quellenvergleich', 'Source comparison', 'Comparación de fuentes', 'Сравнение источников') : 'eUpdate AI';
+  const isMetaPick = match && Object.values(snapshot?.picks || {}).some(item => item.id === match.id);
+  const meta = isMetaPick ? 'eUpdate-Meta' : t('Waffenempfehlung', 'Weapon recommendation', 'Recomendación de arma', 'Рекомендация по оружию');
   const reportedParts = entry => entry?.build.weapons?.[0]?.parts ||
     resolve(entry?.build.attachments?.[w.id], entry?.build || {});
-  for (const part of reportedParts(match)) add(part, meta,
-    t('Dieser Aufsatz gehört zu einem aktuellen, belegten Setup für deine Waffe.', 'This attachment is part of a current sourced build for your weapon.',
-      'Este accesorio forma parte de una configuración actual con fuentes para tu arma.', 'Этот модуль входит в актуальную сборку с подтверждённым источником.'), match.sources?.[0]);
+  const originalParts = reportedParts(match);
+  const overlap = originalParts.map(part => normalize(part) || metaPartForCheck(part, allowed)).filter(part => part && present.has(part.id)).length;
+  for (const part of originalParts) add(part, meta,
+    summary(match.summary) || t('Dieser Aufsatz gehört zum veröffentlichten Setup für deine Waffe.', 'This attachment is part of the published build for your weapon.'), match.sources?.[0]);
   for (const alt of match?.alternatives || []) add(alt.part, meta, summary(alt.reason), alt.source);
   for (const pro of snapshot && !snapshot.stale ? snapshot.pro || [] : []) {
     if (pro.stale || pro.olderThanPatch || metaCatalogWeapon(pro.build)?.id !== w.id || pro.build.mode !== playMode(mode)) continue;
@@ -403,7 +423,8 @@ async function analyse() {
   for (const { part, count } of sample.suggestions) add(part, 'Community',
     t(`In ${count} passenden Community-Setups verwendet.`, `Used in ${count} matching community builds.`,
       `Se usa en ${count} configuraciones similares de la comunidad.`, `Используется в ${count} подходящих сборках сообщества.`));
-  report = { match, count: sample.count, suggestions: suggestions.slice(0, 5), sourceReady: Boolean(intel || posts),
+  report = { match, count: sample.count, suggestions: suggestions.slice(0, 5), overlap,
+    queuedAt: guide?.checkedAt, upcoming: guide?.availability === 'upcoming' || intel?.modeStatus?.state === 'upcoming',
     researchedAt: match?.checkedAt || snapshot?.researchedAt };
   pending = false;
   if (currentView() !== 'checker') return;

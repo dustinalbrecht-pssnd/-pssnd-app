@@ -541,4 +541,106 @@ async function downloadSnapshot(item) {
   }
 }
 
-export { downloadRank, downloadSnapshot, exportPng, image };
+async function downloadMetaImage(cards, { mode, language, filename }) {
+  await document.fonts?.ready;
+  const canvas = document.createElement('canvas');
+  canvas.width = EXPORT_WIDTH;
+  const ctx = canvas.getContext('2d');
+  const inset = EXPORT_MARGIN + 34;
+  const width = EXPORT_WIDTH - 2 * inset;
+  const labels = language === 'en' ? { gear: 'Equipment', sources: 'Sources', checked: 'Checked' } :
+    { gear: 'Ausrüstung', sources: 'Quellen', checked: 'Stand' };
+  const measure = (str, size, offset = 0) => {
+    ctx.font = `500 ${size}px Geist, Arial, sans-serif`;
+    return exportTextLines(ctx, str, width - offset).filter(Boolean);
+  };
+  const renderPlan = cards.map(card => {
+    const weapons = card.weapons.map(weapon => ({ ...weapon, rows: weapon.parts.map(part => ({ ...part, lines: measure(part.name, 28, 246) })) }));
+    const gear = card.gear.map(entry => ({ ...entry, lines: measure(entry.name, 28, 246) }));
+    const description = measure(card.description, 24);
+    const sources = [...new Set(card.sources.map(source => {
+      try { return new URL(source.url).hostname.replace(/^www\./, ''); } catch { return ''; }
+    }).filter(Boolean))];
+    const sourceLines = sources.length ? measure(labels.sources + ' · ' + sources.join(' · '), 21) : [];
+    const rowsHeight = rows => rows.reduce((sum, row) => sum + Math.max(50, row.lines.length * 33 + 12), 0);
+    const height = 86 + weapons.reduce((sum, weapon) => sum + 64 + (weapon.imageUrl ? 225 : 0) + rowsHeight(weapon.rows) + 22, 0) +
+      (gear.length ? 52 + rowsHeight(gear) : 0) + description.length * 32 + sourceLines.length * 27 + (card.checkedAt ? 31 : 0) + 39;
+    return { ...card, weapons, gear, description, sourceLines, height };
+  });
+  canvas.height = 152 + renderPlan.reduce((total, card) => total + card.height + 24, 0) + 14;
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const logo = await image(siteConfig.logo || LOGO);
+  fitExportImage(ctx, logo, EXPORT_MARGIN, 36, 74, 74, false);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = DISPLAY + '60' + DISPLAY_FONT;
+  ctx.fillText('eUpdate-Meta', 142, 83);
+  ctx.fillStyle = '#e6d3ff';
+  ctx.font = '650 24px Geist, Arial, sans-serif';
+  ctx.fillText(mode, 145, 116);
+  const art = new Map(await Promise.all(renderPlan.flatMap(card => card.weapons).filter(weapon => weapon.imageUrl)
+    .map(async weapon => [weapon.imageUrl, await image(weapon.imageUrl)])));
+  let y = 152;
+  const writeRows = rows => {
+    for (const row of rows) {
+      ctx.strokeStyle = '#ffffff26';
+      ctx.beginPath(); ctx.moveTo(inset, y); ctx.lineTo(inset + width, y); ctx.stroke();
+      ctx.fillStyle = '#ccc3d4';
+      ctx.font = '650 23px Geist, Arial, sans-serif';
+      ctx.fillText(row.label, inset, y + 32, 217);
+      ctx.fillStyle = '#fff';
+      ctx.font = '690 28px Geist, Arial, sans-serif';
+      row.lines.forEach((value, index) => ctx.fillText(value, inset + 246, y + 32 + index * 33, width - 246));
+      y += Math.max(50, row.lines.length * 33 + 12);
+    }
+  };
+  for (const card of renderPlan) {
+    const start = y;
+    const gradient = ctx.createLinearGradient(0, y, 1080, y + Math.min(800, card.height));
+    gradient.addColorStop(0, '#3c2a15'); gradient.addColorStop(.42, '#20192c'); gradient.addColorStop(1, '#16131d');
+    round(ctx, EXPORT_MARGIN, y, CONTENT_WIDTH, card.height, 30, gradient, '#eab643');
+    ctx.fillStyle = GOLD;
+    ctx.font = '800 31px Geist, Arial, sans-serif';
+    ctx.fillText(card.heading || 'Meta', inset, y + 54);
+    y += 86;
+    for (const weapon of card.weapons) {
+      ctx.fillStyle = '#fff';
+      ctx.font = DISPLAY + '72' + DISPLAY_FONT;
+      ctx.fillText(weapon.name.toUpperCase(), inset, y + 52, width);
+      y += 64;
+      if (weapon.imageUrl) {
+        drawExportWeapon(ctx, art.get(weapon.imageUrl), inset, y, width, 213);
+        y += 225;
+      }
+      writeRows(weapon.rows);
+      y += 22;
+    }
+    if (card.gear.length) {
+      ctx.fillStyle = GOLD;
+      ctx.font = '750 29px Geist, Arial, sans-serif';
+      ctx.fillText(labels.gear, inset, y + 35);
+      y += 52;
+      writeRows(card.gear);
+    }
+    ctx.fillStyle = '#eae2ee';
+    ctx.font = '500 24px Geist, Arial, sans-serif';
+    card.description.forEach(line => { ctx.fillText(line, inset, y + 23, width); y += 32; });
+    ctx.fillStyle = '#cdc2d7';
+    ctx.font = '500 21px Geist, Arial, sans-serif';
+    card.sourceLines.forEach(line => { ctx.fillText(line, inset, y + 22, width); y += 27; });
+    if (card.checkedAt) ctx.fillText(labels.checked + ' · ' + new Date(card.checkedAt).toLocaleDateString(language, {
+      timeZone: 'Europe/Berlin', year: 'numeric', month: 'short', day: 'numeric',
+    }), inset, y + 25);
+    y = start + card.height + 24;
+  }
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw Error('PNG export unavailable');
+  const url = URL.createObjectURL(blob);
+  const anchor = Object.assign(document.createElement('a'), { href: url, download: filename + '.png' });
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export { downloadRank, downloadSnapshot, downloadMetaImage, exportPng, image };

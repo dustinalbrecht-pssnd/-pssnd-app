@@ -23,10 +23,10 @@ export function playMode(mode) {
   return mode === 'resurgence' ? 'wz' : mode;
 }
 
-export function loadIntel(mode, params = {}) {
+export function loadIntel(mode, params = {}, fresh = false) {
   const query = '?' + new URLSearchParams({ mode, ...params });
   const cached = cache.get(query);
-  if (cached && Date.now() - cached.started < 120_000) return cached.request;
+  if (!fresh && cached && Date.now() - cached.started < 120_000) return cached.request;
   if (cache.size >= 24) cache.delete(cache.keys().next().value);
   const started = Date.now();
   const request = serverGet('/api/update' + query).catch(() => {
@@ -35,4 +35,8 @@ export function loadIntel(mode, params = {}) {
   });
   cache.set(query, { started, request });
   return request;
+}
+
+export function loadWeaponGuide(mode, weapon) {
+  return serverGet('/api/update/weapon?' + new URLSearchParams({ mode, weapon })).catch(() => null);
 }

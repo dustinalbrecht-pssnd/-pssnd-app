@@ -33,11 +33,14 @@ export function loadoutParts(loadout, id) {
   return Array.isArray(parts) ? parts : [];
 }
 
-export function loadoutEquipment(loadout) {
+export function loadoutEquipment(loadout, language) {
+  const english = { tactical: 'Tactical', lethal: 'Lethal', perk1: 'Perk 1', perk2: 'Perk 2', perk3: 'Perk 3',
+    field: 'Field upgrade', wildcard: 'Wildcard' };
   return Object.entries(GEAR_NAMES).flatMap(([key, name]) => {
     const value = loadout.gear?.[key] ?? loadout[key];
     return typeof value === 'string' && value && !['Keine', 'None'].includes(value)
-      ? [{ key, label: label(name), value, name: gearLabel(key, value, loadout.mode) }]
+      ? [{ key, label: language === 'de' ? name : language === 'en' ? english[key] || label(name) : label(name), value,
+        name: gearLabel(key, value, loadout.mode, language) }]
       : [];
   });
 }

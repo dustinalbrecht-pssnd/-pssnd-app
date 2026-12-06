@@ -1,15 +1,18 @@
-import { BY, WM, ATTACHMENT_BY } from './katalog.js';
+import { BY, WM, CAT, ATTACHMENT_BY } from './katalog.js';
 import { knownAttachmentIds, planAttachmentChange } from './aufsaetze.js';
+import { attachmentNames, weaponNames } from './katalog-abgleich.js';
 import { availableInMode } from './mw4-ausruestung.js';
 
 const nameKey = value => String(value || '').normalize('NFKC').toLowerCase()
-  .replace(/[‐‑‒–—−]/g, '-').replace(/[“”″]/g, '"').replace(/\s+/g, ' ').trim();
+  .replace(/[^\p{L}\p{N}]/gu, '');
+const slotAliases = { reargrip: 'grip', ammunition: 'ammo', magazine: 'magazine', silencer: 'muzzle', scope: 'optic' };
+const slotKey = value => slotAliases[nameKey(value)] || nameKey(value);
 
 export function metaCatalogWeapon(build, index = 0) {
   if (!build?.weapons) return BY[index === 0 ? build?.weaponId : build?.secondary];
   const key = nameKey(build.weapons[index]?.name);
   if (!key) return;
-  const matches = WM.filter(weapon => [weapon.name, weapon.en, weapon.de].some(name => nameKey(name) === key));
+  const matches = WM.filter(weapon => [weapon.name, weapon.en, weapon.de, ...Object.values(weaponNames(weapon))].some(name => nameKey(name) === key));
   if (matches.length === 1) return matches[0];
 }
 
@@ -17,9 +20,17 @@ export function metaPartForCheck(part, allowed) {
   if (part?.id && allowed.has(part.id)) return ATTACHMENT_BY[part.id];
   const key = nameKey(part?.name);
   if (!key) return;
-  const matches = [...allowed].map(id => ATTACHMENT_BY[id]).filter(entry => entry &&
-    [entry.name, entry.de, entry.en].some(name => nameKey(name) === key));
+  const slot = slotKey(part.slot);
+  const matches = [...allowed].map(id => ATTACHMENT_BY[id]).filter(entry => entry && (!slot || entry.slot === slot) &&
+    [entry.name, entry.de, entry.en, ...Object.values(attachmentNames(entry))].some(name => nameKey(name) === key));
   if (matches.length === 1) return matches[0];
+}
+
+export function metaPartText(part, weapon, mode, language) {
+  const allowed = weapon && knownAttachmentIds(weapon, mode);
+  const entry = allowed?.size && metaPartForCheck(part, allowed) || metaPartForCheck(part, new Set(Object.keys(ATTACHMENT_BY)));
+  const slot = CAT.find(item => item[0] === (entry?.slot || slotKey(part.slot)));
+  return { label: slot?.[language === 'en' ? 2 : 1] || '', name: entry ? attachmentNames(entry)[language] : part.name };
 }
 
 export function metaBuildForCheck(item) {

@@ -7,6 +7,7 @@ const TYPES = { status: 'Serverstatus', issue: 'Bekannter Fehler', patch: 'Patch
   settings: 'Comeback · Spieleinstellung' };
 const PLATFORMS = { all: 'Alle', pc: 'PC', ps: 'PlayStation', xbox: 'Xbox', switch2: 'Switch 2' };
 const STATES = { success: 'Gespeichert', partial: 'Teilweise gespeichert', failed: 'Fehlgeschlagen', running: 'Läuft',
+  upcoming: 'Start mit Season 2',
   no_evidence: 'Kein belegtes Setup gefunden',
   in_progress: 'Eine Recherche läuft bereits', budget_reached: 'Das verbleibende Monatsbudget reicht für diesen Lauf nicht aus',
   disabled: 'KI deaktiviert', missing_secret: 'OpenAI-Secret fehlt', cooldown: 'Rechercheintervall noch aktiv',
@@ -25,7 +26,8 @@ const MESSAGES = {
   research_failed: 'Die Recherche konnte nicht abgeschlossen werden.',
 };
 const euro = n => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format((n || 0) / 1e6);
-const when = value => value ? new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '–';
+const usd = n => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format((n || 0) / 1e6);
+const when = value => value ? new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' }) : '–';
 const bool = value => value ? ' checked' : '';
 const options = (values, selected, h) => Object.entries(values).map(([id, name]) =>
   `<option value="${h(id)}"${id === selected ? ' selected' : ''}>${h(name)}</option>`).join('');
@@ -69,8 +71,8 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     notice.classList.toggle('error', error);
     outcomes.hidden = !results.length;
     outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
-      <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
-        ' · ' + h(item.recommendations) + ' Setups' + (item.pro ? ' · ' + h(item.pro) + ' Creator-Setups' : '') +
+      <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) : item.status === 'upcoming' ? '' :
+        ' · ' + h(item.recommendations) + ' Meta-Setups' + (item.guideCount ? ' · ' + h(item.guideCount) + ' für den Waffencheck' : '') +
         (Array.isArray(item.ranges) && item.status === 'success' ? (item.ranges.length ? ' · Quellenvergleich für ' + h(item.ranges.map(range => distanceName(range)).join(', ')) : ' · Quellenvergleich zur Distanz offen') : '') +
         (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
@@ -97,33 +99,42 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   function configMarkup() {
     const { config, budget, currency, secretConfigured } = records;
     const latest = records.runs.find(item => item.status === 'success');
+    const spent = budget.invoice ? `${usd(budget.invoice.usd)}${currency?.usd_per_eur ? ' · ca. ' + euro(budget.invoice.usd / currency.usd_per_eur) : ''}` : euro(budget.estimated);
+    const coverage = (records.guideCounts || []).reduce((total, item) => total + item.total, 0);
     return `<section class="update-panel admin-research">
       <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
-      <p class="update-research-modes" id="updateResearchModes">Warzone, Resurgence, Multiplayer, DMZ und Ranked. Kurze und weite Gefechte werden separat ausgewertet.</p>
+      <p class="update-research-modes" id="updateResearchModes">Die Recherche prüft die verfügbaren Modi sowie fünf weitere Waffen pro Modus für den Waffencheck.</p>
       ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
       </form>
       <div class="admin-research-stats">
-        <div><small>Monatsbudget ${h(budget.month)}</small><b>${euro(budget.euro)} / ${euro(budget.maximum)}</b></div>
+        <div><small>${budget.invoice ? 'Von OpenAI gemeldet' : 'Geschätzte API-Kosten seit dem Update'}</small><b>${h(spent)}</b></div>
+        <div><small>Zur Budgetprüfung gebucht · ${h(budget.month)}</small><b>${euro(budget.committed ?? budget.euro)} / ${euro(budget.maximum)}</b></div>
         <div><small>Letzte erfolgreiche Recherche</small><b>${h(when(latest?.finished))}</b></div>
+        <div><small>Aktuelle Waffencheck-Empfehlungen im Speicher</small><b>${h(coverage)}</b></div>
       </div>
+      <p class="update-billing-detail">${budget.reserved ? `Für laufende Anfragen reserviert · <b>${euro(budget.reserved)}</b>. ` : ''}
+        ${budget.earlier ? `Ältere Budgetbuchungen ohne Nutzungsdaten · <b>${euro(budget.earlier)}</b>. ` : ''}
+        ${budget.invoice ? `OpenAI-Stand vom ${h(when(budget.invoice.checkedAt))} · Monat ${h(budget.invoice.month)} UTC. ` : ''}
+        <a href="https://platform.openai.com/settings/organization/analytics/spend" target="_blank" rel="noopener noreferrer">OpenAI-Abrechnung öffnen</a></p>
       <p class="notice update-research-feedback" id="updateResearchFeedback" role="status" aria-atomic="true"></p>
       <ul class="update-log" id="updateResearchResults" hidden></ul>
       <details><summary>Automatik und Quellen · ${config.domains.length} Domains</summary>
         <form data-update-form="config">
           <label class="update-check"><input name="enabled" type="checkbox"${bool(config.enabled)}>Recherche aktiv</label>
+          <p>Cloudflare-Zeitplan zuletzt ausgelöst · ${h(when(records.lastScheduledAt))}</p>
           <label>Automatisches Intervall in Stunden<input type="number" name="interval" min="2" max="168" step="1" value="${config.interval}" required></label>
           <label class="update-check"><input name="autoPatch" type="checkbox"${bool(config.autoPatch)}>Auf neue offizielle Patches reagieren</label>
           <label>Erlaubte Quellen-Domains<textarea name="domains" rows="8" required>${h(config.domains.join('\n'))}</textarea></label>
-          <p>Die Kostenanzeige enthält den Sicherheitspuffer.${currency?.day ? ' EZB-Wechselkurs vom ' + h(currency.day) + '.' : ''}</p>
+          <p>${records.model ? `Recherchemodell ${h(records.model)}. ` : ''}Der Worker rechnet bei der Budgetprüfung einen Sicherheitspuffer ein.${currency?.day ? ' EZB-Wechselkurs vom ' + h(currency.day) + '.' : ''}</p>
           <button type="submit" class="primary">KI-Einstellungen speichern</button>
         </form>
       </details>
       <details><summary>Recherche- und Fehlerprotokoll</summary>
         ${records.runs.length ? `<ul class="update-log">${records.runs.map(item =>
           `<li><b>${h(when(item.started))} · ${h(MODES[item.mode])}</b><span>${h(STATES[item.status] || item.status)}
-          · ${euro(item.cost_eur)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) : ''}</span></li>`).join('')}</ul>` :
+          · ${Number.isFinite(item.usage_eur) ? 'geschätzt ' + euro(item.usage_eur) : 'Budgetbuchung ' + euro(item.cost_eur)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) : ''}</span></li>`).join('')}</ul>` :
           '<p>Es liegt noch kein Recherchelauf vor.</p>'}
       </details></section>`;
   }
@@ -238,10 +249,10 @@ export function mountAdminUpdate({ request, note, esc: h }) {
         });
       }
       if (kind === 'refresh') {
-        showResearchFeedback({ text: 'Alle fünf Spielmodi werden geprüft. Das kann bis zu etwa zwei Minuten dauern.', pending: true });
+        showResearchFeedback({ text: 'Die verfügbaren Spielmodi werden geprüft. Das kann etwa zwei Minuten dauern.', pending: true });
         const result = await request('/api/admin/update/refresh', 'POST', {});
         if (view === target) await load();
-        const text = result.status === 'success' ? 'Ergebnisse für alle fünf Spielmodi gespeichert.' :
+        const text = result.status === 'success' ? 'Ergebnisse für die verfügbaren Spielmodi gespeichert.' :
           result.status === 'partial' ? 'Die geprüften Ergebnisse wurden gespeichert. Weitere Hinweise stehen beim jeweiligen Modus.' :
             (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
         showResearchFeedback({ text, results: result.results, error: result.status === 'failed' || result.status === 'unavailable' });

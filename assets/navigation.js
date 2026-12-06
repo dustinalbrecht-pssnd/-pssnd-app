@@ -17,7 +17,7 @@ const routes = {
   events: 'News',
   detail: 'Loadout',
 };
-const menuViews = { attachments: 'checker', detail: 'checker', meta: 'checker',
+const menuViews = { attachments: 'checker', detail: 'checker',
   settings: 'home', events: 'updates', streamer: 'streamers', studio: 'streamers' };
 const siteRoot = new URL('../', import.meta.url);
 const pendingViews = new Map();

@@ -225,8 +225,8 @@ function gearEntry(key, name, mode = state.mode) {
   return matching.find((x) => availableInMode(x, mode)) || matching[0];
 }
 
-function gearLabel(key, name, mode = state.mode) {
-  return equipmentNames(gearEntry(key, name, mode), name, gearVisual(name), mode)[attachmentLanguage];
+function gearLabel(key, name, mode = state.mode, language = attachmentLanguage) {
+  return equipmentNames(gearEntry(key, name, mode), name, gearVisual(name), mode)[language];
 }
 
 function gearArtwork(key, name) {

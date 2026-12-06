@@ -132,6 +132,8 @@
 .admin-research-stats small, .admin-research-stats b { display: block; }
 .admin-research-stats small { color: #e1d4e4; }
 .admin-research-stats b { color: #ffdf71; font-size: clamp(.91rem,3vw,1.3rem); overflow-wrap: anywhere; }
+.update-billing-detail { color: #dfd4e5; font-size: .88rem; line-height: 1.5; }
+.update-billing-detail a { color: #ffe797; text-underline-offset: 3px; }
 .admin-bubbles .admin-research [data-update-form="refresh"] button { justify-self: stretch; min-height: 50px; }
 .admin-bubbles .admin-update-grid textarea { max-width: 100%; }
 .admin-bubbles :is(.weapon-thumb,.admin-weapon-preview img) { border-radius: 18px; object-fit: contain; }
