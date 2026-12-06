@@ -1,4 +1,4 @@
-const RELEASE = '2.7.0';
+const RELEASE = '2.7.1';
 const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Waffencheck/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
@@ -9,6 +9,8 @@ const CORE = [
   'assets/sammelkarten.css', 'assets/waffenbuehne.css', 'assets/streamer-profile.css',
   'assets/bilder/eupdate-profil.webp', 'assets/bilder/eupdate-2/character.webp',
   'assets/bilder/waffen/jak-12.webp', 'assets/bilder/waffen/zlr-talonhawk.webp',
+  'assets/bilder/waffen-studio/mw4-jak-12.webp?v=2.7.1',
+  'assets/bilder/waffen-studio/mw4-zlr-talonhawk.webp?v=2.7.1',
   'assets/bilder/eupdate-2/kachel-icons.webp', 'assets/bilder/eupdate-2/headset.webp',
   'assets/bilder/eupdate-2/info-icons.webp', 'assets/bilder/eupdate-2/aufsatz-icons.webp',
   ...['start', 'meta', 'waffencheck', 'comeback', 'streamer', 'infos'].map(name =>

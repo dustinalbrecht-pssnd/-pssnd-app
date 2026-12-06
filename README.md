@@ -20,7 +20,7 @@ Die feste Navigation verbindet Start, Meta, Waffencheck, Comeback, Streamer und 
 
 Die Sitemap enthält die sechs Bereiche der Hauptnavigation. Alte Links zu `/Bauen/` öffnen den Waffencheck. `/News/` führt zu den aktuellen Änderungen. App-Einstellungen und Archiv bleiben über die App zugänglich und liefern `noindex`. Das gelbe Original-Logo ist unter `/favicon-96.png` und `/favicon.ico` erreichbar.
 
-Die Oberflächen teilen sich `assets/eupdate-2.css`, `assets/bubble.css` und `assets/bubble-elements.js`. Die 35 transparenten Waffenbilder in `assets/bilder/waffen-studio/` nutzen einen gemeinsamen Rahmen von 1600 × 900 Pixeln. Dieselbe Zuordnung gilt für den Waffencheck, die Meta-Empfehlungen, den Baukasten und die Bildexporte. `manifest.webmanifest` und `service-worker.js` dienen der Installation und dem lokalen Offline-Zugriff.
+Die Oberflächen teilen sich `assets/eupdate-2.css`, `assets/bubble.css` und `assets/bubble-elements.js`. Die 37 transparenten Waffenbilder in `assets/bilder/waffen-studio/` nutzen einen gemeinsamen Rahmen von 1600 × 900 Pixeln. Dieselbe Zuordnung gilt für den Waffencheck, die Meta-Empfehlungen, den Baukasten und die Bildexporte. `manifest.webmanifest` und `service-worker.js` dienen der Installation und dem lokalen Offline-Zugriff.
 
 ## Entwicklungsstand lokal öffnen
 
@@ -32,6 +32,6 @@ Im Admin unter **Website → eUpdate 2.0** findest du die Meta-Recherche, die Ko
 
 Die zentrale Recherche speichert belegte Empfehlungen und prüft Waffen je Spielmodus in mehreren Runden. Das Ranking wird beim Abruf aus den aktuellen Quellenbelegen berechnet und lässt sich nach Waffenklasse, Distanz und Season filtern. Für Klassen ohne belegtes Setup zeigt die aktuelle Meta einen Einstieg zum Waffencheck mit einer Katalogwaffe. Die Meta-Karten im Admin können einzeln bearbeitet, ausgeblendet und saisonbezogen archiviert werden.
 
-Die Bilder zu JAK 12 und ZLR Talonhawk stammen aus der offiziellen Vorschau zu Season 1 Reloaded. Die Apex-Aufsätze und Waffenfreischaltungen sind dort dokumentiert. [Offizielle Vorschau zu Season 1 Reloaded](https://www.callofduty.com/blog/2026/12/call-of-duty-modern-warfare-4-warzone-season-1-reloaded-announcement)
+Die freigestellten Studio-Grafiken zur JAK 12 und zum ZLR Talonhawk basieren auf den Motiven der offiziellen Vorschau zu Season 1 Reloaded. Die Apex-Aufsätze und Waffenfreischaltungen sind dort dokumentiert. [Offizielle Vorschau zu Season 1 Reloaded](https://www.callofduty.com/blog/2026/12/call-of-duty-modern-warfare-4-warzone-season-1-reloaded-announcement)
 
 Vor der Freigabe sind für das konkrete OpenAI-Konto der Vertragspartner, die Auftragsverarbeitung, die Verarbeitungsregion und gegebenenfalls Garantien für Drittlandübermittlungen zu prüfen. Für öffentliche Personenangaben in der Recherche sind außerdem Rechtsgrundlage und Löschfrist zu klären. [OpenAI-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI-Vereinbarung zur Datenverarbeitung](https://openai.com/policies/data-processing-addendum/)
