@@ -10,6 +10,9 @@ const BO7 = [];
 
 const SOURCE_MW =
   'https://www.callofduty.com/blog/2026/10/call-of-duty-modern-warfare-4-launch-multiplayer-operators-weapons-equipment-create-a-class';
+const SOURCE_RELOADED =
+  'https://www.callofduty.com/blog/2026/12/call-of-duty-modern-warfare-4-warzone-season-1-reloaded-announcement';
+const RELOADED_WEAPONS = ['JAK 12', 'ZLR Talonhawk'];
 
 const MWC = [
   [
@@ -25,13 +28,13 @@ const MWC = [
     'Cronen Osprey',
   ],
   ['smg', 'ISO Nightshade', 'PPSh-41', 'X-58 Nyx', 'Wz. 55 Striga', 'VEL 46', 'CSG-35'],
-  ['shotgun', 'Rezi 12', 'Warlord'],
+  ['shotgun', 'Rezi 12', 'Warlord', 'JAK 12'],
   ['lmg', 'FiNN LMG', 'Type 73', 'APOC-338'],
   ['marksman', 'MAR-9', 'Oris 8.6', 'Mosin-Nagant'],
   ['sniper', 'KG-7 Vulcan', 'Signal 50', 'Astaroth .57'],
   ['pistol', 'Krait P68', '.50 GS', 'Sang 9mm', 'Mojave .357'],
   ['launcher', 'PILA', 'RPG-8', 'JOKR', 'PM-40 Anvil'],
-  ['melee', 'Combat Knife'],
+  ['melee', 'Combat Knife', 'ZLR Talonhawk'],
 ];
 
 const CLASS = {
@@ -214,7 +217,7 @@ const WM = [
       img: MW_IMAGES[name],
       source: ['Cronen Osprey', 'CSG-35'].includes(name)
         ? 'https://www.callofduty.com/blog/2026/10/call-of-duty-modern-warfare-4-warzone-season-1-announcement'
-        : SOURCE_MW,
+        : RELOADED_WEAPONS.includes(name) ? SOURCE_RELOADED : SOURCE_MW,
       announcedOnly: false,
       limited: false,
     })),
@@ -253,6 +256,9 @@ const CAT = [
 ];
 
 const ATTACHMENTS = [
+  { id: 'jak-barrage', slot: 'apex', name: 'JAK Barrage', de: 'JAK Barrage', en: 'JAK Barrage', unlock: 'JAK 12', level: '' },
+  { id: 'xrk-rev-1200', slot: 'barrel', name: 'XRK Rev-1200', de: 'XRK Rev-1200', en: 'XRK Rev-1200', unlock: 'JAK 12', level: '' },
+  { id: '30-round-drum', slot: 'magazine', name: '30 Round Drum', de: '30-Schuss-Trommelmagazin', en: '30 Round Drum', unlock: 'JAK 12', level: '' },
   {
     id: '45-auto-armor-piercing',
     name: '.45 Auto Armor Piercing',
@@ -6776,6 +6782,8 @@ const ATTACHMENTS = [
 ];
 
 const ATTACHMENT_KNOWN = {
+  'mw4-jak-12': ['exp-firelite-12', 'xrk-rev-1200', 'qfl-s4-5', '30-round-drum', 'mire-50-tac-grip', 'jak-barrage'],
+  'mw4-zlr-talonhawk': [],
   'mw4-han-86': [
     'b16-helical',
     'corvus-lvl-40',

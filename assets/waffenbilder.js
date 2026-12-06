@@ -1,4 +1,6 @@
 const MW_IMAGES = {
+  "JAK 12": new URL("./bilder/waffen/jak-12.webp", import.meta.url).href,
+  "ZLR Talonhawk": new URL("./bilder/waffen/zlr-talonhawk.webp", import.meta.url).href,
   "Han 86": new URL("./bilder/waffen/han-86.webp", import.meta.url).href,
   "M4": new URL("./bilder/waffen/m4.webp", import.meta.url).href,
   "Hyeon Burst": new URL("./bilder/waffen/hyeon-burst.webp", import.meta.url).href,

@@ -41,7 +41,7 @@ function localizedModel(name, language) {
 
 export function metaCatalogWeapon(build, index = 0) {
   if (!build?.weapons) return BY[index === 0 ? build?.weaponId : build?.secondary];
-  const key = nameKey(build.weapons[index]?.name);
+  const key = nameKey(build.weapons[index]?.name).replace(/^(?:jack|jak)12(?:shotgun)?$/, 'jak12').replace(/^zlrtalonhawk(?:melee)?$/, 'zlrtalonhawk');
   if (!key) return;
   const matches = WM.filter(weapon => [weapon.name, weapon.en, weapon.de, ...Object.values(weaponNames(weapon))].some(name => nameKey(name) === key));
   if (matches.length === 1) return matches[0];
@@ -51,6 +51,9 @@ export function metaPartForCheck(part, allowed) {
   if (part?.id && allowed.has(part.id)) return ATTACHMENT_BY[part.id];
   const key = nameKey(part?.name);
   if (!key) return;
+  const releaseApex = { jakbarrage: 'jak-barrage', jakbarrageapexattachment: 'jak-barrage',
+    m16burst: 'm16-burst', m16burstapexattachment: 'm16-burst', m16apexattachment: 'm16-burst' }[key];
+  if (releaseApex && allowed.has(releaseApex)) return ATTACHMENT_BY[releaseApex];
   const slot = metaAttachmentSlot(part.slot);
   const matches = [...allowed].map(id => ATTACHMENT_BY[id]).filter(entry => entry && (!slot || entry.slot === slot) &&
     [entry.name, entry.de, entry.en, ...Object.values(attachmentNames(entry))].some(name => nameKey(name) === key));

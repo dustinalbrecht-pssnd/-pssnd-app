@@ -1,5 +1,6 @@
 // Confirmed in the MW4 multiplayer weapon overview and the Season 1 Warzone notes.
 const APEX_BLOCKED_SLOTS = {
+  'jak-barrage': ['laser'],
   'han-x20-skybreaker': ['optic', 'stock', 'barrel'],
   'm4-hurricane': ['barrel', 'magazine'],
   'patriot-xmr-volt': ['barrel'],

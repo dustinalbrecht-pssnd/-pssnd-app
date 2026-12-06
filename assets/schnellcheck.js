@@ -225,13 +225,15 @@ function attachmentTiles(allowed, parts) {
     'Для этого оружия нет доступных модулей в данном режиме.')}</p>`;
   const slots = new Set([...allowed].map(id => ATTACHMENT_BY[id]?.slot));
   const available = [...new Set([...FEATURED_SLOTS, ...slots])].filter(slot => slots.has(slot));
-  const buttons = available.slice(0, 5).map(slot => {
+  const tile = slot => {
     const part = parts.find(item => item.slot === slot);
     const title = part ? category(slot) + ' · ' + partName(part) : category(slot);
-    return `<button class="quick-slot${part ? ' is-equipped' : ''}" type="button" data-check-slot="${slot}" aria-label="${html(choosePart() + ' · ' + title)}"
-      title="${html(title)}">${partArt(slot)}<span>${html(category(slot))}</span></button>`;
-  });
-  return `<div class="quick-slot-grid">${buttons.join('')}</div>
+    return `<button class="quick-slot${part ? ' is-equipped' : ''}${slot === 'apex' ? ' quick-slot-apex' : ''}" type="button" data-check-slot="${slot}" aria-label="${html(choosePart() + ' · ' + title)}"
+      title="${html(title)}">${partArt(slot)}<span>${html(slot === 'apex' && part ? partName(part) : category(slot))}</span></button>`;
+  };
+  const buttons = available.filter(slot => slot !== 'apex').slice(0, 5).map(tile);
+  return `${buttons.length ? `<div class="quick-slot-grid">${buttons.join('')}</div>` : ''}
+    ${slots.has('apex') ? tile('apex') : ''}
     ${parts.length ? `<section class="quick-chosen" aria-labelledby="quickChosenTitle"><h3 id="quickChosenTitle">${t('Gewählte Aufsätze', 'Selected attachments', 'Accesorios seleccionados', 'Выбранные модули')}</h3>
       <ul class="quick-parts">${parts.map(part => `<li>
         <button class="quick-part-change" type="button" data-check-slot="${html(part.slot)}" data-quick-part-row aria-label="${html(choosePart() + ' · ' + partName(part))}">
@@ -382,9 +384,10 @@ function equip(id, replace) {
   const part = normalizePart(w, id, allowed);
   if (!part) return false;
   const current = selectedParts(w, allowed);
-  const next = planAttachmentChange(replace ? current.filter(item => item.id !== replace) : current, part, maxParts());
+  const other = replace ? current.filter(item => item.id !== replace) : current;
+  const next = planAttachmentChange(other, part, maxParts());
   if (!next.parts) {
-    const message = t('Der Aufsatz passt erst, wenn du einen belegten oder inkompatiblen Aufsatz entfernst.', 'Remove an occupied or incompatible attachment slot before applying this part.',
+    const message = (appLanguage === 'de' && next.reason) || t('Der Aufsatz passt erst, wenn du einen belegten oder inkompatiblen Aufsatz entfernst.', 'Remove an occupied or incompatible attachment slot before applying this part.',
       'Quita un accesorio incompatible o libera un espacio antes de añadir este.', 'Освободите слот или снимите несовместимый модуль.');
     if (el('quickPartError')) el('quickPartError').textContent = message;
     else toast(message);

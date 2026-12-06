@@ -761,6 +761,8 @@ body.app-interface.eupdate-v2:not([data-eupdate-view="home"]) {
 .quick-heading { margin-bottom: 8px; }
 .quick-slot-actions { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; color: #ffec92; }
 .quick-slot-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: clamp(4px,1.4vw,11px); }
+.quick-slot.quick-slot-apex { width: 100%; min-height: 48px; margin-top: 10px; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 9px; border-color: #b28628; }
+.quick-slot-apex .quick-part-art { width: 36px; height: 36px; flex: 0 0 36px; }
 .quick-slot {
   display: grid;
   justify-items: center;
@@ -1341,9 +1343,19 @@ html[data-app-theme="light"] .eupdate-v2 :is(.v2-info-options,.v2-creator-option
     linear-gradient(-33deg,transparent 43%,#fff 43% 57%,transparent 57%), #163d84;
 }
 .v2-meta-pick li small { display: block; opacity: .8; font-weight: 500; }
-.v2-meta-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; }
+.v2-meta-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 10px; }
 .v2-meta-filters label { display: grid; gap: 5px; font-weight: 720; font-size: .85rem; }
 .v2-meta-filters select { inline-size: 100%; min-width: 0; min-height: 44px; padding: 6px 9px; border: 1px solid #6c606d; border-radius: 12px; }
+.v2-meta-card-label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.v2-meta-rank { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #ffe166; color: #281500; font-size: .74rem; font-weight: 850; }
+.v2-meta-alternatives { margin-top: 12px; }
+.v2-meta-alternatives ul { margin: 10px 0 0; padding: 0; list-style: none; }
+.v2-meta-alternatives li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px 12px; padding-block: 8px; border-top: 1px solid #ffffff24; }
+.v2-meta-alternatives li span { display: block; font-size: .84em; }
+@media (max-width: 560px) {
+  .v2-meta-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2-meta-filters label:last-child { grid-column: 1 / -1; }
+}
 .v2-distance-list > summary { cursor: pointer; font-weight: 800; }
 .v2-distance-list[open] > .v2-meta-pair { margin-block-start: 10px; }
 .v2-issue-platform { display: inline-block; padding: 2px 7px; border-radius: 6px; background: #522e6d5e; color: inherit; }

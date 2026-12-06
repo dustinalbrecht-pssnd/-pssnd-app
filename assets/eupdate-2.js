@@ -2,18 +2,20 @@ import {
   html, modal, head, serverGet, state, toast,
 } from './app.js';
 import { currentParam, currentView, navigate } from './navigation.js';
-import { BY, art, skinArtSource } from './katalog.js';
+import { BY, WM, art, skinArtSource } from './katalog.js';
 import { weaponNames } from './katalog-abgleich.js';
 import { selectQuickCheckMode, useLoadoutForCheck } from './schnellcheck.js';
 import { downloadMetaImage } from './bildexport.js';
 import { appLanguage, contentLanguage, LANGUAGES, label, locale, text as t } from './app-sprache.js';
 import { inBuilderFrame } from './admin-baukasten-kontext.js';
-import { MODE_LABELS, loadIntel, preferredMode, storeMode } from './eupdate-2-daten.js';
+import { MODE_LABELS, loadIntel, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
 import { loadoutEquipment } from './sammelkarten.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 import { WEAPON_DISTANCES, distanceName } from './waffenprofil.js';
 import { metaBuildForCheck, metaCatalogWeapon, metaPartText } from './meta-build.js';
+import { renderMetaCard } from './meta-card.js';
+import { availableInMode } from './mw4-ausruestung.js';
 import { checkLive } from './news.js';
 
 import { arrow, ico, modeChooser, modeTitle, navigationArt, operator, pageHero, sprite } from './bubble-elements.js';
@@ -125,12 +127,13 @@ function metaArt(build, className, priority = false) {
   const weapon = metaCatalogWeapon(build);
   return weapon ? `<div class="${className}" aria-hidden="true">${art(weapon, '', { priority })}</div>` : '';
 }
-const metaDistance = () => {
-  return currentParam('distance') === 'long' ? 'long' : 'short';
-};
 const archiveSeason = () => /^[1-9]\d?$/.test(currentParam('season') || '') ? currentParam('season') : '';
 const selectedClass = () => Object.hasOwn(META_CLASSES, currentParam('class')) ? currentParam('class') : '';
-const metaBrowse = () => ({ mode, ...(archiveSeason() && { season: archiveSeason() }), ...(selectedClass() && { class: selectedClass() }) });
+const selectedDistance = () => Object.hasOwn(WEAPON_DISTANCES, currentParam('distance')) ? currentParam('distance') : '';
+const metaBrowse = () => ({ mode, ...(archiveSeason() && { season: archiveSeason() }),
+  ...(selectedClass() && { class: selectedClass() }), ...(selectedDistance() && { distance: selectedDistance() }) });
+const metaClass = weapon => weapon.cls === 'marksman' ? 'dmr' : weapon.cls;
+const metaCatalogue = () => WM.filter(weapon => availableInMode(weapon, playMode(mode)));
 const metaRanges = {
   short: ['Close Range Meta', t('Kurze Gefechte', 'Close-range fights', 'Distancia corta', 'Ближняя дистанция')],
   long: ['Long Range Meta', t('Weite Gefechte', 'Long-range fights', 'Distancia larga', 'Дальняя дистанция')],
@@ -218,28 +221,18 @@ function rememberBuild(key, item) {
 }
 
 
-function metaLink(item, category) {
+function metaLink(item) {
   const weapon = item.build.weaponId;
-  return q('Meta/', { weapon, mode, variant: item.id || weapon, ...(category && { class: category }),
-    ...(currentView() === 'meta' && archiveSeason() && { season: archiveSeason() }),
-    ...(!category && Object.hasOwn(metaRanges, item.distance) && { distance: item.distance }) });
+  const filters = currentView() === 'meta' ? metaBrowse() :
+    { mode, ...(Object.hasOwn(metaRanges, item.distance) && { distance: item.distance }) };
+  return q('Meta/', { ...filters, weapon, variant: item.id || weapon });
 }
 
-function topMeta(item, range, pending, category) {
-  const title = category ? META_CLASSES[category] : metaRanges[range][0];
-  if (!item) return `<section class="v2-panel tone-gold v2-meta-empty" role="status">
-    <h2>${title}</h2>
-    <p>${pending ? t('Gespeicherte Empfehlung wird abgerufen.', 'Retrieving the saved recommendation.') :
-    t('Für diese Auswahl ist noch kein Loadout verfügbar.', 'A loadout for this selection is not available yet.',
-      'Aún no hay una configuración para esta selección.', 'Для этого выбора пока нет сборки.')}</p></section>`;
-  return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item, category))}" data-intel-weapon="${html(item.build.weaponId)}">
-    <div class="meta-tile-copy">
-      <span class="v2-tile-label">${title}</span>
-      <h2>${html(metaTitle(item.build))}</h2>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}
-      <div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span><span>${metaOrigin(item)}</span>
-        ${item.checkedAt ? `<time datetime="${html(item.checkedAt)}">${html(jobTime(item.checkedAt))}</time>` : ''}</div>
-    </div>
-    ${metaArt(item.build, 'v2-feature-weapon', true)}${arrow()}</a>`;
+function topMeta(item, place) {
+  const placement = place ? t('Platz ', 'Rank ', 'Puesto ', 'Место ') + place : '';
+  return renderMetaCard({ name: metaTitle(item.build), label: META_CLASSES[item.category] || distanceLabel(item), summary: B(item.summary), placement,
+    facts: [MODE_LABELS[mode], distanceLabel(item), metaOrigin(item)], date: item.checkedAt, dateLabel: jobTime(item.checkedAt),
+    art: metaArt(item.build, 'v2-feature-weapon', true), link: metaLink(item), weapon: item.build.weaponId, arrow: arrow() }, html);
 }
 
 function breakdown(title, values) {
@@ -308,7 +301,9 @@ function metaDetail(item, snapshot) {
 
 
 function metaFilters(data) {
-  const classes = Object.entries(META_CLASSES);
+  const availableClasses = new Set([...metaCatalogue().map(metaClass), ...Object.keys(data?.snapshot?.classLists || data?.snapshot?.classPicks || {})]);
+  if (selectedClass()) availableClasses.add(selectedClass());
+  const classes = Object.entries(META_CLASSES).filter(([key]) => availableClasses.has(key));
   const season = archiveSeason();
   const seasons = [...new Set([...(data?.seasons || []).map(item => String(item.season)), ...(season ? [season] : [])])];
   const choice = (value, caption, selected) => `<option value="${html(value)}"${value === selected ? ' selected' : ''}>${html(caption)}</option>`;
@@ -322,42 +317,67 @@ function metaFilters(data) {
         ${choice('', t('Alle Waffenklassen', 'All weapon classes', 'Todas las clases', 'Все классы оружия'), selectedClass())}
         ${classes.map(([key, title]) => choice(key, title, selectedClass())).join('')}
       </select></label>
+      <label>${t('Gefechtsdistanz', 'Engagement range', 'Distancia de combate', 'Дистанция боя')}<select id="metaDistancePicker" data-meta-filter="distance">
+        ${choice('', t('Alle Distanzen', 'All ranges', 'Todas las distancias', 'Все дистанции'), selectedDistance())}
+        ${Object.keys(WEAPON_DISTANCES).map(key => choice(key, distanceName(key, appLanguage), selectedDistance())).join('')}
+      </select></label>
     </div>`;
+}
+
+function catalogueAlternatives(items, category) {
+  if (archiveSeason()) return '';
+  const shown = new Set(items.map(item => item.category));
+  const options = new Map();
+  for (const weapon of metaCatalogue()) {
+    const key = metaClass(weapon);
+    if (shown.has(key) || (category && category !== key) || options.has(key)) continue;
+    options.set(key, weapon);
+  }
+  if (!options.size) return '';
+  return `<details class="v2-panel v2-meta-alternatives"${category || !items.length ? ' open' : ''}>
+    <summary>${t('Waffenklassen ohne belegtes Setup', 'Weapon classes without a verified build')}</summary>
+    <ul>${[...options].map(([key, weapon]) => `<li><div><b>${html(META_CLASSES[key] || key)}</b>
+      <span>${html(weaponTitle(weapon.id))} · ${t('Katalogwaffe', 'Catalog weapon')}</span></div>
+      <button class="v2-action" type="button" data-intel-catalog="${html(weapon.id)}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button></li>`).join('')}</ul>
+    </details>`;
 }
 
 function onMeta(data, pending) {
   const snapshot = data?.snapshot;
   const pair = recommendedPair(data);
-  const list = Object.values(pair);
-  const currentClass = selectedClass();
-  const classPicks = snapshot?.classPicks || Object.fromEntries(list.map(item => [item.category === 'marksman' ? 'dmr' : item.category, item]));
+  const category = selectedClass();
+  const distance = selectedDistance();
+  const archive = archiveSeason();
+  const classPicks = snapshot?.classPicks || {};
+  const classLists = snapshot?.classLists || Object.fromEntries(Object.entries(classPicks).map(([key, item]) => [key, [item]]));
+  const byId = new Map((snapshot?.recommendations || []).map(item => [item.id || item.build.weaponId, item]));
+  const ordered = ids => ids.map(id => byId.get(id)).filter(item => item && !item.stale);
+  let matches = snapshot?.rankings ? ordered(snapshot.rankings.overall) : Object.values(classLists).flat();
+  if (distance) {
+    matches = snapshot?.rankings ? ordered(snapshot.rankings.distances?.[distance] || []) : [pair[distance]].filter(Boolean);
+  } else if (category) {
+    matches = classLists[category] || [];
+  }
+  const items = matches.filter(item => !item.stale && (!category || item.category === category));
   const requested = currentParam('weapon');
   const variant = currentParam('variant');
-  const requestedDistance = currentParam('distance');
-  const options = currentClass ? [classPicks[currentClass]].filter(Boolean) : [...list, ...Object.values(classPicks)];
-  const picked = options.find(entry => entry.build.weaponId === requested &&
-    (!variant || variant === (entry.id || entry.build.weaponId)) && (!requestedDistance || requestedDistance === entry.distance));
+  const picked = [...items, ...Object.values(pair)].find(entry => entry.build.weaponId === requested &&
+    (!variant || variant === (entry.id || entry.build.weaponId)));
   if (picked) return metaFilters(data) + metaDetail(picked, snapshot);
-  const pairAction = list.length === 2 ? rememberBuild('meta-pair', [pair.short,pair.long]) : '';
-  const ranges = metaDistance() === 'short' ? ['short', 'long'] : ['long', 'short'];
-  const classes = currentClass ? [currentClass] : Object.keys(META_CLASSES).filter(key => classPicks[key]);
-  const archive = archiveSeason();
+  const pairAction = pair.short && pair.long && !category && !distance ? rememberBuild('meta-pair', [pair.short,pair.long]) : '';
   const heading = archive ? t(`Season ${archive} Meta`, `Season ${archive} Meta`, `Meta de la temporada ${archive}`, `Мета сезона ${archive}`) : 'eUpdate-Meta';
   return `<header class="v2-meta-heading v2-meta-trophy"><div><h1>${heading}</h1><p>${archive ?
-    t('Archivierte Loadouts nach Spielmodus und Waffenklasse.', 'Archived loadouts by mode and weapon class.', 'Configuraciones archivadas por modo y clase.', 'Архив сборок по режиму и классу оружия.') :
-    t('Empfohlene Loadouts nach Spielmodus und Waffenklasse.', 'Recommended loadouts by mode and weapon class.',
-      'Configuraciones recomendadas por modo y clase de arma.', 'Рекомендуемые сборки по режиму и классу оружия.')}</p></div>${navigationArt('meta')}</header>
+    t('Archivierte Loadouts nach Spielmodus, Waffenklasse und Distanz.', 'Archived loadouts by game mode, weapon class and range.') :
+    t('Das Ranking aktualisiert sich mit der Recherche. Wähle Modus, Klasse und Distanz.', 'Rankings update with research. Choose a mode, class and range.')}</p></div>${navigationArt('meta')}</header>
     ${metaFilters(data)}
     <section class="v2-meta-results" aria-busy="${pending}">
       ${isUpcoming(data) ? `<section class="v2-panel tone-gold"><h2>${rankedLabel()}</h2>
         <p>${t('Zum Start der Rangliste erscheinen hier Empfehlungen für diesen Modus.', 'Ranked recommendations will appear when the mode launches.')}</p></section>` :
-        classes.length ? `<div class="v2-meta-pair v2-class-grid">${classes.map(key => topMeta(classPicks[key], '', pending, key)).join('')}</div>` :
-        textPanel(t('Waffenklassen', 'Weapon classes'), pending ? t('Loadouts werden geladen …', 'Loading loadouts …') :
-          t('Für diese Auswahl sind noch keine Loadouts verfügbar.', 'No loadouts are available for this selection yet.'))}
-      ${!currentClass && !isUpcoming(data) && (list.length || requestedDistance) ? `<details class="v2-panel v2-distance-list" id="metaRangeList"${requestedDistance ? ' open' : ''}>
-        <summary>${t('Nach Gefechtsdistanz', 'By engagement range', 'Por distancia', 'По дистанции боя')}</summary>
-        <div class="v2-meta-pair">${ranges.map(range => topMeta(pair[range], range, pending)).join('')}</div>
-        ${pairAction ? rowActions(`<button class="v2-action solid gold" type="button" data-intel-download="${pairAction}">${t('Beide Loadouts als PNG', 'Download both loadouts as PNG')}</button>`) : ''}</details>` : ''}
+        items.length ? `<div class="v2-meta-pair v2-class-grid">${items.map((item, index) => topMeta(item, items.length > 1 ? index + 1 : 0)).join('')}</div>` :
+        textPanel(t('Meta-Loadouts', 'Meta loadouts'), pending ? t('Loadouts werden geladen …', 'Loading loadouts …') :
+          t('Für diese Auswahl gibt es noch kein belegtes Loadout.', 'No verified loadout is available for this selection yet.'))}
+      ${pending || isUpcoming(data) ? '' : catalogueAlternatives(items, category)}
+      ${pairAction ? rowActions(`<button class="v2-action solid gold" type="button" data-intel-download="${pairAction}">${t('Close und Long Range als PNG', 'Close and long range as PNG')}</button>`) : ''}
     </section>
     ${archive ? '' : rowActions(localLink('checker', 'Waffencheck/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
 }
@@ -716,10 +736,8 @@ function adornLegacy(view) {
 function updateHeaderBack(view) {
   const target = document.querySelector('.v2-header-back');
   if (!target) return;
-  const distance = metaDistance();
   target.innerHTML = view === 'streamer' ? back('streamers','Streamer/') :
-    view === 'meta' && currentParam('weapon') ? back('meta', q('Meta/', { ...metaBrowse(),
-      ...(!selectedClass() && currentParam('distance') && { distance }) })) :
+    view === 'meta' && currentParam('weapon') ? back('meta', q('Meta/', metaBrowse())) :
     view === 'meta' || view === 'updates' ? back() : '';
 }
 
@@ -779,9 +797,9 @@ export async function activateExperience(view, options = {}) {
     }
     if (view === 'meta') {
       const focused = document.activeElement?.dataset;
-      const openRanges = options.keep && target.querySelector('#metaRangeList')?.open;
+      const openAlternatives = options.keep && target.querySelector('.v2-meta-alternatives')?.open;
       target.innerHTML = onMeta(data, pending);
-      if (openRanges && target.querySelector('#metaRangeList')) target.querySelector('#metaRangeList').open = true;
+      if (openAlternatives && target.querySelector('.v2-meta-alternatives')) target.querySelector('.v2-meta-alternatives').open = true;
       if (focused?.preferredMode) target.querySelector('[data-preferred-mode][aria-pressed="true"]')?.focus({ preventScroll: true });
       if (focused?.metaFilter) target.querySelector(`[data-meta-filter="${focused.metaFilter}"]`)?.focus({ preventScroll: true });
     }
@@ -919,7 +937,7 @@ function click(event) {
   const control = event.target.closest('button,a');
   if (!control) return;
   const { preferredMode: selected, metaLanguage: language, comebackPreset, intelWeapon, intelPost,
-    intelShare, intelImport, intelDownload, v2Utility } = control.dataset;
+    intelShare, intelImport, intelDownload, intelCatalog, v2Utility } = control.dataset;
   if (selected && Object.hasOwn(MODE_LABELS, selected)) {
     if (currentView() === 'checker') {
       mode = selected;
@@ -951,6 +969,11 @@ function click(event) {
     event.preventDefault();
     if (intelWeapon) navigate('meta', { params: new URL(control.href).searchParams });
     if (intelPost) navigate('detail', { params: { id: intelPost, kind: 'creators' } });
+  }
+  if (intelCatalog && BY[intelCatalog]) {
+    const weapon = BY[intelCatalog];
+    const role = ['pistol','launcher','melee','special'].includes(weapon.cls) ? 'secondary' : 'primary';
+    useLoadoutForCheck({ [role]: weapon.id, mode: playMode(mode), attachments: { [weapon.id]: [] } });
   }
   if (intelImport || intelDownload) {
     const item = snapshotActions.get(intelImport || intelDownload);
@@ -1076,6 +1099,9 @@ export function mountExperience() {
   setTimeout(refreshStatus, 8000);
   setInterval(refreshStatus, 180_000);
   document.addEventListener('visibilitychange', refreshStatus);
+  window.addEventListener('storage', event => {
+    if (event.key === 'eupdate_meta_updated') refreshStatus();
+  });
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     installPrompt = event;

@@ -1,5 +1,6 @@
 import { profileImageData } from './profil-bilder.js';
-import { distanceName } from './waffenprofil.js';
+import { WEAPON_DISTANCES, distanceName } from './waffenprofil.js';
+import { renderMetaCard } from './meta-card.js?v=2.7.0';
 
 const MODES = { wz: 'Warzone', resurgence: 'Resurgence', mp: 'Multiplayer', dmz: 'DMZ', ranked: 'Ranked' };
 const CLASSES = { ar: 'Sturmgewehre', smg: 'SMG', dmr: 'DMR', sniper: 'Sniper', shotgun: 'Schrotflinten',
@@ -10,7 +11,7 @@ const TYPES = { status: 'Serverstatus', issue: 'Bekannter Fehler', patch: 'Patch
 const PLATFORMS = { all: 'Alle', pc: 'PC', ps: 'PlayStation', xbox: 'Xbox', switch2: 'Switch 2' };
 const STATES = { success: 'Gespeichert', partial: 'Teilweise gespeichert', failed: 'Fehlgeschlagen', running: 'Läuft',
   queued: 'Vorgemerkt', meta_partial: 'Eine Distanz belegt', guides_only: 'Waffencheck aktualisiert', no_meta: 'Noch keine bestätigte Meta',
-  upcoming: 'Start mit Season 2',
+  upcoming: 'Start mit Season 2', weapon_scan: 'Einzelprüfung gespeichert', waiting: 'Keine weiteren Prüfungen offen',
   no_evidence: 'Kein belegtes Setup gefunden',
   in_progress: 'Eine Recherche läuft bereits', budget_reached: 'Das verbleibende Monatsbudget reicht für diesen Lauf nicht aus',
   disabled: 'KI deaktiviert', missing_secret: 'OpenAI-Secret fehlt', cooldown: 'Rechercheintervall noch aktiv',
@@ -58,11 +59,18 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
   let editingWeapon = '';
   let weaponSearch = '';
   let weaponClass = '';
+  let boardMode = 'wz';
+  let boardClass = '';
+  let boardDistance = '';
+  let boardState = 'current';
   const normal = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const categoryOf = weapon => weapon.cls === 'marksman' ? 'dmr' : weapon.cls;
   const modeForWeapon = () => weaponMode === 'resurgence' ? 'wz' : weaponMode;
   const available = weapon => weapon.active !== false && (!weapon.modes?.length || weapon.modes.includes(modeForWeapon()));
   const weaponControl = weapon => records.weaponControls?.find(item => item.mode === weaponMode && item.weapon === weapon.id);
+  const notifyMeta = () => {
+    try { localStorage.setItem('eupdate_meta_updated', String(Date.now())); } catch {}
+  };
 
   function status(area, text, error = false) {
     const { message } = area;
@@ -80,7 +88,8 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
     const notice = panel.querySelector('#updateResearchFeedback');
     const outcomes = panel.querySelector('#updateResearchResults');
     button.disabled = pending || !records.config.enabled || !records.secretConfigured;
-    button.textContent = pending ? 'Recherche läuft …' : 'Jetzt alle Spielmodi recherchieren';
+    button.textContent = pending ? 'Recherche läuft …' : records.weaponScan?.some(item => item.state === 'pending') ?
+      'Offene Waffen weiter recherchieren' : 'Jetzt alle Spielmodi recherchieren';
     notice.textContent = text;
     notice.classList.toggle('error', error);
     outcomes.hidden = !results.length;
@@ -95,10 +104,11 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
     outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
       <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
         (item.ranges?.length ? ' · ' + h(item.ranges.map(range => distanceName(range, 'de')).join(', ')) :
-          Array.isArray(item.ranges) ? ' · Für die Meta fehlt ein aktuelles Setup mit belegter Distanz' : '') +
+          Array.isArray(item.ranges) && item.status !== 'weapon_scan' ? ' · Für die Meta fehlt ein aktuelles Setup mit belegter Distanz' : '') +
         (item.guideCount ? ' · ' + h(item.guideCount) + ' für den Waffencheck' : '') +
         (item.classes?.length ? ' · ' + h(item.classes.map(category => CLASSES[category]).filter(Boolean).join(', ')) : '') +
         coverage(item) +
+        (Number.isInteger(item.weaponTargets) ? ' · ' + item.weaponChecked + ' von ' + item.weaponTargets + ' Einzelprüfungen belegt' : '') +
         (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
   async function load() {
@@ -128,7 +138,7 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
     const coverage = (records.guideCounts || []).reduce((total, item) => total + item.total, 0);
     return `<section class="update-panel admin-research">
       <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
-      <p class="update-research-modes" id="updateResearchModes">Jeder Lauf deckt alle verfügbaren Waffenklassen je Spielmodus ab. Der Bericht zeigt, für welche Klassen ein Loadout gefunden wurde.</p>
+      <p class="update-research-modes" id="updateResearchModes">Nach der ersten Übersicht prüft der Worker jede Waffe pro Modus einzeln. Offene Waffen folgen in weiteren Runden.</p>
       ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
@@ -150,6 +160,7 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
       </details>
       <p class="notice update-research-feedback" id="updateResearchFeedback" role="status" aria-atomic="true"></p>
       <ul class="update-log" id="updateResearchResults" hidden></ul>
+      ${scanProgress()}
       <details><summary>Automatik und Quellen · ${config.domains.length} Domains</summary>
         <form data-update-form="config">
           <label class="update-check"><input name="enabled" type="checkbox"${bool(config.enabled)}>Recherche aktiv</label>
@@ -168,6 +179,92 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
           · ${Number.isFinite(item.usage_eur) ? 'geschätzt ' + euro(item.usage_eur) : 'Budgetbuchung ' + euro(item.cost_eur)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) : ''}</span></li>`).join('')}</ul>` :
           '<p>Es liegt noch kein Recherchelauf vor.</p>'}
       </details></section>`;
+  }
+
+  function scanProgress() {
+    if (!records.weaponScan?.length) return '';
+    const weapons = new Map(catalogue().weapons.map(weapon => [weapon.id,weapon.name]));
+    const progress = { found: 'Beleg gefunden', no_evidence: 'Gesucht · kein belegtes Setup',
+      pending: 'Offen', unverified: 'Prüfung nicht bestätigt' };
+    return `<details class="update-scan-progress"><summary>Einzelprüfungen nach Spielmodus</summary>
+      ${Object.entries(MODES).map(([mode, label]) => {
+        const entries = records.weaponScan.filter(item => item.mode === mode);
+        if (!entries.length) return '';
+        const checked = entries.filter(item => ['found','no_evidence'].includes(item.state)).length;
+        const pending = entries.filter(item => item.state === 'pending').length;
+        return `<details><summary>${h(label)} · ${checked} von ${entries.length} geprüft${pending ? ' · ' + pending + ' offen' : ''}</summary>
+          <ul class="update-log">${entries.map(item => `<li><b>${h(weapons.get(item.weapon) || item.weapon)}</b>
+            <span>${h(progress[item.state] || item.state)}</span></li>`).join('')}</ul></details>`;
+      }).join('')}</details>`;
+  }
+
+  function metaCardFields(item, slots) {
+    const aliases = { reargrip:'grip', ammunition:'ammo', scope:'optic', mag:'magazine', triggeraction:'trigger', apexattachment:'apex' };
+    const parts = new Map((item.build.weapons?.[0]?.parts || []).map(part => {
+      const key = normal(part.slot);
+      return [aliases[key] || key, part.name];
+    }));
+    return `<div class="admin-meta-card-fields">${Object.entries(slots).filter(([id]) => parts.has(id)).map(([id,title]) =>
+      `<label>${h(title)}<input name="part-${h(id)}" maxlength="100" value="${h(parts.get(id))}"></label>`).join('')}</div>
+      <details class="admin-meta-extra-parts"><summary>Weitere Aufsatzplätze</summary><div class="admin-meta-card-fields">
+      ${Object.entries(slots).filter(([id]) => !parts.has(id)).map(([id,title]) =>
+        `<label>${h(title)}<input name="part-${h(id)}" maxlength="100"></label>`).join('')}</div></details>`;
+  }
+
+  function adminMetaCard(item, place, catalog) {
+    const control = records.entryControls?.find(row => row.mode === boardMode && row.item === item.item);
+    const weapon = catalog.weapons.find(weapon => weapon.id === item.build.weaponId ||
+      [weapon.name,weapon.en,weapon.de].some(name => normal(name) === normal(item.name)));
+    const art = weapon && catalog.image(weapon)?.src;
+    const card = renderMetaCard({ name: item.name, label: CLASSES[item.category] || 'Loadout',
+      summary: item.summary?.de || item.summary?.en,
+      placement: place ? 'Platz ' + place : '', facts: [MODES[boardMode], distanceName(item.distance,'de'),
+        item.editorial ? 'Redaktionell' : 'eUpdate AI', boardState === 'archived' && item.season ? 'Season ' + item.season : ''],
+      date: item.checkedAt, dateLabel: when(item.checkedAt),
+      art: art ? `<div class="v2-feature-weapon"><img src="${h(art)}" alt="" loading="lazy"></div>` : '' }, h);
+    const formData = `data-update-form="meta-card" data-mode="${h(boardMode)}" data-item="${h(item.item)}"
+      data-snapshot="${h(item.snapshotId)}" data-revision="${h(control?.revision)}"`;
+    if (!Array.isArray(records.entryControls)) return `<article class="admin-meta-card">${card}</article>`;
+    return `<article class="admin-meta-card">${card}
+      <form class="admin-meta-card-actions" ${formData}>
+        ${boardState === 'current' ? `
+          <button type="submit" value="hide">Ausblenden</button><button type="submit" value="archive">Ins Archiv</button>
+          ${control?.state === 'edited' ? '<button type="submit" value="auto">Automatik übernehmen</button>' : ''}` :
+          '<button type="submit" value="restore">Wieder für Meta zulassen</button>'}
+      </form>
+      ${boardState === 'current' ? `<details class="admin-meta-edit"><summary>Bearbeiten</summary>
+        <form ${formData}><label>Beschreibung auf Deutsch<textarea name="de" maxlength="280" rows="2">${h(item.summary?.de)}</textarea></label>
+          <label>Beschreibung auf Englisch<textarea name="en" maxlength="280" rows="2">${h(item.summary?.en)}</textarea></label>
+          ${metaCardFields(item, catalog.slots)}
+          <button class="primary" type="submit" value="edit">Änderung speichern</button>
+        </form></details>` : ''}</article>`;
+  }
+
+  function metaBoardMarkup() {
+    const publication = records.publication?.[boardMode];
+    const extant = records.entryControls?.filter(item => item.mode === boardMode && item.state === boardState) || [];
+    const published = publication?.overall || Object.values(publication?.classes || {});
+    let items = extant;
+    if (boardState === 'current') {
+      items = boardDistance ? publication?.distances?.[boardDistance] || [] :
+        boardClass ? publication?.classLists?.[boardClass] || published : published;
+    }
+    items = items.filter(item => (!boardClass || item.category === boardClass) &&
+      (boardState === 'current' || !boardDistance || item.distance === boardDistance));
+    const catalog = catalogue();
+    return `<section class="update-panel admin-meta-board" id="adminMetaBoard">
+      <div class="admin-meta-heading"><h2>eUpdate-Meta</h2><a href="./Meta/?mode=${h(boardMode)}" target="_blank" rel="noopener noreferrer">Öffentliche Meta öffnen ↗</a></div>
+      <div class="admin-meta-controls">
+        <label>Spielmodus<select data-meta-board="mode">${options(MODES,boardMode,h)}</select></label>
+        <label>Waffenklasse<select data-meta-board="class">${options({ '':'Alle Waffenklassen',...CLASSES },boardClass,h)}</select></label>
+        <label>Gefechtsdistanz<select data-meta-board="distance">${options({ '':'Alle Distanzen',...WEAPON_DISTANCES },boardDistance,h)}</select></label>
+        <label>Ansicht<select data-meta-board="state">${options({ current:'Aktuelles Ranking',hidden:'Ausgeblendet',archived:'Archiv' },boardState,h)}</select></label>
+      </div>
+      ${publication?.upcoming ? '<p>Ranked startet mit Season 2.</p>' : ''}
+      ${items.length ? `<div class="admin-meta-deck">${items.map((item,index) =>
+        adminMetaCard(item, boardState === 'current' && items.length > 1 ? index + 1 : 0, catalog)).join('')}</div>` :
+        !publication?.upcoming ? '<p>Für diese Auswahl gibt es keine Loadouts.</p>' : ''}
+    </section>`;
   }
 
   function reviewMarkup() {
@@ -392,7 +489,12 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
   function render(target) {
     const { panel } = areas[target];
     if (target === 'update') {
-      panel.innerHTML = configMarkup() + reviewMarkup() + metaWeaponsMarkup();
+      const open = new Set([...panel.querySelectorAll('[data-meta-tools][open]')].map(item => item.dataset.metaTools));
+      panel.innerHTML = metaBoardMarkup() + configMarkup() +
+        `<details class="update-panel admin-meta-tools" data-meta-tools="review"${open.has('review') ? ' open' : ''}>
+          <summary>Rechercheergebnisse und frühere Freigaben</summary>${reviewMarkup()}</details>
+          <details class="update-panel admin-meta-tools" data-meta-tools="catalog"${open.has('catalog') ? ' open' : ''}>
+          <summary>Loadouts aus dem Waffenkatalog anlegen</summary>${metaWeaponsMarkup()}</details>`;
       showResearchFeedback();
     } else if (target === 'intel') {
       panel.innerHTML = `<section class="update-panel"><h2>Serverstatus, Comeback und Trends</h2>
@@ -411,6 +513,16 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
 
   areas.update.panel.addEventListener('change', event => {
     const select = event.target;
+    const boardField = select.dataset.metaBoard;
+    if (boardField) {
+      if (boardField === 'mode') boardMode = select.value;
+      if (boardField === 'class') boardClass = select.value;
+      if (boardField === 'distance') boardDistance = select.value;
+      if (boardField === 'state') boardState = select.value;
+      areas.update.panel.querySelector('#adminMetaBoard').outerHTML = metaBoardMarkup();
+      areas.update.panel.querySelector(`[data-meta-board="${boardField}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (select.matches('[data-meta-weapon-mode], [data-meta-weapon-class]')) {
       if (select.hasAttribute('data-meta-weapon-mode')) weaponMode = select.value;
       else weaponClass = select.value;
@@ -472,6 +584,25 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
           domains: data.domains.split(/[\s,]+/).filter(Boolean),
         });
       }
+      if (kind === 'meta-card') {
+        const { mode, item, snapshot, revision } = form.dataset;
+        const inputs = [...form.querySelectorAll('input[name^="part-"]')];
+        const attachmentsChanged = inputs.some(field => field.value !== field.defaultValue);
+        const result = await request('/api/admin/update/meta-entries/' + mode, 'PUT', {
+          action: submit.value, item, snapshotId: snapshot, revision,
+          summary: { de: data.de, en: data.en },
+          ...(attachmentsChanged && { parts: inputs.filter(field => field.value.trim())
+            .map(field => ({ slot: field.name.slice(5), name: field.value.trim() })) }),
+        });
+        notifyMeta();
+        if (view === target) {
+          await load();
+          const message = { edited:'Änderung in der Meta gespeichert.', hidden:'Loadout ausgeblendet.',
+            archived:'Im Archiv von Season ' + result.season + ' gespeichert.', visible:'Die Automatik kann das Loadout wieder berücksichtigen.' }[result.state];
+          status(area, message);
+        }
+        return;
+      }
       if (kind === 'meta-weapon') {
         const mode = weaponMode;
         const id = form.dataset.weapon;
@@ -488,6 +619,7 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
           action, revision: form.dataset.revision, destination: data.destination, parts,
           summary: { de: data.de, en: data.en },
         });
+        notifyMeta();
         if (view === target) {
           await load();
           const message = { publish: 'Redaktionelles Loadout veröffentlicht.', hide: 'Waffe aus der öffentlichen Meta entfernt.',
@@ -503,10 +635,12 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
         return;
       }
       if (kind === 'refresh') {
-        showResearchFeedback({ text: 'Die verfügbaren Spielmodi werden geprüft. Bei wenig verbleibendem Budget läuft die Recherche in Etappen.', pending: true });
+        showResearchFeedback({ text: 'Die nächste Rechercherunde läuft.', pending: true });
         const result = await request('/api/admin/update/refresh', 'POST', {});
+        if (result.results?.some(item => ['success','meta_partial','weapon_scan'].includes(item.status))) notifyMeta();
         if (view === target) await load();
-        const text = result.status === 'success' ? 'Alle Waffenklassen wurden geprüft. Die Übersicht zeigt die belegten Loadouts und Distanzen.' :
+        const text = result.status === 'weapon_scan' ? 'Einzelprüfungen gespeichert. Neue belegte Loadouts sind im Ranking berücksichtigt.' :
+          result.status === 'success' ? 'Die aktuelle Meta ist aktualisiert. Die Einzelprüfungen folgen in weiteren Runden.' :
           result.status === 'partial' ? 'Meta-Ergebnisse gespeichert. Die Übersicht zeigt die recherchierten Distanzen und Waffenklassen.' :
           result.status === 'no_meta' ? 'Dieser Lauf hat keine aktuelle Meta-Empfehlung ergeben. Vorhandene gültige Empfehlungen bleiben sichtbar.' :
             (STATES[result.status] || 'Recherche beendet') + (result.error ? '. ' + (MESSAGES[result.error] || result.error) : '');
@@ -519,6 +653,7 @@ export function mountAdminUpdate({ request, note, esc: h, catalogue }) {
           item, state: submit.value, ...(data.destination === 'class' ? { destination: 'class' } : { distance: data.destination }),
           correction: { de: data.de, en: data.en },
         });
+        notifyMeta();
         if (view === target) {
           await load();
           const currentMode = records.publication?.[result.mode];
