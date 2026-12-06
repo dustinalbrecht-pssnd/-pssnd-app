@@ -18,6 +18,10 @@ import { metaBuildForCheck, metaCatalogWeapon } from './meta-build.js';
 
 import { arrow, ico, modeChooser, modeTitle, navigationArt, operator, pageHero, sprite } from './bubble-elements.js';
 const ACTIVISION_STATUS = 'https://support.activision.com/onlineservices';
+const ACTIVISION_ISSUES = {
+  wz: 'https://support.activision.com/warzone-2/articles/known-issues-in-warzone-2',
+  mw4: 'https://support.activision.com/modern-warfare-4/articles/known-issues-in-modern-warfare-4',
+};
 const VIEWS = new Set(['home', 'meta', 'updates', 'comeback', 'streamers', 'streamer']);
 const SOURCE_KINDS = {
   official: ['Offiziell', 'Official'], measurements: ['Messdatenquelle', 'Measurement source'],
@@ -72,7 +76,7 @@ function sourceLink(raw, caption, classes = 'v2-source') {
   const url = safeHttps(raw);
   if (!url) return '';
   const domain = new URL(url).hostname.replace(/^www\./, '');
-  return `<a class="${classes}" href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(caption || domain)} <span aria-hidden="true">↗</span></a>`;
+  return `<a class="${classes}" href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(caption || domain)} <span class="v2-source-arrow">${ico('arrow')}</span></a>`;
 }
 
 function sourceTags(sources) {
@@ -120,25 +124,34 @@ const metaDistance = () => {
   return currentParam('distance') === 'long' ? 'long' : 'short';
 };
 const metaRanges = {
-  short: ['Close Range Meta', t('Kurze Entfernung', 'Close range', 'Distancia corta', 'Ближняя дистанция')],
-  long: ['Long Range Meta', t('Lange Entfernung', 'Long range', 'Distancia larga', 'Дальняя дистанция')],
+  short: ['Close Range Meta', t('Kurze Gefechte', 'Close-range fights', 'Distancia corta', 'Ближняя дистанция')],
+  long: ['Long Range Meta', t('Weite Gefechte', 'Long-range fights', 'Distancia larga', 'Дальняя дистанция')],
 };
 const distanceLabel = item => Object.hasOwn(WEAPON_DISTANCES, item?.distance) ? distanceName(item.distance, appLanguage) : '';
+const confirmedFor = (data, distance) => data?.snapshot?.stale ? [] : recommendations(data)
+  .filter(item => item.rangeConfirmed && !item.stale && item.distance === distance);
+const sourcedLabel = () => t('Setups aus Quellen', 'Sourced builds', 'Configuraciones con fuentes', 'Сборки с источниками');
+const metaOrigin = item => {
+  if (item.origin !== 'editorial') return 'eUpdate AI';
+  return item.rangeConfirmed ? t('Quellenvergleich', 'Source comparison', 'Comparación de fuentes', 'Сравнение источников') :
+    t('Veröffentlichtes Setup', 'Published build', 'Configuración publicada', 'Опубликованная сборка');
+};
 function supportStatus(info) {
   return `<span class="v2-status status-${html(info?.severity || 'unknown')}"><i></i>${statusText(info)}</span>`;
 }
 
 function onHome(data, pending) {
-  const list = recommendations(data);
-  const current = list.find(item => Object.hasOwn(metaRanges, item.distance)) || list[0];
   const snapshot = data?.snapshot;
-  const recommendation = current && !snapshot.stale ? current : null;
-  const stockArt = !current && actualWeapon('mw4-cronen-osprey');
+  const short = confirmedFor(data, 'short')[0];
+  const long = confirmedFor(data, 'long')[0];
+  const recommendation = long || short;
+  const hasSetups = recommendations(data).length > 0;
+  const teaser = data?.current?.find(item => item.kind === 'patch' || item.kind === 'comeback');
   const title = recommendation ? metaTitle(recommendation.build) : snapshot?.stale ? t('Letzter Meta-Stand', 'Last saved meta') :
-    t('Meta im Blick', 'See the meta');
-  const distance = distanceLabel(recommendation);
+    hasSetups ? sourcedLabel() : t('Meta im Blick', 'See the meta');
   const message = recommendation ? B(recommendation.summary) : pending ? t('Stand wird geladen …', 'Loading latest analysis …') :
-    t('Für diesen Modus liegt noch keine aktuelle Analyse vor.', 'There is no current analysis for this mode yet.');
+    hasSetups ? t('Hier findest du veröffentlichte Setups und ihre Quellen.', 'Explore published builds and their sources.') :
+      t('Für diesen Modus liegt noch keine aktuelle Analyse vor.', 'There is no current analysis for this mode yet.');
   return `<header class="v2-hero">
     <div class="v2-hero-copy"><h1>${t('DEIN', 'YOUR')}<br>${t('COD-UPDATE.', 'COD UPDATE.')}</h1>
       <span class="v2-brush" aria-hidden="true"></span>
@@ -150,19 +163,23 @@ function onHome(data, pending) {
   </header>
   <div class="v2-home-modes"><h2>${t('Spielmodus', 'Game mode', 'Modo de juego', 'Режим игры')}</h2>${modeChooser(mode)}</div>
   ${data?.status?.severity === 'critical' ? `<a class="v2-alert" data-view="updates" href="Aktuell/">${ico('bell')}${html(B(data.status.title))} ${ico('arrow')}</a>` : ''}
-  <a class="v2-tile v2-meta-tile v2-weapon-split v2-home-meta tone-gold${current && !metaCatalogWeapon(current.build) ? ' v2-sourced-text' : ''}" data-view="meta" href="${html(q('Meta/', { mode, distance: recommendation?.distance === 'long' ? 'long' : 'short' }))}">
+  <a class="v2-tile v2-meta-tile v2-weapon-split v2-home-meta tone-gold${recommendation && metaCatalogWeapon(recommendation.build) ? '' : ' v2-sourced-text'}" data-view="meta" href="${html(q('Meta/', { mode, distance: long ? 'long' : 'short' }))}">
     <span class="v2-meta-spatter" aria-hidden="true">${ico('crown')}</span>
     <div class="meta-tile-copy">
       <span class="v2-tile-label">${ico('crown')}${t('AKTUELLE META', 'CURRENT META')}</span>
       <h2>${html(title)}</h2>
-      <span class="v2-rank-brush">${recommendation ? '#'+recommendation.publishedRank+' META' : 'eUPDATE AI'}</span>
+      ${recommendation ? `<span class="v2-rank-brush">${html(metaRanges[recommendation.distance][1])}</span>` : ''}
     </div>
-    ${current ? metaArt(current.build, 'v2-feature-weapon', true) : stockArt ?
-      `<div class="v2-feature-weapon" aria-hidden="true">${art(stockArt, '', { priority: true })}<small>${t('Katalogmotiv', 'Catalogue image')}</small></div>` : ''}
+    ${recommendation ? metaArt(recommendation.build, 'v2-feature-weapon', true) : ''}
     <div class="v2-home-meta-summary"><p>${html(message)}</p>
-      <div class="v2-tile-facts"><span>${modeTitle(mode)}</span>${distance ? `<span>${html(distance)}</span>` : ''}${snapshot?.researchedAt ? `<time datetime="${html(snapshot.researchedAt)}">${html(jobTime(snapshot.researchedAt))}</time>` : ''}</div></div>
+      <div class="v2-tile-facts"><span>${modeTitle(mode)}</span>${recommendation ? `<span>${metaOrigin(recommendation)}</span>
+        <time datetime="${html(recommendation.checkedAt || snapshot.researchedAt)}">${html(jobTime(recommendation.checkedAt || snapshot.researchedAt))}</time>` : ''}</div></div>
     ${arrow()}
   </a>
+  ${short || long ? `<nav class="v2-home-ranges" aria-label="${t('Meta nach Distanz', 'Meta by range', 'Meta por distancia', 'Мета по дистанции')}">
+    ${[['short', short], ['long', long]].map(([range, item]) => `<a class="v2-tile tone-${range === 'short' ? 'violet' : 'gold'}" data-view="meta"
+      href="${html(q('Meta/', { mode, distance: range }))}"><div><small>${metaRanges[range][1]}</small><b>${item ? html(metaTitle(item.build)) : t('In Recherche', 'Research pending', 'En revisión', 'Проверяется')}</b></div>${ico('arrow')}</a>`).join('')}
+  </nav>` : ''}
   <div class="v2-duo">
     <a class="v2-tile v2-square tone-violet" data-view="streamers" href="Streamer/">
       <div class="v2-home-object">${sprite('headset')}<span class="v2-stream-icon" aria-hidden="true">${ico('screen')}</span></div>
@@ -177,7 +194,7 @@ function onHome(data, pending) {
   </div>
   <a class="v2-tile v2-info-tile tone-blue" data-view="updates" href="Aktuell/">
     ${sprite('megaphone')}
-    <div><h2>${t('AKTUELLE INFOS', 'LATEST UPDATES')}</h2><p>${t('Serverstatus, bekannte Fehler & wichtige Änderungen.', 'Server status, known issues and important changes.')}</p></div>
+    <div><h2>${t('AKTUELLE INFOS', 'LATEST UPDATES')}</h2><p>${teaser ? html(B(teaser.title)) : t('Serverstatus, bekannte Fehler & wichtige Änderungen.', 'Server status, known issues and important changes.')}</p></div>
     ${supportStatus(data?.status)}
     ${arrow()}
   </a>
@@ -200,23 +217,24 @@ function cardBuild(item) {
   const id = item.build.weaponId;
   const distance = distanceLabel(item);
   return `<a class="v2-tile v2-meta-list-item tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item))}" data-intel-weapon="${html(id)}">
-    <span class="v2-meta-rank" aria-label="${t('Platz','Rank','Puesto','Место')} ${item.publishedRank}">${ico('crown')}<b>${item.publishedRank}</b></span>
-    <div class="v2-meta-list-copy"><h2>${html(metaTitle(item.build))}</h2>${distance ? `<p>${html(distance)}</p>` : ''}</div>
+    <span class="v2-meta-rank" aria-hidden="true">${ico(item.rangeConfirmed ? 'crown' : 'check')}</span>
+    <div class="v2-meta-list-copy"><h2>${html(metaTitle(item.build))}</h2>
+      <p>${[distance, item.stale ? t('Älterer Stand', 'Older analysis') : ''].filter(Boolean).map(html).join(' · ') || t('Veröffentlichtes Setup', 'Published build')}</p></div>
     ${metaArt(item.build, 'v2-weapon-thumb')}${arrow()}</a>`;
 }
 
-function topMeta(item, snapshot, pending, disabled) {
+function topMeta(item, pending) {
   if (!item) return `<section class="v2-panel tone-gold v2-meta-empty" role="status">
     <h2>${pending ? t('Meta wird geladen', 'Loading meta', 'Cargando meta', 'Загрузка меты') : metaRanges[metaDistance()][0]}</h2>
     <p>${pending ? t('Gespeicherte Empfehlung wird abgerufen.', 'Retrieving the saved recommendation.') :
-    disabled ? t('Die automatische Meta-Recherche ist im Adminbereich deaktiviert.', 'Automatic meta research is disabled in the admin area.') :
-    t('Für diese Kombination ist noch kein belegtes Setup gespeichert.', 'No sourced build is saved for this combination.',
-      'Aún no hay una configuración con fuentes para esta combinación.', 'Для этого сочетания пока нет подтверждённой сборки.')}</p></section>`;
+    t('Für diese Distanz und diesen Modus fehlt noch ein aktueller Quellenvergleich.', 'A current source comparison for this range and mode is still pending.',
+      'Aún falta una comparación actual para esta distancia y modo.', 'Для этой дистанции и режима пока нет свежего сравнения.')}</p></section>`;
   return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}" href="${html(metaLink(item))}" data-intel-weapon="${html(item.build.weaponId)}">
     <div class="meta-tile-copy">
-      <span class="v2-tile-label">${ico('crown')}${snapshot?.stale ? t('Letzter Meta-Stand','Last saved meta') : 'TOP META'}</span>
+      <span class="v2-tile-label">${ico('crown')}${metaRanges[item.distance][0]}</span>
       <h2>${html(metaTitle(item.build))}</h2>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}
-      <div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span><span>${metaRanges[metaDistance()][0]}</span></div>
+      <div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span><span>${metaOrigin(item)}</span>
+        ${item.checkedAt ? `<time datetime="${html(item.checkedAt)}">${html(jobTime(item.checkedAt))}</time>` : ''}</div>
     </div>
     ${metaArt(item.build, 'v2-feature-weapon', true)}${arrow()}</a>`;
 }
@@ -244,7 +262,7 @@ function downloadSourcedSetup(item) {
     name, ...parts.map(part => [setupSlot(part.slot), part.name].filter(Boolean).join(' · ')),
   ].join('\n'));
   const equipment = loadoutEquipment(build).map(entry => entry.label + ' · ' + entry.name);
-  const text = ['eUpdate AI · ' + modeTitle(mode), ...sections,
+  const text = [metaOrigin(item) + ' · ' + modeTitle(mode), ...sections,
     ...(equipment.length ? [equipment.join('\n')] : []),
     (sources || []).map(source => safeHttps(source.url)).filter(Boolean).join('\n')].join('\n\n');
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
@@ -259,12 +277,12 @@ function metaDetail(item, snapshot) {
   const equipment = loadoutEquipment(item.build);
   const distance = distanceLabel(item);
   return `<div class="v2-tile v2-detail-hero v2-weapon-split tone-gold${metaCatalogWeapon(item.build) ? '' : ' v2-sourced-text'}">
-    <div class="meta-tile-copy"><span class="v2-tile-label">eUpdate AI · ${MODE_LABELS[mode]}${distance ? ' · ' + html(distance) : ''}</span>
+    <div class="meta-tile-copy"><span class="v2-tile-label">${metaOrigin(item)} · ${MODE_LABELS[mode]}${distance ? ' · ' + html(distance) : ''}</span>
     <h1>${html(metaTitle(item.build))}</h1>${B(item.summary) ? `<p>${html(B(item.summary))}</p>` : ''}</div>
     ${metaArt(item.build, 'v2-detail-weapon')}
   </div>
-  ${snapshot.stale ? textPanel(t('Ältere Analyse', 'Older analysis'), t('Seit der Analyse kann sich das Spiel geändert haben.', 'The game may have changed since this analysis.')) : ''}
-  <p class="v2-evidence-line">${t('Recherchiert', 'Researched')} ${html(jobTime(snapshot.researchedAt))} · ${sourceLink(snapshot.versionSource?.url, snapshot.version)}</p>
+  ${item.stale || snapshot.stale ? textPanel(t('Ältere Analyse', 'Older analysis'), t('Seit der Analyse kann sich das Spiel geändert haben.', 'The game may have changed since this analysis.')) : ''}
+  <p class="v2-evidence-line">${t('Stand', 'As of')} ${html(jobTime(item.checkedAt || snapshot.researchedAt))} · ${sourceLink((item.versionSource || snapshot.versionSource)?.url, item.version || snapshot.version)}</p>
   ${rowActions(
     metaBuildForCheck(item) ? `<button class="v2-action solid" type="button" data-intel-import="${action}">${t('Im Waffencheck öffnen', 'Open in weapon check')}</button>` : '',
     `<button class="v2-action" type="button" data-intel-download="${action}">${item.build.weapons ?
@@ -276,13 +294,16 @@ function metaDetail(item, snapshot) {
   ${equipment.length ? `<section class="v2-panel"><h3>${label('Ausrüstung und Extras')}</h3><ul class="v2-parts">
     ${equipment.map(item => `<li><small>${html(item.label)}</small><b>${html(item.name)}</b></li>`).join('')}</ul></section>` : ''}
   <div class="v2-summary-grid">
-    ${breakdown(t('Stärken · KI-Einschätzung', 'Strengths · AI assessment'), item.strengths)}
-    ${breakdown(t('Schwächen · KI-Einschätzung', 'Trade-offs · AI assessment'), item.weaknesses)}
+    ${breakdown(t('Stärken', 'Strengths'), item.strengths)}
+    ${breakdown(t('Was du abwägst', 'Trade-offs'), item.weaknesses)}
   </div>
   ${item.alternatives.length ? `<section class="v2-panel"><h3>${t('Alternative Aufsätze', 'Alternative attachments')}</h3>
     <ul class="v2-points">${item.alternatives.map(option => `<li><b>${html(option.part.name)}</b> · ${html(L(option.reason))}
       ${sourceLink(option.source.url, option.source.title)}</li>`).join('')}</ul></section>` : ''}
-  <section class="v2-panel"><h3>${t('Quellen der Analyse', 'Sources for this analysis')}</h3>${sourceTags(item.sources)}</section>`;
+  <section class="v2-panel"><h3>${t('Quellen der Analyse', 'Sources for this analysis')}</h3>
+    ${item.rangeConfirmed ? `<p>${t('Zwei unabhängige Quellen stützen die Empfehlung für diese Distanz. Die Aufsätze stammen aus der ersten Quelle.',
+      'Two independent sources support the distance recommendation. The attachments come from the first source.')}</p>` : ''}
+    ${sourceTags(item.sources)}</section>`;
 }
 
 
@@ -301,8 +322,8 @@ function metaFilters() {
 function onMeta(data, pending) {
   const snapshot = data?.snapshot;
   const list = recommendations(data);
-  const visible = list.filter(item => item.distance === metaDistance());
-  const other = list.filter(item => !Object.hasOwn(metaRanges, item.distance));
+  const visible = confirmedFor(data, metaDistance());
+  const other = list.filter(item => snapshot?.stale || item.stale || !item.rangeConfirmed || !Object.hasOwn(metaRanges, item.distance));
   const requested = currentParam('weapon');
   const variant = currentParam('variant');
   const requestedDistance = currentParam('distance');
@@ -313,11 +334,9 @@ function onMeta(data, pending) {
     'Recommendations for your mode and engagement range.', 'Recomendaciones para tu modo y distancia.', 'Рекомендации по режиму и дистанции.')}</p></header>
     ${metaFilters()}
     <section class="v2-meta-results" aria-busy="${pending}">
-      ${snapshot?.researchedAt ? `<p class="v2-evidence-line">${t('Recherchiert', 'Researched')} ${html(jobTime(snapshot.researchedAt))}
-        ${snapshot.stale ? ' · ' + t('Älterer Stand', 'Older analysis') : ''}</p>` : ''}
-      ${topMeta(visible[0], snapshot, pending, data?.research === 'disabled')}
+      ${topMeta(visible[0], pending)}
       ${visible.length > 1 ? `<div class="v2-stack v2-meta-list">${visible.slice(1).map(cardBuild).join('')}</div>` : ''}
-      ${other.length ? `<div class="v2-stack v2-meta-list"><h2>${t('Weitere Setups', 'More setups', 'Más configuraciones', 'Другие сборки')}</h2>${other.map(cardBuild).join('')}</div>` : ''}
+      ${other.length ? `<div class="v2-stack v2-meta-list"><h2>${sourcedLabel()}</h2>${other.map(cardBuild).join('')}</div>` : ''}
     </section>
     ${rowActions(localLink('checker', 'Bauen/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
 }
@@ -325,10 +344,21 @@ function onMeta(data, pending) {
 function infoItem(item) {
   const title = html(B(item.title));
   const body = html(B(item.detail) || item.summary || '');
-  return `<li><span>${html(jobDate(item.date))}</span><div><h3>${title}</h3><p>${body}</p>
-    ${sourceLink(item.source, t('Quelle ansehen', 'View source'))}</div></li>`;
+  const scheduled = item.state === 'upcoming' && item.start;
+  return `<li><span>${scheduled ? t('Ab', 'From', 'Desde', 'С') + ' ' + html(jobDate(item.start)) : html(jobDate(item.date))}</span>
+    <div><h3>${title}</h3><p>${body}</p>
+    ${scheduled ? `<p>${html(jobTime(item.start))}${item.end ? ' – ' + html(jobTime(item.end)) : ''} · ${html(new Intl.DateTimeFormat(locale,
+      {timeZone: 'Europe/Berlin', timeZoneName: 'short'}).formatToParts(item.start).find(part => part.type === 'timeZoneName')?.value || '')}</p>` : ''}
+    ${sourceLink(item.source, item.origin === 'official' ? t('Offizielle Quelle', 'Official source') : t('Quelle ansehen', 'View source'))}</div></li>`;
 }
 const listItems = items => `<ul class="v2-info-list">${(items || []).map(infoItem).join('')}</ul>`;
+function withNews(entries, news) {
+  const sources = new Set(entries.map(item => item.date + '|' + item.source));
+  return [...entries, ...news.filter(item => !sources.has(item.date + '|' + item.source))]
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+const issuesLink = () => sourceLink(ACTIVISION_ISSUES[mode === 'wz' || mode === 'resurgence' ? 'wz' : 'mw4'],
+  t('Offizielle Liste bekannter Fehler', 'Official known issues', 'Errores conocidos oficiales', 'Официальный список ошибок'));
 
 function steamPanel(steam) {
   if (!steam) return '';
@@ -385,13 +415,10 @@ function onUpdates(data) {
   const current = data?.current || [];
   const status = data?.status;
   const knownStatus = status?.kind === 'status';
-  const positionChanges = recommendations(data).filter(item => item.previousRank && item.previousRank !== item.publishedRank);
-  const changes = [...current.filter(item => item.kind === 'patch'), ...(data?.news || [])].slice(0, 6);
+  const changes = withNews(current.filter(item => ['patch', 'comeback'].includes(item.kind)), data?.news || []).slice(0, 6);
   const issues = current.filter(item => item.kind === 'issue');
   const events = current.filter(item => ['event','reward'].includes(item.kind));
   const trends = current.filter(item => item.kind === 'trend');
-  const trendDetails = positionChanges.length ? `<section><h3>${t('Änderungen in der AI-Meta', 'AI meta changes')}</h3><ul class="v2-points">
-    ${positionChanges.map(item => `<li>${html([metaTitle(item.build), distanceLabel(item)].filter(Boolean).join(' · '))} · #${item.previousRank} → #${item.publishedRank}</li>`).join('')}</ul></section>` : '';
   return `${pageHero(t('AKTUELLE INFOS', 'LATEST UPDATES', 'ÚLTIMAS NOVEDADES', 'СВЕЖИЕ НОВОСТИ'), 'gold', { character: true,
     description: t('Serverstatus, bekannte Fehler und wichtige Änderungen.', 'Server status, known issues and important changes.',
       'Estado de servidores, errores conocidos y cambios importantes.', 'Статус серверов, известные ошибки и важные изменения.') })}
@@ -401,17 +428,18 @@ function onUpdates(data) {
     ${sourceLink(status?.source || ACTIVISION_STATUS, t('Offizieller Serverstatus', 'Official server status', 'Estado oficial', 'Официальный статус'))}`, supportStatus(status))}
   ${foldFeature('issues', issuesLabel(), issues.length ? html(L(issues[0].title)) :
     t('Aktuelle Hinweise und Einschränkungen.', 'Current notices and restrictions.', 'Avisos y restricciones actuales.', 'Текущие уведомления и ограничения.'),
-    'bug', 'violet', itemsOr(issues, t('Hier sind derzeit keine bestätigten Hinweise hinterlegt.', 'No confirmed notices are currently recorded here.')))}
+    'bug', 'violet', itemsOr(issues, t('Die aktuelle Liste findest du beim offiziellen Support.', 'Find the current list at official support.')) + issuesLink())}
   ${foldFeature('changes', changesLabel(), changes.length ? html(L(changes[0].title)) :
     t('Patchnotes, Balance und News.', 'Patch notes, balance and news.', 'Notas del parche, equilibrio y noticias.', 'Патчноуты, баланс и новости.'),
     'clipboard', 'cyan', itemsOr(changes, t('Aktuelle Meldungen findest du im Newsarchiv.', 'Find recent stories in the news archive.')) +
     rowActions(localLink('events', 'News/', t('Newsarchiv', 'News archive', 'Archivo de noticias', 'Архив новостей'))))}
-  ${foldFeature('events', eventsLabel(), eventsDescription(), 'xp', 'violet', itemsOr(events, noEvents()), liveEvents(events) ? liveBadge() : '')}
+  ${foldFeature('events', eventsLabel(), events.length ? html(L(events[0].title)) : eventsDescription(), 'xp', 'violet',
+    itemsOr(events, noEvents()), liveEvents(events) ? liveBadge() : '')}
   ${foldFeature('trends', t('Community-Trends', 'Community trends', 'Tendencias de la comunidad', 'Тренды сообщества'),
     t('Belegte Entwicklungen und Spielerzahlen auf Steam.', 'Sourced developments and Steam player counts.',
       'Tendencias con fuentes y jugadores en Steam.', 'Подтверждённые тренды и число игроков в Steam.'),
-    'trends', 'gold', `${trendDetails}${trends.length ? listItems(trends) : ''}${steamPanel(data?.steam)}${
-      trendDetails || trends.length || data?.steam ? '' : `<p>${t('Hier sind noch keine aktuellen Messwerte oder belegten Trends verfügbar.',
+    'trends', 'gold', `${trends.length ? listItems(trends) : ''}${steamPanel(data?.steam)}${
+      trends.length || data?.steam ? '' : `<p>${t('Hier sind noch keine aktuellen Messwerte oder belegten Trends verfügbar.',
         'No current measurements or sourced trends are available here.')}</p>`}`)}`;
 }
 
@@ -464,12 +492,15 @@ function comebackForm() {
 }
 
 function comebackBriefing(data, pending) {
-  const rec = data?.snapshot?.stale ? null : recommendations(data)[0];
+  const rangePicks = [confirmedFor(data, 'short')[0], confirmedFor(data, 'long')[0]].filter(Boolean);
   const current = data?.current || [];
   const briefingItems = data?.briefing || [];
   const settings = current.filter(item => item.kind === 'settings').slice(0, 3);
   const events = current.filter(item => ['event','reward'].includes(item.kind));
   const issues = current.filter(item => item.kind === 'issue');
+  const news = data?.news || [];
+  const newContent = withNews(briefingItems.filter(item => item.kind === 'comeback'), news.filter(item => !item.source.includes('/patchnotes/'))).slice(0, 4);
+  const changes = withNews(briefingItems.filter(item => item.kind === 'patch'), news.filter(item => item.source.includes('/patchnotes/'))).slice(0, 4);
   const introDescription = t('Die wichtigsten neuen Inhalte seit deiner Spielpause.', 'The newest content since you last played.',
     'Los contenidos más importantes desde tu última partida.', 'Главные новинки с момента твоей последней игры.');
   const changesDescription = t('Balance-, Gameplay- und System-Updates.', 'Balance, gameplay and system updates.',
@@ -478,22 +509,24 @@ function comebackBriefing(data, pending) {
     <div class="v2-briefing-head"><h2 id="briefing-title">${t('Dein Überblick', 'Your briefing', 'Tu resumen', 'Твоя сводка')}</h2>
       <span>${t('Seit', 'Since', 'Desde', 'С')} ${html(jobDate(briefing.since))}</span></div>
     ${pending ? `<p class="v2-sr" role="status">${t('Briefing wird geladen …', 'Loading your briefing …')}</p>` : ''}
-    ${foldFeature('new-content', t('Das ist neu', 'What’s new', 'Novedades', 'Что нового'), introDescription, 'calendar', 'cyan',
-      itemsOr([...briefingItems.filter(item => item.kind === 'comeback'), ...(data?.news || [])].slice(0, 5), noChanges()))}
-    ${foldFeature('brief-changes', changesLabel(), changesDescription, 'changes', 'cyan',
-      itemsOr(briefingItems.filter(item => item.kind === 'patch'), noChanges()))}
-    ${linkedFeature('meta', q('Meta/', {mode}), t('Aktuelle Meta', 'Current meta', 'Meta actual', 'Текущая мета'), rec ?
-      html(metaTitle(rec.build)) + (distanceLabel(rec) ? ' · ' + html(distanceLabel(rec)) : '') :
-      t('Top-Waffen und belegte Setups für deinen Spielmodus.', 'Top weapons and sourced setups for your mode.',
-        'Armas destacadas y configuraciones con fuentes para tu modo.', 'Лучшее оружие и подтверждённые сборки для твоего режима.'),
+    ${foldFeature('new-content', t('Das ist neu', 'What’s new', 'Novedades', 'Что нового'), newContent.length ? html(B(newContent[0].title)) : introDescription,
+      'calendar', 'cyan', itemsOr(newContent, noChanges()))}
+    ${foldFeature('brief-changes', changesLabel(), changes.length ? html(B(changes[0].title)) : changesDescription, 'changes', 'cyan', itemsOr(changes, noChanges()))}
+    ${linkedFeature('meta', q('Meta/', {mode, distance: rangePicks.some(item => item.distance === 'long') ? 'long' : 'short'}),
+      t('Aktuelle Meta', 'Current meta', 'Meta actual', 'Текущая мета'), rangePicks.length ?
+        rangePicks.map(item => html(metaTitle(item.build)) + ' · ' + html(metaRanges[item.distance][1])).join(' / ') :
+        t('Empfehlungen und veröffentlichte Setups für deinen Modus.', 'Recommendations and published builds for your mode.',
+          'Recomendaciones y configuraciones publicadas para tu modo.', 'Рекомендации и опубликованные сборки для твоего режима.'),
       'crown', 'gold', navigationArt('waffencheck'))}
-    ${foldFeature('brief-events', eventsLabel(), eventsDescription(), 'xp', 'violet',
+    ${foldFeature('brief-events', eventsLabel(), events.length ? html(L(events[0].title)) : eventsDescription(), 'xp', 'violet',
       itemsOr(events, noEvents()), liveEvents(events) ? liveBadge() : '')}
     ${settings.length ? foldFeature('brief-settings', t('Deine Einstellungen','Your settings','Tus ajustes','Твои настройки'),
       t('Tipps für deine Plattform.', 'Tips for your platform.', 'Consejos para tu plataforma.', 'Советы для твоей платформы.'),
       'clipboard', 'cyan', listItems(settings)) : ''}
-    ${data?.status?.severity === 'critical' || issues.length ? linkedFeature('updates', 'Aktuell/', issuesLabel(),
-      data?.status?.severity === 'critical' ? html(L(data.status.title)) : html(L(issues[0].title)), 'bug', 'violet') : ''}
+    ${data?.status?.severity === 'critical' ? linkedFeature('updates', 'Aktuell/?section=status', statusLabel(), html(L(data.status.title)), 'megaphone', 'violet') : ''}
+    ${foldFeature('brief-issues', issuesLabel(), issues.length ? html(L(issues[0].title)) :
+      t('Hinweise zum Wiedereinstieg.', 'What to watch out for when returning.'), 'bug', 'violet',
+      itemsOr(issues, t('Die aktuelle Liste findest du beim offiziellen Support.', 'Find the current list at official support.')) + issuesLink())}
   </section>`;
 }
 

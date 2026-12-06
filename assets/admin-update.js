@@ -71,6 +71,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     outcomes.innerHTML = results.map(item => `<li><b>${h(MODES[item.mode])}</b>
       <span>${h(STATES[item.status] || item.status)}${item.error ? ' · ' + h(MESSAGES[item.error] || item.error) :
         ' · ' + h(item.recommendations) + ' Setups' + (item.pro ? ' · ' + h(item.pro) + ' Creator-Setups' : '') +
+        (Array.isArray(item.ranges) && item.status === 'success' ? (item.ranges.length ? ' · Quellenvergleich für ' + h(item.ranges.map(range => distanceName(range)).join(', ')) : ' · Quellenvergleich zur Distanz offen') : '') +
         (Number.isInteger(item.sourceCount) ? ' · ' + item.sourceCount + ' Quellen gesichtet' : '')}</span></li>`).join('');
   }
   async function load() {
@@ -98,7 +99,7 @@ export function mountAdminUpdate({ request, note, esc: h }) {
     const latest = records.runs.find(item => item.status === 'success');
     return `<section class="update-panel admin-research">
       <div class="admin-research-top"><h2>Recherche starten</h2><span class="admin-state">${config.enabled ? 'Aktiv' : 'Pausiert'}</span></div>
-      <p class="update-research-modes" id="updateResearchModes">Warzone, Resurgence, Multiplayer, DMZ und Ranked</p>
+      <p class="update-research-modes" id="updateResearchModes">Warzone, Resurgence, Multiplayer, DMZ und Ranked. Kurze und weite Gefechte werden separat ausgewertet.</p>
       ${secretConfigured ? '' : '<p class="notice error">OPENAI_API_KEY fehlt im Worker.</p>'}
       <form data-update-form="refresh">
         <button type="submit" class="primary" aria-describedby="updateResearchModes updateResearchFeedback">Jetzt alle Spielmodi recherchieren</button>
@@ -130,22 +131,22 @@ export function mountAdminUpdate({ request, note, esc: h }) {
   function reviewMarkup() {
     return `<section class="update-panel"><h2>Historie und Empfehlungen</h2>
       ${records.history.length ? records.history.map(record => `<details>
-        <summary>${h(MODES[record.mode])} · ${h(when(record.researchedAt))} · ${h(record.version)}</summary>
+        <summary>${h(MODES[record.mode])} · ${h(when(record.researchedAt))} · ${h(record.version)}${record.origin === 'editorial' ? ' · Redaktioneller Quellenvergleich' : ''}</summary>
         ${[
-          ...record.recommendations.map(item => [item.id || item.build.weaponId, item.summary, item.sources, item.build, '', item.distance]),
+          ...record.recommendations.map(item => [item.id || item.build.weaponId, item.summary, item.sources, item.build, '', item.distance, item.rangeConfirmed]),
           ...record.pro.map(item => ['pro:' + item.id, item.note, [item.source], item.build, item.name]),
-        ].map(([id, copy, sources, build, name, distance]) => {
+        ].map(([id, copy, sources, build, name, distance, confirmed]) => {
           const review = records.reviews.find(item => item.snapshot_id === record.id && item.item === id);
           const correction = review && JSON.parse(review.override || '{}');
           const notes = correction?.summary || correction?.note || {};
           const named = build.weapons?.map(item => item.name).join(' / ');
           const parts = build.weapons?.flatMap(item => item.parts) || Object.values(build.attachments || {}).flat();
           return `<form class="update-review" data-update-form="review" data-snapshot="${h(record.id)}" data-item="${h(id)}">
-            <h3>${h([name, named || build.weaponId, distanceName(distance)].filter(Boolean).join(' · '))}</h3>
+            <h3>${h([name, named || build.weaponId, distanceName(distance), confirmed ? 'Quellenvergleich' : name ? '' : 'Quellen-Setup'].filter(Boolean).join(' · '))}</h3>
             <p>${h(copy?.de)} </p>
             <p>${parts.map(part => h(part.name)).join(' · ')}</p>
             <ul>${sources.map(source => `<li><a href="${h(source.url)}" target="_blank" rel="noopener noreferrer">${h(source.title || source.url)}</a></li>`).join('')}</ul>
-            <label>Status<select name="state">${options({ pending: 'Mit KI-Kennzeichnung anzeigen', approved: 'Redaktionell bestätigt', blocked: 'Sperren' }, review?.state || 'pending', h)}</select></label>
+            <label>Status<select name="state">${options({ pending: record.origin === 'editorial' ? 'Quellenvergleich anzeigen' : 'Mit KI-Kennzeichnung anzeigen', approved: 'Redaktionell bestätigt', blocked: 'Sperren' }, review?.state || 'pending', h)}</select></label>
             <label>Korrektur auf Deutsch<input name="de" maxlength="280" value="${h(notes.de)}"></label>
             <label>Korrektur auf Englisch<input name="en" maxlength="280" value="${h(notes.en)}"></label>
             <button type="submit">Prüfung speichern</button></form>`;

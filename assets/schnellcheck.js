@@ -370,7 +370,7 @@ async function analyse() {
   };
   const canEquip = p => Boolean(planAttachmentChange(current, p, maxParts()).parts);
   const snapshot = intel?.snapshot;
-  const pool = snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => metaCatalogWeapon(r.build)?.id === w.id) : [];
+  const pool = snapshot && !snapshot.stale ? (snapshot.recommendations || []).filter(r => !r.stale && metaCatalogWeapon(r.build)?.id === w.id) : [];
   const match = draft.range ? pool.find(r => r.distance === draft.range) || pool.find(r => r.distance === 'allround') ||
     pool.find(r => !r.distance) : pool[0];
   const range = draft.range || match?.distance;
@@ -387,7 +387,7 @@ async function analyse() {
     present.add(part.id);
     suggestions.push({ part, type, reason, source: ref });
   }
-  const meta = 'eUpdate AI';
+  const meta = match?.origin === 'editorial' ? t('Quellenvergleich', 'Source comparison', 'Comparación de fuentes', 'Сравнение источников') : 'eUpdate AI';
   const reportedParts = entry => entry?.build.weapons?.[0]?.parts ||
     resolve(entry?.build.attachments?.[w.id], entry?.build || {});
   for (const part of reportedParts(match)) add(part, meta,
@@ -395,7 +395,7 @@ async function analyse() {
       'Este accesorio forma parte de una configuración actual con fuentes para tu arma.', 'Этот модуль входит в актуальную сборку с подтверждённым источником.'), match.sources?.[0]);
   for (const alt of match?.alternatives || []) add(alt.part, meta, summary(alt.reason), alt.source);
   for (const pro of snapshot && !snapshot.stale ? snapshot.pro || [] : []) {
-    if (pro.olderThanPatch || metaCatalogWeapon(pro.build)?.id !== w.id || pro.build.mode !== playMode(mode)) continue;
+    if (pro.stale || pro.olderThanPatch || metaCatalogWeapon(pro.build)?.id !== w.id || pro.build.mode !== playMode(mode)) continue;
     for (const part of reportedParts(pro)) add(part, 'Pro-Loadout',
       t('Dieser Aufsatz kommt im verlinkten Pro-Setup vor.', 'This attachment appears in the linked pro build.',
         'Este accesorio aparece en la configuración del profesional.', 'Этот модуль есть в сборке профессионала по ссылке.'), pro.source);
@@ -403,7 +403,8 @@ async function analyse() {
   for (const { part, count } of sample.suggestions) add(part, 'Community',
     t(`In ${count} passenden Community-Setups verwendet.`, `Used in ${count} matching community builds.`,
       `Se usa en ${count} configuraciones similares de la comunidad.`, `Используется в ${count} подходящих сборках сообщества.`));
-  report = { match, count: sample.count, suggestions: suggestions.slice(0, 5), sourceReady: Boolean(intel || posts), researchedAt: snapshot?.researchedAt };
+  report = { match, count: sample.count, suggestions: suggestions.slice(0, 5), sourceReady: Boolean(intel || posts),
+    researchedAt: match?.checkedAt || snapshot?.researchedAt };
   pending = false;
   if (currentView() !== 'checker') return;
   renderQuickCheck();
