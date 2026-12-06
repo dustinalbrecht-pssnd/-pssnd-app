@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-HJ3084dNaK4YiF2PdM+yOt1mWfPGtjShyM79XJ1o6nU='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-vgSILoJUMSFvl9fjIinurizOPd5GlWg4dxDt/9DRGrA=' 'sha256-dDKhYyudMtiG3XdZOp3UVf8mYmLN/0Z8lA2wtMFjf9w='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://eupdate-server.dustin-albrecht.workers.dev blob: data:; img-src 'self' data: blob: https:; font-src 'self' data:" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex,nofollow" />
     <title>eUpdate · Admin</title>
@@ -2188,7 +2188,7 @@ label :is(input, textarea, select) {
         }
       }
     </style>
-    <link rel="stylesheet" href="assets/admin-update.css?v=2.6.5">
+    <link rel="stylesheet" href="assets/admin-update.css?v=2.6.6">
   </head>
   <body class="admin-bubbles">
     <header class="site-bar">
@@ -3093,7 +3093,7 @@ label :is(input, textarea, select) {
       import { loadoutWeaponSeasons, weaponSeason } from './assets/season.js';
       import { distanceOptions, loadoutWeaponProfiles, WEAPON_HINT_LENGTH } from './assets/waffenprofil.js';
       import { mountAdminSettings } from './assets/admin-einstellungen.js?v=mw4-community-20261126';
-      import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.6.5';
+      import { mountAdminUpdate } from './assets/admin-update.js?v=eupdate-2.6.6';
       import { mountAdminSeo } from './assets/admin-seo.js?v=datenschutz-seo-20261125';
       import { BANNER_HEIGHT, BANNER_WIDTH } from './assets/mw4-inhalte.js';
       import { ADMIN_AUTHOR, ADMIN_BUILDER_CHANNEL, ADMIN_BUILDER_PARAM } from './assets/admin-baukasten-kontext.js?v=eupdate-2.5.0';
@@ -3624,20 +3624,22 @@ label :is(input, textarea, select) {
         const visibility = $('newsVisibility').value;
         const articles = (dashboard.news || []).filter(
           (item) =>
-            (visibility === 'all' || Boolean(item.hidden) === (visibility === 'hidden')) &&
+            (visibility === 'all' || Boolean(item.hidden || (item.expires && Number(item.expires) <= Date.now())) === (visibility === 'hidden')) &&
             [item.title, item.summary].join(' ').toLowerCase().includes(query),
         );
         $('newsList').innerHTML =
           articles
             .map((item) => {
               const id = esc(item.id);
-              const status = item.hidden ? 'Ausgeblendet' : 'Sichtbar';
+              const expired = item.expires && Number(item.expires) <= Date.now();
+              const status = expired ? 'Automatisch abgelaufen' : item.hidden ? 'Ausgeblendet' : 'Sichtbar';
               return (
                 '<article class="card list-row" data-activity-kind="news" data-activity-id="' +
                 id +
                 '">' +
                 '<div class="list-copy"><p class="list-meta">' +
-                esc([newsKinds[item.kind] || item.kind, item.date, status].filter(Boolean).join(' · ')) +
+                esc([newsKinds[item.kind] || item.kind, item.date, status, item.expires ?
+                  'Gültig bis ' + new Date(Number(item.expires)).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')) +
                 '</p>' +
                 '<h3>' +
                 esc(item.title) +
@@ -3647,7 +3649,7 @@ label :is(input, textarea, select) {
                 '<div class="row-actions"><button type="button" data-edit-news="' +
                 id +
                 '">Bearbeiten</button>' +
-                (item.hidden
+                (expired ? '' : item.hidden
                   ? '<button type="button" data-show-news="' + id + '">Einblenden</button>'
                   : '<button type="button" data-hide-news="' + id + '">Ausblenden</button>') +
                 '<details class="row-more"><summary>Mehr</summary>' +
@@ -3665,6 +3667,9 @@ label :is(input, textarea, select) {
 
       function editNews(item = null) {
         editorState = { type: 'news', item, busy: false };
+        const end = item?.expires ? new Date(Number(item.expires)) : null;
+        const endLocal = end && Number.isFinite(end.getTime())
+          ? new Date(end.getTime() - end.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
         $('editorTitle').textContent = item ? 'Meldung bearbeiten' : 'Meldung erstellen';
         $('editorFields').innerHTML =
           '<label>Titel<input name="title" maxlength="120" required value="' +
@@ -3674,9 +3679,10 @@ label :is(input, textarea, select) {
           esc(item?.summary) +
           '</textarea></label><div class="grid">' +
           inputField('date', 'Datum', item?.date, 'date') +
+          inputField('expires', 'Gültig bis (Ortszeit)', endLocal, 'datetime-local') +
           selectField('kind', 'Bereich', newsKinds, item?.kind || 'mw4') +
           selectField('mode', 'Modus', newsModes, item?.mode || '') +
-          '</div>' +
+          '</div><p>Events und Angebote verschwinden zum Ablaufzeitpunkt automatisch aus der App.</p>' +
           (item
             ? '<p><a href="' +
               esc(item.url) +
@@ -5050,6 +5056,7 @@ label :is(input, textarea, select) {
           await request('/api/admin/posts' + (item.id ? '/' + item.id : ''), item.id ? 'PUT' : 'POST', data);
           if (!item.id) resetPostFilters();
         } else if (type === 'news') {
+          data.expires = data.expires ? new Date(data.expires).toISOString() : '';
           await request(
             '/api/admin/news' + (item ? '/' + item.id : ''),
             item ? 'PUT' : 'POST',
@@ -5931,7 +5938,7 @@ label :is(input, textarea, select) {
         $('loginError').hidden = !message;
       }
       async function readServerJSON(path, options = {}) {
-        const seconds = path === '/api/admin/update/refresh' ? 135 : 20;
+        const seconds = path === '/api/admin/update/refresh' ? 415 : 20;
         const controller = new AbortController(),
           timeout = setTimeout(() => controller.abort(), seconds * 1000);
         try {

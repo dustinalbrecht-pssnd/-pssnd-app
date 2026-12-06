@@ -1,4 +1,4 @@
-const RELEASE = '2.6.5';
+const RELEASE = '2.6.6';
 const CACHE = 'eupdate-public-' + RELEASE;
 const ROOT = new URL('./', self.location);
 const ROUTES = ['', 'Bauen/', 'Comeback/', 'Streamer/', 'Profil/', 'Meta/', 'Aktuell/',
