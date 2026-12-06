@@ -73,9 +73,9 @@ const ATTACHMENT_ART_SLOTS = [
   'cylinder',
 ];
 
-function attachmentArtwork(key) {
+function attachmentArtwork(key, classes = 'attach-symbol') {
   const index = ATTACHMENT_ART_SLOTS.indexOf(key);
-  return illustratedArt('attachments', index < 0 ? 14 : index, 'attach-symbol');
+  return illustratedArt('attachments', index < 0 || key === 'cylinder' ? 15 : index, classes);
 }
 
 function attachmentEdit(slot) {
@@ -227,9 +227,9 @@ function renderAttachmentOptions() {
             '<button class="attachment-option ' +
             (isSelected(a) ? 'selected' : '') +
             (conflict ? ' apex-locked' : '') +
-            '" data-attachment-id="' +
+            '" type="button" aria-pressed="' + Boolean(isSelected(a)) + '" data-attachment-id="' +
             html(a.id) +
-            '"><span><strong>' +
+            '">' + attachmentArtwork(a.slot, 'attachment-option-art') + '<span><strong>' +
             html(attachmentNames(a)[attachmentLanguage]) +
             '</strong><small>' + text('Freischaltung: ', 'Unlock · ') +
             html(a.unlock) +
@@ -384,6 +384,7 @@ document.addEventListener('submit', (e) => {
 export {
   apexConflictMessage,
   ATTACHMENT_ART_SLOTS,
+  attachmentArtwork,
   attachmentEdit,
   attachmentLanguage,
   attachmentLimit,

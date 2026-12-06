@@ -1,10 +1,15 @@
 .weapon-stage,
 .publish-preview .weapon-stage {
-  background: #25282b url('./bilder/waffen-buehne.webp') center / cover no-repeat;
+  background-color: #1b2030;
+  background-image: linear-gradient(155deg, #303f66a6, #12131935 55%, #2d184987),
+    var(--foil-image, url('./bilder/waffen-buehne.webp'));
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .weapon-stage :is(img, svg),
 .weapon-picker .weapon-stage :is(img, svg) {
   object-fit: contain;
-  filter: brightness(1.25) contrast(1.04) saturate(.91) drop-shadow(0 10px 7px #000a);
+  filter: brightness(1.06) contrast(1.03) drop-shadow(0 8px 7px #000a);
 }

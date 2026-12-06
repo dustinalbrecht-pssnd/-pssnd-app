@@ -6,7 +6,7 @@ import { LOADOUT_TITLE_LENGTH, generatedLoadoutTitle, loadoutWeapons, ownLoadout
 import { navigate } from './navigation.js';
 import { inBuilderFrame } from './admin-baukasten-kontext.js';
 import { downloadSnapshot } from './bildexport.js';
-import { useLoadoutForCheck } from './schnellcheck.js';
+import { forgetPrivateWeapon, useLoadoutForCheck } from './schnellcheck.js';
 
 const STORAGE_PREFIX = 'eupdate_private_loadout_';
 const ID = /^[\da-f-]{36}$/;
@@ -107,7 +107,7 @@ function openPrivateLoadouts() {
         <button type="button" class="primary-btn" data-private-edit="${id}">${label('Waffencheck')}</button>
         <button type="button" class="ghost-btn" data-private-export="${id}">${label('Bild speichern')}</button>
         <button type="button" class="ghost-btn" data-private-copy="${id}">${text('Duplizieren', 'Duplicate')}</button>
-        <button type="button" class="text-action" data-private-delete="${id}">${label('Löschen')}</button>
+        <button type="button" class="ghost-btn private-loadout-delete" data-private-delete="${id}">${label('Löschen')}</button>
       </div>
     </article>`;
   }).join('');
@@ -132,9 +132,17 @@ function duplicatePrivateLoadout(item) {
   toast(text('Kopie gespeichert', 'Copy saved'));
 }
 
+function confirmPrivateDelete(item) {
+  modal(head(text('Loadout löschen?', 'Delete loadout?', '¿Eliminar configuración?', 'Удалить сборку?')) +
+    `<p>${html(titleFor(item.draft, item.mode))}</p><p>${text('Das Loadout wird dauerhaft aus deinen gespeicherten Loadouts entfernt.',
+      'This build will be permanently removed from your saved loadouts.', 'La configuración se eliminará de forma permanente.', 'Сборка будет удалена навсегда.')}</p>
+    <div class="dialog-actions"><button type="button" class="ghost-btn" data-private-cancel-delete>${label('Abbrechen')}</button>
+    <button type="button" class="ghost-btn private-loadout-delete" data-private-confirm-delete="${item.id}">${label('Löschen')}</button></div>`);
+}
+
 function deletePrivateLoadout(item) {
-  if (!confirm(`„${titleFor(item.draft, item.mode)}“ aus deinen privaten Loadouts löschen?`)) return;
   localStorage.removeItem(STORAGE_PREFIX + item.id);
+  forgetPrivateWeapon(item.id);
   for (const draft of Object.values(state.builds)) {
     if (draft?.privateLoadoutId !== item.id) continue;
     delete draft.privateLoadoutId;
@@ -148,14 +156,15 @@ function deletePrivateLoadout(item) {
 
 document.addEventListener('click', async (event) => {
   if (inBuilderFrame) return;
-  const button = event.target.closest('[data-open-private-loadouts], #savePrivateLoadout, [data-private-new], [data-private-edit], [data-private-export], [data-private-copy], [data-private-delete]');
+  const button = event.target.closest('[data-open-private-loadouts], #savePrivateLoadout, [data-private-new], [data-private-edit], [data-private-export], [data-private-copy], [data-private-delete], [data-private-confirm-delete], [data-private-cancel-delete]');
   if (!button) return;
   try {
-    if (button.hasAttribute('data-open-private-loadouts')) openPrivateLoadouts();
+    if (button.hasAttribute('data-open-private-loadouts') || button.hasAttribute('data-private-cancel-delete')) openPrivateLoadouts();
     else if (button.id === 'savePrivateLoadout') savePrivateLoadout();
     else if (button.hasAttribute('data-private-new')) await editPrivateLoadout();
     else {
-      const item = readLoadout(button.dataset.privateEdit || button.dataset.privateExport || button.dataset.privateCopy || button.dataset.privateDelete);
+      const { privateEdit, privateExport, privateCopy, privateDelete, privateConfirmDelete } = button.dataset;
+      const item = readLoadout(privateEdit || privateExport || privateCopy || privateDelete || privateConfirmDelete);
       if (!item) {
         openPrivateLoadouts();
         toast(text('Dieses Loadout ist nicht mehr gespeichert.', 'This loadout is no longer saved.'));
@@ -165,7 +174,8 @@ document.addEventListener('click', async (event) => {
         await downloadSnapshot({ ...item.draft, game: item.game, mode: item.mode, attachments: item.draft.parts });
       }
       else if (button.dataset.privateCopy) duplicatePrivateLoadout(item);
-      else deletePrivateLoadout(item);
+      else if (privateConfirmDelete) deletePrivateLoadout(item);
+      else confirmPrivateDelete(item);
     }
   } catch (_) {
     toast(text('Der Browser-Speicher ist nicht verfügbar oder voll.', 'Browser storage is unavailable or full.'));

@@ -122,7 +122,7 @@ const ARTWORK_SHEETS = {
   // The older illustrations are not centered on a regular grid.
   equipment: ['ausruestung.png', [0, 280, 523, 770, 1029, 1290, 1536], [0, 257, 502, 748, 1024]],
   perks: ['extras.png', [0, 322, 626, 938, 1254], [0, 322, 622, 911, 1214]],
-  attachments: ['aufsaetze.png', [0, 313.5, 627, 940.5, 1254], [0, 313.5, 627, 940.5, 1254]],
+  attachments: ['eupdate-2/aufsatz-icons.webp', [0, 216, 432, 648, 864], [0, 216, 432, 648, 864]],
   'mw4-equipment': ['mw4-ausruestung.webp', [0, 362, 724, 1086, 1448], [0, 362, 733, 1086]],
   'mw4-perks': ['mw4-extras.webp', [0, 313.5, 627, 940.5, 1254], [0, 313.5, 627, 940.5, 1254]],
 };

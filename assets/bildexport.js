@@ -219,33 +219,40 @@ async function exportWeaponCard(canvas, { weapon, skin, parts, mode, page, logo,
   const [background, gun] = await Promise.all([foil ? image(foil) : null, image(artwork)]);
   const artTop = 126;
   const artHeight = stageBottom - artTop;
+  const stageGradient = ctx.createLinearGradient(0, artTop, canvas.width, stageBottom);
+  stageGradient.addColorStop(0, '#2b3859');
+  stageGradient.addColorStop(.55, '#161820');
+  stageGradient.addColorStop(1, '#2c1e41');
+  ctx.fillStyle = stageGradient;
+  ctx.fillRect(0, artTop, canvas.width, artHeight);
   if (background) {
     const scale = Math.max(canvas.width / background.width, artHeight / background.height);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, artTop, canvas.width, artHeight);
     ctx.clip();
-    ctx.drawImage(background, (canvas.width - background.width * scale) / 2, artTop, background.width * scale, background.height * scale);
+    ctx.drawImage(background, (canvas.width - background.width * scale) / 2,
+      artTop + (artHeight - background.height * scale) / 2, background.width * scale, background.height * scale);
     ctx.restore();
   }
   exportTitleBand(ctx, weaponNames(weapon)[attachmentLanguage]);
   ctx.fillStyle = '#faf9f7';
   ctx.font = DISPLAY + '48' + DISPLAY_FONT;
   ctx.fillText(skinDefinition(skin)?.name || label('Grunddesign'), EXPORT_MARGIN, 393, 940);
-  drawExportWeapon(ctx, gun, 70, 408, 936, 310);
+  drawExportWeapon(ctx, gun, 70, 412, 936, 280);
   if (author) {
     ctx.fillStyle = '#faf9f7';
     ctx.font = DISPLAY + '35' + DISPLAY_FONT;
     ctx.fillText(text('von ', 'by ') + author, EXPORT_MARGIN, 758, 630);
   }
   if (requirements?.ownLevel) {
-    filledPolygon(ctx, [[839, 634], [1080, 634], [1080, stageBottom], [726, stageBottom]], page === 0 ? VIOLET : GOLD);
+    filledPolygon(ctx, [[814, 700], [1080, 700], [1080, stageBottom], [747, stageBottom]], page === 0 ? VIOLET : GOLD);
     ctx.fillStyle = INK;
     ctx.textAlign = 'right';
-    ctx.font = DISPLAY + '122' + DISPLAY_FONT;
-    ctx.fillText(String(requirements.ownLevel), 1048, 741, 234);
-    ctx.font = DISPLAY + '31' + DISPLAY_FONT;
-    ctx.fillText(requirements.ownLabel.toUpperCase(), 1046, 775, 261);
+    ctx.font = DISPLAY + '68' + DISPLAY_FONT;
+    ctx.fillText(String(requirements.ownLevel), 1048, 754, 182);
+    ctx.font = DISPLAY + '24' + DISPLAY_FONT;
+    ctx.fillText(requirements.ownLabel.toUpperCase(), 1046, 781, 237);
     ctx.textAlign = 'left';
   }
 

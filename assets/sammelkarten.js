@@ -114,9 +114,10 @@ export function collectibleCard({ weapon, slot, skin, parts }, options = {}) {
     <div class="collectible-art" data-skin-foil="${design?.id || ''}" style="--foil-base:${design?.base || '#21222c'};--foil-color:${design?.color || '#525967'}">
       <span class="collectible-skin">${html(design?.name || label('Grunddesign'))}</span>
       ${picture}
-      ${author ? `<span class="collectible-byline">${text('von', 'by')} ${html(author)}</span>` : ''}
-      ${requirements?.ownLevel ? `<div class="collectible-level weapon-unlocks"><strong aria-label="${html(requirements.own)}">
-        <span>${requirements.ownLevel}</span><small>${html(requirements.ownLabel)}</small></strong></div>` : ''}
+      ${author || requirements?.ownLevel ? `<div class="collectible-art-caption">
+        ${author ? `<span class="collectible-byline">${text('von', 'by')} ${html(author)}</span>` : ''}
+        ${requirements?.ownLevel ? `<div class="collectible-level weapon-unlocks"><strong aria-label="${html(requirements.own)}">
+          <span>${requirements.ownLevel}</span><small>${html(requirements.ownLabel)}</small></strong></div>` : ''}</div>` : ''}
     </div>
     ${controls}
     <div class="collectible-details">

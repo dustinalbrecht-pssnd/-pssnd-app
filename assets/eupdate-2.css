@@ -174,7 +174,7 @@ body.app-interface.eupdate-v2[data-eupdate-view="home"] {
 }
 
 .eupdate-v2 > .topbar .topbar-actions { margin-inline-start: auto; gap: 9px; }
-.eupdate-v2 > .topbar .topbar-actions > :not(.app-language-switch):not(.v2-notice):not(.v2-header-app-actions),
+.eupdate-v2 > .topbar .topbar-actions > :not(.app-language-switch):not(.v2-notice):not(.v2-header-menu),
 .eupdate-v2 :is(.topbar,main) > .my-posts-access { display: none; }
 .eupdate-v2 > .topbar .app-language-switch {
   min-width: 39px;

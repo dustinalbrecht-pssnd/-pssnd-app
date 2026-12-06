@@ -2,13 +2,19 @@ import { appLanguage, LANGUAGES, switchLanguage, text as t } from './app-sprache
 import { MODE_LABELS, preferredMode, storeMode } from './eupdate-2-daten.js';
 
 const KEY = 'eupdate_display_preferences_v1';
-const defaults = { textSize: 'standard', contrast: 'standard', motion: 'system' };
+const values = {
+  textSize: ['standard', 'large'],
+  contrast: ['high', 'standard'],
+  motion: ['system', 'reduced'],
+  theme: ['dark', 'light'],
+};
+const defaults = { textSize: 'standard', contrast: 'high', motion: 'system', theme: 'dark' };
 let preferences = { ...defaults };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-  if (saved.textSize === 'large') preferences.textSize = 'large';
-  if (saved.contrast === 'high') preferences.contrast = 'high';
-  if (saved.motion === 'reduced') preferences.motion = 'reduced';
+  for (const [key, choices] of Object.entries(values)) {
+    if (choices.includes(saved?.[key])) preferences[key] = saved[key];
+  }
 } catch {}
 
 export function applyAppPreferences() {
@@ -16,6 +22,7 @@ export function applyAppPreferences() {
   root.dataset.appText = preferences.textSize;
   root.dataset.appContrast = preferences.contrast;
   root.dataset.appMotion = preferences.motion;
+  root.dataset.appTheme = preferences.theme;
 }
 
 export function reducedMotion() {
@@ -35,6 +42,8 @@ export function renderAppPreferences() {
     <section class="v2-panel tone-violet v2-form" id="appDisplayPreferences">
       <h2>${t('Barrierefreiheit', 'Accessibility', 'Accesibilidad', 'Доступность')}</h2>
       <label>${t('Sprache', 'Language', 'Idioma', 'Язык')}<select id="siteLanguage">${select(LANGUAGES, appLanguage)}</select></label>
+      <label>${t('Darstellung', 'Appearance', 'Apariencia', 'Оформление')}<select name="theme">
+        ${select({ dark: t('Dunkel', 'Dark', 'Oscura', 'Тёмное'), light: t('Hell', 'Light', 'Clara', 'Светлое') }, preferences.theme)}</select></label>
       <label>${t('Textgröße', 'Text size', 'Tamaño del texto', 'Размер текста')}<select name="textSize">
         ${select({ standard: regular, large: t('Größer', 'Larger', 'Más grande', 'Крупный') }, preferences.textSize)}</select></label>
       <label>${t('Kontrast', 'Contrast', 'Contraste', 'Контраст')}<select name="contrast">
@@ -66,7 +75,6 @@ document.addEventListener('change', event => {
     switchLanguage(field.value);
     return;
   }
-  const values = { textSize: ['standard', 'large'], contrast: ['standard', 'high'], motion: ['system', 'reduced'] };
   if (!values[field.name]?.includes(field.value)) return;
   preferences = { ...preferences, [field.name]: field.value };
   applyAppPreferences();

@@ -91,6 +91,7 @@ function postCard(post) {
 function studioView() {
   const data = dashboard;
   const profile = data.profile;
+  const profileSlug = data.profileSlug || (profile?.active && profile.slug);
   const active = !profile || profile.active;
   const photo = picture(profile?.photo);
   return `<section class="v2-panel tone-violet studio-account">
@@ -98,7 +99,7 @@ function studioView() {
     <div class="v2-actions"><button class="v2-action solid violet" id="studioNew">${copy.new()} ＋</button>
     <button class="v2-action" id="studioProfile"${active ? '' : ' disabled'}>${profile ? t('Profil bearbeiten', 'Edit profile', 'Editar perfil', 'Редактировать профиль') :
       t('Profil anlegen', 'Create profile', 'Crear perfil', 'Создать профиль')}</button>
-    ${profile?.active ? `<a class="v2-action" data-view="streamer" href="Profil/?${new URLSearchParams({ slug: profile.slug })}">${t('Öffentliches Profil', 'Public profile', 'Perfil público', 'Публичный профиль')}</a>` : ''}
+    ${profileSlug ? `<a class="v2-action" data-view="streamer" href="Profil/?${new URLSearchParams({ slug: profileSlug })}">${t('Öffentliches Profil', 'Public profile', 'Perfil público', 'Публичный профиль')}</a>` : ''}
     <button class="v2-action" id="studioLogout">${copy.logout()}</button></div>
     ${active ? '' : `<p>${t('Dein öffentliches Profil ist pausiert.', 'Your public profile is paused.', 'Tu perfil público está pausado.', 'Ваш публичный профиль приостановлен.')}</p>`}</section>
     <h2 class="v2-section-title">${copy.your()}</h2>
@@ -180,6 +181,8 @@ function openEditor(post) {
 
 function publishForm(editing) {
   modal(head(editing ? copy.edit() : copy.new(), dashboard.name) + `<form id="studioPublishForm" class="form-grid">
+    <p class="wide">${t('Das Loadout wird deinem Streamerprofil zugeordnet.', 'This loadout will be linked to your creator profile.',
+      'La configuración quedará vinculada a tu perfil.', 'Сборка будет связана с твоим профилем.')}</p>
     <label class="wide">${t('Loadout-Titel', 'Loadout title', 'Título', 'Название сборки')}<input class="field" name="title" maxlength="90" required value="${html(draft.payload.title)}"></label>
     <label class="wide">${t('Hinweis zum Setup', 'Setup notes', 'Notas sobre la configuración', 'Комментарий к сборке')}<textarea class="field" name="note" maxlength="180">${html(draft.post?.note)}</textarea></label>
     ${checks()}<p class="wide studio-form-error" role="alert"></p><button type="submit" class="v2-action solid violet wide">${editing ? copy.save() : label('Veröffentlichen')}</button></form>`);

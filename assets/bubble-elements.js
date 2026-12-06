@@ -6,6 +6,7 @@ const HERO = new URL('./bilder/eupdate-2/character.webp', import.meta.url).href;
 const ICONS = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/>',
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+  weaponCheck: '<circle cx="12" cy="12" r="8"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M8 12l3 3 5-6"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',
   headset: '<path d="M4 13v-2a8 8 0 0 1 16 0v5a4 4 0 0 1-4 4h-3M4 12h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2v-2a1 1 0 0 1 1-1zm16 0h-2a2 2 0 0 0-2 2v2a1 1 0 0 0 1 1h2a2 2 0 0 0 2-2v-2a1 1 0 0 0-1-1z"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8Zm-8 12a2 2 0 0 0 4 0"/>',
@@ -38,17 +39,17 @@ export const sprite = name => `<span class="v2-object object-${name}" aria-hidde
 const MODE_ICONS = { wz: 'target', mp: 'multiplayer', dmz: 'skull', resurgence: 'target', ranked: 'rank' };
 const FEATURED_MODES = ['wz', 'mp', 'dmz'];
 
-export function modeChooser(mode, modes = Object.keys(MODE_LABELS)) {
+export function modeChooser(mode, modes = Object.keys(MODE_LABELS), { allVisible = false } = {}) {
   const available = id => id === mode || modes.includes(id);
   const featured = FEATURED_MODES.filter(available);
   const other = Object.keys(MODE_LABELS).filter(id => !FEATURED_MODES.includes(id) && available(id));
   const button = (id, css = '') => `<button type="button" class="${css}" data-preferred-mode="${id}"
     aria-pressed="${id === mode}">${ico(MODE_ICONS[id])}<span>${MODE_LABELS[id]}</span></button>`;
-  return `<fieldset class="v2-modes" aria-label="${t('Spielmodus wählen', 'Choose game mode', 'Elegir modo de juego', 'Выбрать режим игры')}">
+  return `<fieldset class="v2-modes${allVisible ? ' v2-modes-all' : ''}" aria-label="${t('Spielmodus wählen', 'Choose game mode', 'Elegir modo de juego', 'Выбрать режим игры')}">
     <legend class="v2-sr">${t('Spielmodus', 'Game mode', 'Modo de juego', 'Режим игры')}</legend>
     ${featured.map(id => button(id)).join('')}
-    ${other.map(id => button(id, 'mode-wide')).join('')}
-    ${other.length ? `<details class="v2-more-modes"><summary aria-label="${t('Weitere Spielmodi','More game modes','Más modos','Другие режимы')}">${ico('more')}</summary>
+    ${other.map(id => button(id, allVisible ? '' : 'mode-wide')).join('')}
+    ${!allVisible && other.length ? `<details class="v2-more-modes"><summary aria-label="${t('Weitere Spielmodi','More game modes','Más modos','Другие режимы')}">${ico('more')}</summary>
       <div>${other.map(id => button(id)).join('')}</div></details>` : ''}
   </fieldset>`;
 }

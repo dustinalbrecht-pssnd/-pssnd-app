@@ -18,7 +18,7 @@ const routes = {
   detail: 'Loadout',
 };
 const menuViews = { attachments: 'checker', detail: 'checker', meta: 'checker',
-  settings: 'home', events: 'home', updates: 'home', streamer: 'streamers', studio: 'streamers' };
+  settings: 'home', events: 'updates', streamer: 'streamers', studio: 'streamers' };
 const siteRoot = new URL('../', import.meta.url);
 const pendingViews = new Map();
 let activeView;
@@ -27,7 +27,7 @@ let navigationNumber = 0;
 let onActivate;
 
 function urlFor(view, params = {}) {
-  const url = new URL(routes[view], siteRoot);
+  const url = new URL(routes[view] ? routes[view] + '/' : './', siteRoot);
   url.search = new URLSearchParams(params);
   const language = new URLSearchParams(location.search).get('lang');
   if (!inAdminBuilder && Object.hasOwn(LANGUAGES, language)) url.searchParams.set('lang', language);

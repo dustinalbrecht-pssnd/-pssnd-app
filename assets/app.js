@@ -757,12 +757,16 @@ function communityBlocked() {
   );
 }
 
-const updatePrivacy = '<h3>AI-Meta und recherchierte Creator-Setups</h3>' +
-  '<p>Wenn die Meta-Recherche aktiviert ist, nutzt eUpdate die OpenAI API mit Websuche. Der Server sendet den Spielmodus, den öffentlichen Waffen- und Aufsatzkatalog sowie öffentlich zugängliche Patchhinweise. Die Recherche kann öffentliche Spielernamen, Veröffentlichungsdaten und Quellenlinks enthalten. Persönliche Loadouts, Profildaten aus eUpdate und Besucherkennungen werden dafür nicht an OpenAI gesendet. Die Recherche läuft unabhängig von einzelnen Besuchen. Die App speichert die geprüften Ergebnisse und ihre Quellen. Wenn du eine Quelle öffnest, gelten die Datenschutzhinweise des jeweiligen Anbieters.</p>' +
-  '<h3>Öffentliche Streamer-Profile</h3>' +
-  '<p>Zu einem freigeschalteten Streamer-Code kann eine öffentliche Profilseite mit Anzeigename, Beschreibung, Einstellungen, Kanälen, Profilbild und Banner eingerichtet werden. Berechtigte Creator können ihre Angaben mit dem persönlichen Code bearbeiten oder die Profilseite löschen. Der Code bleibt vertraulich. Veröffentlichte Loadouts lassen sich separat unter „Meine Beiträge“ entfernen. Du kannst dich für eine Änderung, einen Widerruf oder die Löschung auch an den Betreiber wenden. Wenn der Twitch-Abgleich eingerichtet ist, fragt der Server für verknüpfte öffentliche Kanäle den Live-Status und den veröffentlichten Zuschauerstand ab.</p>' +
+const updatePrivacy = '<h3>Meta-Recherche und Pro-Loadouts mit OpenAI</h3>' +
+  '<p>Wenn die Recherche aktiviert ist, nutzt der eUpdate-Worker die OpenAI Responses API mit Websuche, um belegte öffentliche Meta-Empfehlungen und Pro-Loadouts nach Spielmodus und Gefechtsdistanz zu recherchieren. Läufe starten zeitgesteuert oder im Adminbereich. An OpenAI gehen Rechercheanweisungen, Datum, Spielmodus, öffentliche Patchangaben mit Quellen, freigegebene Waffen-IDs und Aufsatzbezeichnungen aus dem Katalog sowie die Liste erlaubter Suchdomains.</p>' +
+  '<p>Besucherkennungen, private Entwürfe, persönliche Loadouts, Studio-Codes, Fotos und Feedback sind kein Teil dieser Anfrage. Beim Öffnen oder Wechseln einer Meta-Kachel ruft dein Browser gespeicherte Ergebnisse vom eUpdate-Worker ab. Öffentliche Spielernamen, Veröffentlichungsdaten und Quellenlinks können bei der Websuche ermittelt werden und in den geprüften Ergebnissen erscheinen. eUpdate speichert die geprüften Ergebnisse mit Quellen und Zeitpunkt in Cloudflare D1.</p>' +
+  '<p>Empfänger der Rechercheanfrage ist OpenAI über den API-Endpunkt api.openai.com. eUpdate sendet die Anfrage mit deaktivierter Antwortspeicherung (store: false). OpenAI beschreibt für reguläre API-Konten separate Missbrauchsprotokolle, die Inhalte und Metadaten bis zu 30 Tage enthalten können. Ausnahmen richten sich nach rechtlichen oder sicherheitsbezogenen Erfordernissen und den Kontoeinstellungen. API-Inhalte werden laut OpenAI standardmäßig ohne freiwillige Datenfreigabe nicht für Modelltraining verwendet. <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">OpenAI-Datenkontrollen</a></p>' +
+  '<p class="legal-draft">Vom Betreiber zu prüfen sind der konkrete OpenAI-Vertragspartner, die Vereinbarung zur Auftragsverarbeitung, die aktivierte Speicher- und Verarbeitungsregion, etwaige Drittlandübermittlungen samt Garantien sowie die Rechtsgrundlage und Löschfrist für öffentliche Personenangaben in der Recherche. <a href="https://openai.com/policies/data-processing-addendum/" target="_blank" rel="noopener noreferrer">OpenAI-Vereinbarung zur Datenverarbeitung</a></p>' +
+  '<h3>Streamer-Studio und öffentliche Profile</h3>' +
+  '<p>Für die Anmeldung verarbeiten wir deinen persönlichen Streamer-Code und die Bestätigung der Besucherprüfung. Der Browser speichert den Sitzungsschlüssel für den Tab. Der Server speichert einen Hash des Schlüssels mit der zugehörigen Code-Kennung und dem Ablaufzeitpunkt. Die Sitzung endet beim Abmelden oder nach acht Stunden. Veröffentlichte Loadouts werden deinem Streamer-Code zugeordnet.</p>' +
+  '<p>Im Studio kannst du Anzeigename, Beschreibung, Spielmodi, Einstellungen, Kanal-Links, Profilbild und Banner zur öffentlichen Anzeige hinterlegen. Bereits veröffentlichte Streamer-Angaben können in einer Profilansicht erscheinen. Im Studio kannst du Profilangaben bearbeiten, Bilder entfernen und Studio-Loadouts löschen. Für die Entfernung des gesamten Profils oder einen Widerruf nutze den Betreiberkontakt. Bei aktiviertem Twitch-Abgleich fragt der Server für verknüpfte öffentliche Kanäle den Live-Status und den veröffentlichten Zuschauerstand ab.</p>' +
   '<h3>Installierte App und Offline-Speicher</h3>' +
-  '<p>Bevorzugter Spielmodus, Sprache, Anzeigeoptionen, der Entwurf im Waffencheck und privat gespeicherte Loadouts liegen lokal auf deinem Gerät. Der Browser kann öffentliche App-Dateien für den Offline-Zugriff speichern. Du kannst diese Daten über „Meine Daten löschen“ oder die Einstellungen deines Browsers entfernen.</p><h3>Streamer-Studio</h3><p>Beim Anmelden verarbeiten wir deinen persönlichen Streamer-Code und die Bestätigung der Besucherprüfung. Der Browser speichert den Sitzungsschlüssel für den Tab. Serverseitig wird ein Hash des Schlüssels mit der zugehörigen Code-Kennung und dem Ablaufzeitpunkt gespeichert. Die Sitzung endet beim Abmelden oder nach acht Stunden. Profilangaben und freigegebene Loadouts erscheinen im Streamerbereich. Du kannst deine Angaben im Studio bearbeiten und deine Loadouts löschen.</p>';
+  '<p>Bevorzugter Spielmodus, Sprache, Anzeigeoptionen, der Entwurf im Waffencheck und privat gespeicherte Loadouts liegen lokal auf deinem Gerät. Der Browser kann öffentliche App-Dateien für den Offline-Zugriff speichern. Du kannst diese Daten über „Meine Daten löschen“ oder die Einstellungen deines Browsers entfernen.</p>';
 
 function privacyMarkup() {
   const c = siteConfig,
@@ -815,7 +819,14 @@ function privacyMarkup() {
   );
 }
 
-const PRIVACY_TEMPLATE_VERSION = '2026-12-05-eupdate-23';
+const PRIVACY_TEMPLATE_DATE = '2026-12-06';
+const PRIVACY_TEMPLATE_VERSION = PRIVACY_TEMPLATE_DATE + '-eupdate-25';
+
+function privacyDate() {
+  const configured = siteConfig.privacyVersion;
+  return configured > PRIVACY_TEMPLATE_DATE && /^\d{4}-\d{2}-\d{2}$/.test(configured)
+    ? configured : PRIVACY_TEMPLATE_DATE;
+}
 
 function noticeVersion() {
   return siteConfig.privacyNoticeVersion || PRIVACY_TEMPLATE_VERSION;
@@ -824,7 +835,7 @@ function noticeVersion() {
 function privacyConfirmation() {
   return (
     '<section class="wide privacy-confirmation"><details class="privacy-details"><summary>' + text('Datenschutzhinweise lesen ', 'Read the privacy notice ') + '<span>⌄</span></summary><p class="fine-print">Stand: ' +
-    html(siteConfig.privacyVersion || '10.10.2026') +
+    privacyDate() +
     '</p>' +
     privacyMarkup() +
     '</details><label class="consent"><input type="checkbox" name="privacyAcknowledged" required><span>' + text('Ich habe die Datenschutzhinweise zur Kenntnis genommen.', 'I have read the privacy notice.') + '</span></label><input type="hidden" name="privacyNoticeVersion" value="' +
@@ -877,7 +888,7 @@ async function updateChangedPrivacy(form, error) {
     if (details) {
       details.querySelector('.legal-text').outerHTML = privacyMarkup();
       details.querySelector('.fine-print').textContent =
-        'Stand: ' + (siteConfig.privacyVersion || '10.10.2026');
+        'Stand: ' + privacyDate();
       details.open = true;
     }
     form.elements.privacyAcknowledged.focus();
@@ -899,7 +910,7 @@ function privacyReceipt(form) {
 
 function privacy() {
   modal(
-    head(label('Datenschutz'), text('Stand: ', 'Last updated · ') + (siteConfig.privacyVersion || '10.10.2026')) +
+    head(label('Datenschutz'), text('Stand: ', 'Last updated · ') + privacyDate()) +
       privacyMarkup() +
       '<button type="button" class="ghost-btn" data-open-data-erasure>' + text('Meine Daten löschen', 'Delete my data') + '</button>',
   );
@@ -2110,6 +2121,8 @@ document.addEventListener('input', (e) => {
 const BASE_TERMS =
   'Nutzungsbedingungen für eUpdate\n\n1. Angebot und Nutzung\neUpdate ist eine unabhängige Community zum Austausch von Call-of-Duty-Loadouts. Ein Benutzerkonto ist nicht erforderlich. Der Waffencheck bewertet spielbezogene Setups anhand der verfügbaren Quellen. Streamer verwalten ihre öffentlichen Beiträge über einen persönlichen Code. Es besteht keine offizielle Verbindung zu Activision oder Call of Duty.\n\n2. Öffentliche Inhalte\nÖffentliche Loadouts, Streamer-Beiträge und Kommentare sind ab 18 Jahren vorgesehen. Verwende einen Spielernamen und nur Inhalte, für die du die erforderlichen Rechte besitzt. Ein Profilfoto darf nur dich zeigen. Veröffentliche keine fremden Fotos, kopierten Spielgrafiken, privaten Kontaktdaten oder sonstigen vertraulichen Informationen.\n\n3. Community-Regeln\nBeleidigungen, Bedrohungen, diskriminierende oder strafbare Inhalte, Spam, Identitätstäuschungen, unerlaubte Werbung und die Verletzung fremder Rechte sind untersagt. Likes dürfen nicht manipuliert werden.\n\n4. Veröffentlichung und Löschung\nMit einer Veröffentlichung erlaubst du eUpdate, deinen Beitrag für deren Dauer zu speichern, öffentlich anzuzeigen und als Loadout-Bild zum Download bereitzustellen. Deine Rechte an eigenen Inhalten bleiben erhalten. Eigene Beiträge und Kommentare kannst du unter „Meine Beiträge“ löschen. Bereits von anderen gespeicherte Bilder können wir nicht zurückholen. Private Löschschlüssel bleiben auf deinem Gerät; nach deren Verlust wende dich an den Betreiber.\n\n5. Moderation und Meldungen\nStreamer-Loadouts werden nach den erforderlichen Bestätigungen und der erfolgreichen Besucherprüfung im öffentlichen Streamerbereich angezeigt. Kommentare können je nach Einstellung nach einem automatischen Regelfilter direkt erscheinen oder bis zur manuellen Prüfung zurückgehalten werden. Der Filter kann Fehler machen. Problematische Inhalte kannst du über „Inhalt melden“ oder den Betreiberkontakt melden. Inhalte können nach Prüfung zurückgehalten, ausgeblendet oder gelöscht werden. Begründungen und Bearbeitungsstände sind mit deinem privaten Empfangs- oder Löschschlüssel unter „Meine Beiträge“ beziehungsweise „Meine Meldungen“ abrufbar. Gegen eine Entscheidung kannst du dich über den Betreiberkontakt wenden. Gesetzliche Rechte bleiben unberührt.\n\n6. Datenschutz und Änderungen\nDiese Nutzungsbedingungen sind keine Einwilligung zur Veröffentlichung personenbezogener Daten. Die Datenschutzhinweise erläutern die Verarbeitung. Vor einer Veröffentlichung oder privatem Feedback wird die dafür erforderliche Einwilligung separat abgefragt. Ändern sich die Nutzungsbedingungen, ist vor der weiteren App-Nutzung eine erneute Bestätigung erforderlich. Datenschutz, Impressum, eigene Löschmöglichkeiten und Inhaltsmeldungen bleiben ohne diese Bestätigung erreichbar.';
 
+const STUDIO_TERMS = "\n\n8. Streamer-Studio\nDer Zugang zum Streamer-Studio erfolgt mit einem persönlichen, vom Betreiber freigeschalteten Streamer-Code. Halte den Code vertraulich und melde einen Verlust oder Missbrauch dem Betreiber.\n\nIm Studio kannst du dein Profil mit Anzeigename, Beschreibung, Spielmodi, Einstellungen, Profilbild und Banner einrichten. Du darfst deine eigenen Kanäle auf Twitch, YouTube, Instagram und TikTok verlinken. Beim Veröffentlichen ordnet eUpdate neue Loadouts dem Profil bzw. dem Code deiner aktiven Sitzung zu. Aus bereits veröffentlichten Streamer-Beiträgen kann eUpdate eine Profilansicht mit den öffentlich angegebenen Daten anzeigen. Ein öffentliches Profil und veröffentlichte Loadouts sind für andere abrufbar.\n\nÖffentliches Veröffentlichen ist ab 18 Jahren möglich. Lade nur Bilder und Inhalte hoch, die du öffentlich verwenden darfst. Auf deinem Profilfoto darf nur deine eigene Person erkennbar sein. Veröffentliche keine fremden personenbezogenen Daten. Im Studio kannst du Profilangaben ändern, Bilder entfernen und deine Studio-Loadouts löschen. Für die vollständige Entfernung eines Profils oder den Verlust deines Codes erreichst du den Betreiber über das Impressum.";
+
 const TERMS_KEY = 'eupdate_terms_acceptance_v1';
 
 let entryAcceptance = null,
@@ -2125,7 +2138,7 @@ function usageMarkup() {
     html(
       siteConfig.termsText ||
         BASE_TERMS +
-          '\n\n7. KI-unterstützte Nachrichten\neUpdate nutzt KI zur Übersetzung und Zusammenfassung öffentlich verfügbarer Gaming-Nachrichten. KI-unterstützt aufbereitete Meldungen sind gekennzeichnet und verlinken die Originalquelle. KI-Texte können Fehler enthalten.',
+          '\n\n7. KI-unterstützte Nachrichten\neUpdate nutzt KI zur Übersetzung und Zusammenfassung öffentlich verfügbarer Gaming-Nachrichten. KI-unterstützt aufbereitete Meldungen sind gekennzeichnet und verlinken die Originalquelle. KI-Texte können Fehler enthalten.' + STUDIO_TERMS,
     ) +
     '</div>'
   );
@@ -2273,6 +2286,7 @@ function startAdminBuilder() {
   document.body.classList.add('admin-builder-embed');
   if (inStudioBuilder) {
     document.body.classList.add('studio-builder-embed');
+    document.querySelector('.builder-audience')?.remove();
     mountAppLanguage();
     window.addEventListener('message', event => {
       if (event.origin !== location.origin || event.source !== window.parent ||

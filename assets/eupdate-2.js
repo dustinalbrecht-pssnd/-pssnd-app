@@ -8,12 +8,12 @@ import { selectQuickCheckMode, useLoadoutForCheck } from './schnellcheck.js';
 import { downloadSnapshot } from './bildexport.js';
 import { appLanguage, contentLanguage, label, locale, text as t } from './app-sprache.js';
 import { inBuilderFrame } from './admin-baukasten-kontext.js';
-import { MODE_LABELS, loadIntel, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
+import { MODE_LABELS, loadIntel, preferredMode, storeMode } from './eupdate-2-daten.js';
 import { attachmentName } from './aufsaetze.js';
 import { loadoutEquipment } from './sammelkarten.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
-import { WEAPON_DISTANCES, distanceName, distanceOptions } from './waffenprofil.js';
+import { WEAPON_DISTANCES, distanceName } from './waffenprofil.js';
 
 import { arrow, graffiti, ico, modeChooser, operator, pageHero, sprite } from './bubble-elements.js';
 const ACTIVISION_STATUS = 'https://support.activision.com/onlineservices';
@@ -25,9 +25,10 @@ const SOURCE_KINDS = {
 };
 const NAV = [
   ['home', './', 'home', 'Start', 'Home'],
-  ['checker', 'Bauen/', 'multiplayer', 'Waffencheck', 'Weapon check'],
+  ['checker', 'Bauen/', 'weaponCheck', 'Waffencheck', 'Weapon check'],
   ['comeback', 'Comeback/', 'calendar', 'Comeback', 'Comeback'],
   ['streamers', 'Streamer/', 'twitch', 'Streamer', 'Streamers'],
+  ['updates', 'Aktuell/', 'info', 'Aktuelle Infos', 'Latest updates'],
 ];
 const q = (path, params) => path + '?' + new URLSearchParams(params);
 const B = (value) => typeof value === 'string' ? value : value?.[contentLanguage] || value?.de || value?.en || '';
@@ -50,7 +51,7 @@ let mode = preferredMode();
 let navigationToken = 0;
 let snapshotActions = new Map();
 let streamData;
-let selector = 'all';
+let showProLoadouts = false;
 let installPrompt;
 let analysedModes = Object.keys(MODE_LABELS);
 let briefing = { preset: 'week', since: '', platform: 'all' };
@@ -109,8 +110,11 @@ function recommendations(data) {
   return (data?.snapshot?.recommendations || []).filter(item => actualWeapon(item.build.weaponId));
 }
 const metaDistance = () => {
-  const value = currentParam('distance');
-  return Object.hasOwn(WEAPON_DISTANCES, value) ? value : '';
+  return currentParam('distance') === 'long' ? 'long' : 'short';
+};
+const metaRanges = {
+  short: ['Close Range Meta', t('Kurze Entfernung', 'Close range', 'Distancia corta', 'Ближняя дистанция')],
+  long: ['Long Range Meta', t('Lange Entfernung', 'Long range', 'Distancia larga', 'Дальняя дистанция')],
 };
 const distanceLabel = item => Object.hasOwn(WEAPON_DISTANCES, item?.distance) ? distanceName(item.distance, appLanguage) : '';
 function checkable(build) {
@@ -122,7 +126,7 @@ function supportStatus(info) {
 }
 
 function onHome(data, pending) {
-  const current = recommendations(data)[0];
+  const current = recommendations(data).find(item => Object.hasOwn(metaRanges, item.distance));
   const snapshot = data?.snapshot;
   const recommendation = current && !snapshot.stale ? current : null;
   const weapon = actualWeapon((recommendation || current)?.build.weaponId) ||
@@ -143,7 +147,7 @@ function onHome(data, pending) {
   </header>
   ${modeChooser(mode, analysedModes)}
   ${data?.status?.severity === 'critical' ? `<a class="v2-alert" data-view="updates" href="Aktuell/">${ico('bell')}${html(B(data.status.title))} ${ico('arrow')}</a>` : ''}
-  <a class="v2-tile v2-meta-tile tone-gold" data-view="meta" href="Meta/">
+  <a class="v2-tile v2-meta-tile v2-weapon-split tone-gold" data-view="meta" href="${html(q('Meta/', { mode, distance: recommendation?.distance === 'long' ? 'long' : 'short' }))}">
     <span class="v2-meta-spatter" aria-hidden="true">${ico('crown')}</span>
     <div class="meta-tile-copy">
       <span class="v2-tile-label">${ico('crown')}${t('AKTUELLE META', 'CURRENT META')}</span>
@@ -161,13 +165,12 @@ function onHome(data, pending) {
       <div class="v2-square-copy"><h2>STREAMER</h2><p>${t('Pro-Loadouts, Setups & Creator entdecken.', 'Explore pro loadouts, setups and creators.')}</p></div>
       ${arrow()}
     </a>
-    <a class="v2-tile v2-square tone-cyan" data-view="comeback" href="Comeback/">${sprite('calendar')}
-      <span class="v2-tile-graffiti" aria-hidden="true">${ico('crown')}</span>
-      <div class="v2-square-copy"><h2>COMEBACK</h2><p>${t('Länger nicht gespielt? Wir bringen dich up to date.', 'Been away? Catch up in a few minutes.')}</p></div>
+    <a class="v2-tile v2-square v2-comeback-tile tone-cyan" data-view="comeback" href="Comeback/?briefing=1">${sprite('calendar')}
+      <div class="v2-square-copy"><h2>COMEBACK</h2><p>${t('Briefing öffnen', 'Open briefing', 'Abrir resumen', 'Открыть сводку')}</p></div>
       ${arrow()}
     </a>
   </div>
-  <a class="v2-tile v2-info-tile tone-steel" data-view="updates" href="Aktuell/">
+  <a class="v2-tile v2-info-tile tone-blue" data-view="updates" href="Aktuell/">
     ${sprite('megaphone')}
     <div><h2>${t('AKTUELLE INFOS', 'LATEST UPDATES')}</h2><p>${t('Serverstatus, bekannte Fehler & wichtige Änderungen.', 'Server status, known issues and important changes.')}</p></div>
     ${supportStatus(data?.status)}
@@ -185,8 +188,7 @@ function rememberBuild(key, build) {
 
 function metaLink(item) {
   const weapon = item.build.weaponId;
-  const distance = metaDistance();
-  return q('Meta/', { weapon, mode, variant: item.id || weapon, ...(distance && { distance }) });
+  return q('Meta/', { weapon, mode, variant: item.id || weapon, distance: item.distance || metaDistance() });
 }
 
 function cardBuild(item) {
@@ -199,26 +201,21 @@ function cardBuild(item) {
     <div class="v2-weapon-thumb">${art(weapon)}</div>${arrow()}</a>`;
 }
 
-function topMeta(item, snapshot, pending) {
-  const id = item?.build.weaponId;
-  const weapon = actualWeapon(id) || actualWeapon('mw4-cronen-osprey');
-  const current = item && !snapshot?.stale;
-  const title = item ? weaponTitle(id) : pending ? t('Meta wird geladen', 'Loading meta', 'Cargando meta', 'Загрузка меты') :
-    t('Meta im Blick', 'See the meta', 'Consulta la meta', 'Следи за метой');
-  const description = item ? L(item.summary) : pending ? '' : t('Für diese Auswahl liegt noch kein belegtes Setup vor.',
-    'No sourced build has been saved for this selection yet.', 'Aún no hay una configuración con fuentes para esta selección.', 'Для этого выбора пока нет подтверждённой сборки.');
-  const copy = `<div class="meta-tile-copy">
-    <span class="v2-tile-label">${ico('crown')}${current ? 'TOP META' :
-      item ? t('Letzter Meta-Stand','Last saved meta','Última meta guardada','Последняя сохранённая мета') : 'eUpdate AI'}</span>
-    <h2>${html(title)}</h2>
-    ${current ? `<span class="v2-rank-brush">#${item.publishedRank} META</span>` : ''}
-    ${description ? `<p>${html(description)}</p>` : ''}
-    ${item ? `<div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span>${distanceLabel(item) ? `<span>${html(distanceLabel(item))}</span>` : ''}</div>` : ''}
-    </div>${weapon ? `<div class="v2-feature-weapon">${art(weapon, '', { priority: true })}
-    ${item ? '' : `<small>${t('Katalogmotiv','Catalogue image','Imagen del catálogo','Изображение из каталога')}</small>`}</div>` : ''}
-    <span class="v2-meta-spatter" aria-hidden="true">${ico('crown')}</span>`;
-  return item ? `<a class="v2-tile v2-meta-tile v2-top-meta tone-gold" href="${html(metaLink(item))}" data-intel-weapon="${html(id)}">${copy}${arrow()}</a>` :
-    `<section class="v2-tile v2-meta-tile v2-top-meta tone-gold">${copy}</section>`;
+function topMeta(item, snapshot, pending, disabled) {
+  if (!item) return `<section class="v2-panel tone-gold v2-meta-empty" role="status">
+    <h2>${pending ? t('Meta wird geladen', 'Loading meta', 'Cargando meta', 'Загрузка меты') : metaRanges[metaDistance()][0]}</h2>
+    <p>${pending ? t('Gespeicherte Empfehlung wird abgerufen.', 'Retrieving the saved recommendation.') :
+    disabled ? t('Die automatische Meta-Recherche ist im Adminbereich deaktiviert.', 'Automatic meta research is disabled in the admin area.') :
+    t('Für diese Kombination ist noch kein belegtes Setup gespeichert.', 'No sourced build is saved for this combination.',
+      'Aún no hay una configuración con fuentes para esta combinación.', 'Для этого сочетания пока нет подтверждённой сборки.')}</p></section>`;
+  const weapon = actualWeapon(item.build.weaponId);
+  return `<a class="v2-tile v2-meta-tile v2-top-meta v2-weapon-split tone-gold" href="${html(metaLink(item))}" data-intel-weapon="${html(weapon.id)}">
+    <div class="meta-tile-copy">
+      <span class="v2-tile-label">${ico('crown')}${snapshot?.stale ? t('Letzter Meta-Stand','Last saved meta') : 'TOP META'}</span>
+      <h2>${html(weaponTitle(weapon.id))}</h2><p>${html(L(item.summary))}</p>
+      <div class="v2-tile-facts"><span>${MODE_LABELS[mode]}</span><span>${metaRanges[metaDistance()][0]}</span></div>
+    </div>
+    <div class="v2-feature-weapon">${art(weapon, '', { priority: true })}</div>${arrow()}</a>`;
 }
 
 function breakdown(title, values) {
@@ -238,9 +235,9 @@ function metaDetail(item, snapshot) {
   const action = rememberBuild('meta-detail', item.build);
   const equipment = loadoutEquipment(item.build);
   const distance = distanceLabel(item);
-  return `<div class="v2-tile v2-detail-hero tone-gold">
-    <span class="v2-tile-label">eUpdate AI · ${MODE_LABELS[mode]}${distance ? ' · ' + html(distance) : ''}</span>
-    <h1>${html(weaponTitle(weapon.id))}</h1><p>${html(L(item.summary))}</p>
+  return `<div class="v2-tile v2-detail-hero v2-weapon-split tone-gold">
+    <div class="meta-tile-copy"><span class="v2-tile-label">eUpdate AI · ${MODE_LABELS[mode]}${distance ? ' · ' + html(distance) : ''}</span>
+    <h1>${html(weaponTitle(weapon.id))}</h1><p>${html(L(item.summary))}</p></div>
     <div class="v2-detail-weapon">${art(weapon)}</div>
   </div>
   ${snapshot.stale ? textPanel(t('Ältere Analyse', 'Older analysis'), t('Seit der Analyse kann sich das Spiel geändert haben.', 'The game may have changed since this analysis.')) : ''}
@@ -265,32 +262,37 @@ function metaDetail(item, snapshot) {
 }
 
 
+function metaFilters() {
+  const distance = metaDistance();
+  return `${modeChooser(mode, analysedModes, { allVisible: true })}
+    <fieldset class="v2-meta-ranges">
+      <legend class="v2-sr">${t('Gefechtsdistanz', 'Engagement range', 'Distancia de combate', 'Дистанция боя')}</legend>
+      ${Object.entries(metaRanges).map(([id, [title, note]]) => `<button type="button" class="v2-tile tone-${id === 'short' ? 'gold' : 'violet'}"
+        data-meta-distance="${id}" aria-pressed="${id === distance}">
+        ${ico(id === 'short' ? 'weaponCheck' : 'target')}<span><strong>${title}</strong><small>${note}</small></span>
+      </button>`).join('')}
+    </fieldset>`;
+}
+
 function onMeta(data, pending) {
   const snapshot = data?.snapshot;
   const list = recommendations(data);
-  const range = metaDistance();
-  const visible = range ? list.filter(item => item.distance === range) : list;
+  const visible = list.filter(item => item.distance === metaDistance());
   const requested = currentParam('weapon');
   const variant = currentParam('variant');
-  const picked = visible.find(entry => entry.build.weaponId === requested && (!variant || variant === (entry.id || entry.build.weaponId)));
-  if (picked) return metaDetail(picked, snapshot);
-  const rising = !snapshot?.stale && visible.find(item => item.previousRank > item.publishedRank);
-  return `${pageHero('META', 'gold', { character: true, description: t(
-    `Aktuelle Meta, Top-Waffen und Trends für ${MODE_LABELS[mode]}.`, `Current meta, top weapons and trends for ${MODE_LABELS[mode]}.`,
-    `Meta, armas destacadas y tendencias para ${MODE_LABELS[mode]}.`, `Текущая мета, лучшее оружие и тренды для ${MODE_LABELS[mode]}.`) })}
-    ${modeChooser(mode, analysedModes)}
-    <div class="v2-meta-controls"><label class="v2-filter-label v2-meta-distance">${t('Gefechtsdistanz', 'Engagement range', 'Distancia de combate', 'Дистанция боя')}
-      <select id="v2-meta-distance">${distanceOptions(t('Alle Distanzen', 'All ranges'), range, appLanguage)}</select></label>
-    ${snapshot?.researchedAt ? `<p class="v2-evidence-line">${t('Recherchiert', 'Researched')} ${html(jobTime(snapshot.researchedAt))}
-      ${snapshot.stale ? ' · ' + t('Älterer Stand', 'Older analysis') : ''}</p>` : ''}</div>
-    ${topMeta(visible[0], snapshot, pending)}
-    ${visible.length > 1 ? `<div class="v2-stack v2-meta-list">${visible.slice(1).map(cardBuild).join('')}</div>` : ''}
-    ${rising ? linkedFeature('meta', metaLink(rising), html(weaponTitle(rising.build.weaponId)),
-      t(`In der AI-Meta von Platz ${rising.previousRank} auf ${rising.publishedRank} gestiegen.`,
-        `Rose from #${rising.previousRank} to #${rising.publishedRank} in the AI meta.`,
-        `Subió del puesto ${rising.previousRank} al ${rising.publishedRank} en la meta de IA.`,
-        `Поднялось с ${rising.previousRank}-го на ${rising.publishedRank}-е место в ИИ-мете.`),
-      'trends', 'steel') : ''}
+  const requestedDistance = currentParam('distance');
+  const picked = list.find(entry => entry.build.weaponId === requested &&
+    (!variant || variant === (entry.id || entry.build.weaponId)) && (!requestedDistance || requestedDistance === entry.distance));
+  if (picked) return metaFilters() + metaDetail(picked, snapshot);
+  return `<header class="v2-meta-heading"><h1>META</h1><p>${t('Empfehlungen für deinen Modus und deine Gefechtsdistanz.',
+    'Recommendations for your mode and engagement range.', 'Recomendaciones para tu modo y distancia.', 'Рекомендации по режиму и дистанции.')}</p></header>
+    ${metaFilters()}
+    <section class="v2-meta-results" aria-busy="${pending}">
+      ${snapshot?.researchedAt ? `<p class="v2-evidence-line">${t('Recherchiert', 'Researched')} ${html(jobTime(snapshot.researchedAt))}
+        ${snapshot.stale ? ' · ' + t('Älterer Stand', 'Older analysis') : ''}</p>` : ''}
+      ${topMeta(visible[0], snapshot, pending, data?.research === 'disabled')}
+      ${visible.length > 1 ? `<div class="v2-stack v2-meta-list">${visible.slice(1).map(cardBuild).join('')}</div>` : ''}
+    </section>
     ${rowActions(localLink('checker', 'Bauen/', t('Eigenes Setup prüfen', 'Check your own setup', 'Analiza tu configuración', 'Проверь свою сборку')))}`;
 }
 
@@ -340,7 +342,7 @@ function featureCopy(title, description, badge) {
 }
 
 function foldFeature(id, title, description, icon, tone, body, badge = '') {
-  return `<details class="v2-fold" id="${id}"${currentParam('section') === id ? ' open' : ''}>
+  return `<details class="v2-fold" id="${id}"${currentParam('section') === id || (id === 'new-content' && currentParam('briefing') === '1') ? ' open' : ''}>
     <summary class="v2-tile v2-feature-row tone-${tone}">
       ${featureArt(icon)}${featureCopy(title, description, badge)}${arrow()}
     </summary>
@@ -424,6 +426,8 @@ function comebackForm() {
       ${quick.map(([id, title]) => `<button type="button" data-comeback-preset="${id}" aria-pressed="${briefing.preset === id}">${title}
         ${briefing.preset === id ? `<span>${ico('check')}</span>` : ''}</button>`).join('')}
     </div>
+    <button class="v2-action solid cyan v2-open-briefing" type="button" data-open-briefing>
+      ${ico('calendar')}${t('Briefing öffnen', 'Open briefing', 'Abrir resumen', 'Открыть сводку')}${ico('arrow')}</button>
     <details class="v2-time-options"><summary>${t('Datum, Modus und Plattform', 'Date, mode and platform', 'Fecha, modo y plataforma', 'Дата, режим и платформа')}</summary>
       <form id="v2-comeback-form" class="v2-form">
         <label>${t('Deine Spielpause', 'Time away', 'Tiempo sin jugar', 'Перерыв')}<select name="preset">
@@ -459,7 +463,9 @@ function onComeback(data, pending) {
     description: t('In wenigen Minuten wieder auf dem neuesten Stand.', 'Catch up in a few minutes.',
       'Ponte al día en pocos minutos.', 'Будь в курсе за несколько минут.') })}
   ${comebackForm()}
-  <div class="v2-briefing v2-stack" id="v2-briefing" tabindex="-1" aria-busy="${pending}">
+  <section class="v2-briefing v2-stack" id="v2-briefing" tabindex="-1" aria-busy="${pending}" aria-labelledby="briefing-title"
+    ${currentParam('briefing') === '1' ? '' : 'hidden'}>
+    <h2 id="briefing-title">${t('Dein Comeback-Briefing', 'Your comeback briefing', 'Tu resumen de regreso', 'Твоя сводка')}</h2>
     ${pending ? `<p class="v2-sr" role="status">${t('Briefing wird geladen …', 'Loading your briefing …')}</p>` : ''}
     ${foldFeature('new-content', t('Das ist neu', 'What’s new', 'Novedades', 'Что нового'), introDescription, 'calendar', 'cyan',
       itemsOr([...briefingItems.filter(item => item.kind === 'comeback'), ...(data?.news || [])].slice(0, 5), noChanges()))}
@@ -478,7 +484,7 @@ function onComeback(data, pending) {
     ${data?.status?.severity === 'critical' || issues.length ? linkedFeature('updates', 'Aktuell/', issuesLabel(),
       data?.status?.severity === 'critical' ? html(L(data.status.title)) : html(L(issues[0].title)), 'bug', 'violet') : ''}
     <p class="v2-evidence-line">${MODE_LABELS[mode]} · ${t('Seit', 'Since', 'Desde', 'С')} ${html(jobDate(briefing.since))}</p>
-  </div>`;
+  </section>`;
 }
 
 const nameInitial = value => String(value || '?').trim().slice(0, 2).toLocaleUpperCase(locale);
@@ -498,7 +504,7 @@ function profileCard(profile, feature = false) {
   const banner = picture(profile.banner);
   const title = html(profile.name);
   const details = profile.modes?.map(id => MODE_LABELS[id]).filter(Boolean).join(' · ');
-  const card = `<a class="v2-creator-link" href="${q('Profil/',{ slug:profile.slug })}" data-intel-profile="${html(profile.slug)}">
+  const card = `<a class="v2-creator-link" href="${q('Profil/',{ slug:profile.slug })}" data-view="streamer">
     ${avatar(profile.name, profile.photo)}<div class="v2-creator-copy">
       ${profile.live ? liveBadge() : profile.rising ? '<span class="v2-feature-pill">RISING CREATOR</span>' : ''}
       <h2>${title}</h2>${details ? `<p>${html(details)}</p>` : ''}</div>${arrow()}</a>`;
@@ -541,66 +547,41 @@ const creatorCaption = () => t('Pro-Loadouts, Setups & Creator entdecken.', 'Exp
 
 function creatorResults(data, pending) {
   const term = creatorSearch.trim().toLocaleLowerCase(locale);
-  const visible = value => String(value || '').toLocaleLowerCase(locale).includes(term);
-  const eligible = (streamData?.profiles || []).filter(profile => (!profile.modes?.length || profile.modes.includes(mode)) && visible(profile.name));
-  const profiles = eligible.filter(profile => selector === 'live' ? profile.live :
-    selector === 'rising' ? profile.rising : selector === 'de' || selector === 'int' ? profile.flag === selector : true)
+  const matches = value => String(value || '').toLocaleLowerCase(locale).includes(term);
+  if (showProLoadouts) {
+    const pro = (data?.snapshot?.pro || []).filter(item => checkable(item.build) && matches(item.name));
+    const published = creators.filter(item => matches(item.name) || matches(item.handle)).slice(0, 12);
+    return `<h2 class="v2-section-title" tabindex="-1">Pro-Loadouts</h2>
+      ${pro.length ? `<div class="v2-summary-grid">${pro.map(proCard).join('')}</div>` : ''}
+      ${published.length ? `<div class="v2-summary-grid">${published.map(ownCreatorCard).join('')}</div>` : ''}
+      ${pro.length || published.length ? '' : textPanel(t('Keine passenden Loadouts','No matching loadouts'),
+        t('Suche nach einem anderen Namen.', 'Search for another name.'), 'tone-violet')}`;
+  }
+  const eligible = (streamData?.profiles || []).filter(profile => matches(profile.name) || matches(profile.handle))
     .sort((a,b) => Number(Boolean(b.live)) - Number(Boolean(a.live)));
-  const published = creators.filter(item => item.mode === playMode(mode) && visible(item.name || item.handle)).slice(0, 12);
-  const pro = (data?.snapshot?.pro || []).filter(item => checkable(item.build) && visible(item.name));
-  if (selector === 'pro') return `
-    <h2 class="v2-section-title" tabindex="-1">${t('Pro-Loadouts', 'Pro loadouts', 'Configuraciones profesionales', 'Сборки профи')}</h2>
-    ${pro.length ? `<div class="v2-summary-grid">${pro.map(proCard).join('')}</div>` :
-      textPanel(t('Pro-Setups mit Originalquelle','Pro setups with original sources'), t(
-        'Für diese Auswahl sind noch keine ausreichend belegten Setups gespeichert.',
-        'There are no sufficiently sourced setups saved for this selection.'))}
-    ${published.length ? `<h2 class="v2-section-title">${t('Von Streamern auf eUpdate', 'Posted by streamers on eUpdate')}</h2>
-      <div class="v2-summary-grid">${published.map(ownCreatorCard).join('')}</div>` : ''}`;
-
-  const grid = entries => `<div class="v2-creator-grid">${entries.map(profile => profileCard(profile)).join('')}</div>`;
-  return `${profiles.length ? `${profileCard(profiles[0], true)}
-      ${profiles.length > 1 ? grid(profiles.slice(1, 5)) : ''}
-      ${profiles.length > 5 ? `<details class="v2-creator-options"><summary>${t('Weitere Creator','More creators','Más creadores','Другие авторы')}</summary>
-        ${grid(profiles.slice(5))}</details>` : ''}` :
-    published.length && selector === 'all' ? `<div class="v2-summary-grid">${published.map(ownCreatorCard).join('')}</div>` :
+  return eligible.length ? `${profileCard(eligible[0], true)}
+    ${eligible.length > 1 ? `<div class="v2-creator-grid">${eligible.slice(1).map(profile => profileCard(profile)).join('')}</div>` : ''}` :
     textPanel(pending ? t('Profile werden geladen','Loading profiles') : t('Keine passenden Creator','No matching creators','No hay creadores que coincidan','Нет подходящих авторов'),
-      t('Wähle einen anderen Filter oder Spielmodus.', 'Try a different filter or game mode.',
-        'Prueba otro filtro o modo de juego.', 'Выбери другой фильтр или игровой режим.'), 'tone-violet')}`;
+      pending ? '' : t('Suche nach einem anderen Namen.', 'Search for another name.', 'Prueba con otro nombre.', 'Попробуй другое имя.'), 'tone-violet');
 }
 
 function onStreamers(data, pending) {
-  const live = (streamData?.profiles || []).some(profile => profile.live && (!profile.modes?.length || profile.modes.includes(mode)));
-  if (!live && selector === 'live') selector = 'all';
-  const filterOptions = [
-    ['all', t('Alle Creator','All creators','Todos los creadores','Все авторы')], ['rising','Rising Creator'],
-    ['de',t('Deutsche Creator','German creators','Creadores alemanes','Немецкие авторы')],
-    ['int',t('Internationale Creator','International creators','Creadores internacionales','Международные авторы')],
-    ['pro','Pro-Loadouts'], ...(live ? [['live',t('Aktuell live','Live now','En directo','Сейчас в эфире')]] : []),
-  ];
   const placeholder = t('Creator suchen …', 'Search creators …', 'Buscar creadores …', 'Поиск авторов …');
-  const weapon = actualWeapon(recommendations(data)[0]?.build.weaponId) || actualWeapon('mw4-cronen-osprey');
-  return `${pageHero(t('STREAMER', 'STREAMERS', 'CREADORES', 'СТРИМЕРЫ'), 'violet')}
+  return `${pageHero(t('STREAMER', 'STREAMERS', 'CREADORES', 'СТРИМЕРЫ'), 'violet', { description: creatorCaption() })}
     <label class="v2-creator-search">${ico('search')}<span class="v2-sr">${placeholder}</span>
       <input type="search" id="v2-creator-search" value="${html(creatorSearch)}" placeholder="${placeholder}" autocomplete="off" maxlength="80"></label>
     <section class="v2-creator-results" id="v2-creator-results" aria-label="${t('Creator-Ergebnisse','Creator results')}" aria-live="polite">
       ${creatorResults(data, pending)}</section>
     <div class="v2-duo v2-streamer-links">
-      <button class="v2-tile v2-square tone-violet" type="button" data-creator-tab="pro">
-        <span class="v2-streamer-link-art">${art(weapon)}</span>
+      <button class="v2-tile v2-square v2-build-tile tone-violet" type="button" data-creator-tab="pro">${sprite('clipboard')}
         <span class="v2-square-copy"><strong>PRO-LOADOUTS</strong><span>${t('Setups der Creator mit ihren Quellen.', 'Creator builds and their sources.',
           'Configuraciones de creadores y sus fuentes.', 'Сборки авторов с источниками.')}</span></span>${arrow()}
       </button>
-      <button class="v2-tile v2-square tone-cyan" type="button" data-creator-tab="discover">${sprite('people')}
+      <button class="v2-tile v2-square v2-discover-tile tone-cyan" type="button" data-creator-tab="discover">${sprite('people')}
         <span class="v2-square-copy"><strong>${t('Creator entdecken', 'Discover creators', 'Descubre creadores', 'Найти авторов')}</strong>
         <span>${t('Finde neue Favoriten.', 'Find new favourites.', 'Encuentra nuevos favoritos.', 'Найди новых любимых авторов.')}</span></span>${arrow()}
       </button>
     </div>
-    <details class="v2-creator-options" id="v2-creator-options"${selector === 'all' ? '' : ' open'}><summary>
-      ${t('Creator und Spielmodus filtern', 'Filter creators and game mode', 'Filtrar creadores y modo', 'Фильтр по авторам и режиму')}</summary>
-      ${modeChooser(mode, analysedModes)}
-      <label class="v2-filter-label">${t('Entdecken', 'Discover', 'Descubrir', 'Поиск')} <select id="v2-creators-filter">${filterOptions.map(([id,name]) =>
-        `<option value="${id}"${selector === id ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
-    </details>
     ${linkedFeature('studio', 'Studio/', t('Streamer-Studio','Creator studio','Estudio de creadores','Студия стримера'),
       t('Profil und eigene Loadouts verwalten.', 'Manage your profile and loadouts.',
         'Gestiona tu perfil y tus configuraciones.', 'Управляй профилем и сборками.'), 'headset', 'violet')}`;
@@ -666,7 +647,8 @@ export async function activateExperience(view, options = {}) {
   if (!VIEWS.has(view)) { navigationToken++; return; }
   const target = updateTarget();
   if (!target) return;
-  if (view === 'comeback' && !briefing.since) briefing.since = sinceDate(briefing.preset);
+  const openBriefing = view === 'comeback' && currentParam('briefing') === '1';
+  if (openBriefing && !briefing.since) briefing.since = sinceDate(briefing.preset);
   const token = ++navigationToken;
   snapshotActions = new Map();
   const paint = (data, pending) => {
@@ -675,7 +657,12 @@ export async function activateExperience(view, options = {}) {
       target.innerHTML = onHome(data, pending);
       renderWeaponSkins(target, false, 880);
     }
-    if (view === 'meta') target.innerHTML = onMeta(data, pending);
+    if (view === 'meta') {
+      const focused = document.activeElement?.dataset;
+      target.innerHTML = onMeta(data, pending);
+      if (focused?.metaDistance) target.querySelector('[data-meta-distance][aria-pressed="true"]')?.focus({ preventScroll: true });
+      if (focused?.preferredMode) target.querySelector('[data-preferred-mode][aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
     if (view === 'updates') target.innerHTML = onUpdates(data);
     if (view === 'comeback') target.innerHTML = onComeback(data, pending);
     if (view === 'streamers') {
@@ -691,7 +678,7 @@ export async function activateExperience(view, options = {}) {
     const slug = currentParam('slug');
     result = /^[a-z0-9-]{1,70}$/.test(slug || '') ? await serverGet('/api/update/streamers/' + slug).catch(() => null) : null;
   } else {
-    const query = view === 'comeback' && briefing.since ? { since: briefing.since, platform: briefing.platform } : {};
+    const query = openBriefing ? { since: briefing.since, platform: briefing.platform } : {};
     const [data, directory] = await Promise.all([
       loadIntel(mode, query),
       view === 'streamers' ? serverGet('/api/update/streamers').catch(() => null) : null,
@@ -705,10 +692,10 @@ export async function activateExperience(view, options = {}) {
     if (notice) notice.classList.toggle('has-alert', data?.status?.severity === 'critical');
     result = data;
   }
+  if (token !== navigationToken || currentView() !== view) return;
   paint(result, false);
-  if (options.focusDistance) target.querySelector('#v2-meta-distance')?.focus({ preventScroll: true });
   if (options.focusPreset) target.querySelector('[data-comeback-preset="' + briefing.preset + '"]')?.focus({ preventScroll: true });
-  if (options.scrollBriefing) target.querySelector('#v2-briefing')?.focus();
+  if (openBriefing && (options.scrollBriefing || !options.focusPreset)) target.querySelector('#v2-briefing')?.focus();
 }
 
 export function refreshExperience(view) {
@@ -739,7 +726,7 @@ function offerInstall() {
 function click(event) {
   const control = event.target.closest('button,a');
   if (!control) return;
-  const { preferredMode: selected, comebackPreset, creatorTab, intelWeapon, intelProfile, intelPost,
+  const { preferredMode: selected, metaDistance: selectedDistance, comebackPreset, creatorTab, intelWeapon, intelPost,
     intelShare, intelImport, intelDownload, v2Utility } = control.dataset;
   if (selected && Object.hasOwn(MODE_LABELS, selected)) {
     if (currentView() === 'checker') {
@@ -756,32 +743,34 @@ function click(event) {
     storeMode(mode);
     syncButtons();
     if (currentView() === 'meta') {
-      const distance = metaDistance();
-      navigate('meta', { params: { mode, ...(distance && { distance }) }, replace: true });
+      navigate('meta', { params: { mode, distance: metaDistance() }, replace: true });
       return;
     }
     activateExperience(currentView());
+  }
+  if (selectedDistance && currentView() === 'meta' && Object.hasOwn(metaRanges, selectedDistance)) {
+    navigate('meta', { params: { mode, distance: selectedDistance }, replace: true });
+    return;
+  }
+  if (control.hasAttribute('data-open-briefing') && currentView() === 'comeback') {
+    replaceViewParam('briefing', '1');
+    activateExperience('comeback', { scrollBriefing: true });
+    return;
   }
   if (comebackPreset && currentView() === 'comeback') {
     briefing = { ...briefing, preset: comebackPreset, since: sinceDate(comebackPreset) };
     activateExperience('comeback', { focusPreset: true });
   }
   if (creatorTab && currentView() === 'streamers') {
-    const discover = creatorTab === 'discover';
-    selector = discover ? 'all' : 'pro';
-    const filter = document.getElementById('v2-creators-filter');
-    if (filter) filter.value = selector;
+    showProLoadouts = creatorTab === 'pro';
     refreshCreatorResults();
-    if (discover) {
-      document.getElementById('v2-creator-options').open = true;
-      filter?.focus();
-    } else document.querySelector('#v2-creator-results h2')?.focus();
+    if (showProLoadouts) document.querySelector('#v2-creator-results h2')?.focus();
+    else document.getElementById('v2-creator-search')?.focus();
   }
   if (control.tagName === 'A' && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
-  if (intelWeapon || intelProfile || intelPost) {
+  if (intelWeapon || intelPost) {
     event.preventDefault();
     if (intelWeapon) navigate('meta', { params: new URL(control.href).searchParams });
-    if (intelProfile) navigate('streamer', { params: { slug: intelProfile } });
     if (intelPost) navigate('detail', { params: { id: intelPost, kind: 'creators' } });
   }
   if (intelImport || intelDownload) {
@@ -834,7 +823,24 @@ export function mountExperience() {
     aria-label="${feedback}" title="${feedback}">${ico('feedback')} <span>${t('Feedback','Feedback','Opinión','Отзыв')}</span></button>
     <a class="v2-notice v2-prefs" data-view="settings" href="Einstellungen/" aria-label="${settings}" title="${settings}">
     ${ico('settings')}<span>${label('Einstellungen')}</span></a>`);
-  top.prepend(actions);
+  const menu = document.createElement('details');
+  menu.className = 'v2-header-menu';
+  menu.innerHTML = `<summary>${ico('more')}<span>${t('Menü','Menu','Menú','Меню')}</span></summary>`;
+  menu.append(actions);
+  top.prepend(menu);
+  const wide = matchMedia('(min-width: 760px)');
+  const matchHeader = () => { menu.open = wide.matches; };
+  wide.addEventListener('change', matchHeader);
+  matchHeader();
+  document.addEventListener('click', event => {
+    if (!wide.matches && !menu.contains(event.target)) menu.open = false;
+  });
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !wide.matches) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
   const main = document.querySelector('main');
   main.id = 'app-content';
   main.tabIndex = -1;
@@ -847,16 +853,6 @@ export function mountExperience() {
     refreshCreatorResults();
   });
   document.addEventListener('change', event => {
-    if (event.target.id === 'v2-meta-distance' && currentView() === 'meta') {
-      if (currentParam('weapon')) replaceViewParam('weapon', '');
-      if (currentParam('variant')) replaceViewParam('variant', '');
-      replaceViewParam('distance', event.target.value);
-      activateExperience('meta', { keep: true, focusDistance: true });
-    }
-    if (event.target.id === 'v2-creators-filter') {
-      selector = event.target.value;
-      refreshCreatorResults();
-    }
     if (event.target.form?.id === 'v2-comeback-form' && event.target.name === 'preset') {
       const field = event.target.form.elements.since;
       const custom = event.target.value === 'custom';
@@ -874,6 +870,7 @@ export function mountExperience() {
       if (!since || since > today()) return;
       briefing = { preset, since, platform: form.platform.value };
       if (Object.hasOwn(MODE_LABELS, form.mode.value)) storeMode(form.mode.value);
+      replaceViewParam('briefing', '1');
       activateExperience('comeback', { scrollBriefing: true });
     }
   });

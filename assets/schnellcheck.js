@@ -1,7 +1,7 @@
 import { closeModal, el, head, html, modal, serverGet, siteConfig, toast } from './app.js';
 import { ATTACHMENT_BY, BY, CAT, CLASS, WM, art } from './katalog.js';
 import { currentAttachmentId, weaponNames } from './katalog-abgleich.js';
-import { knownAttachmentIds, planAttachmentChange, standardCount, apexConflictMessage } from './aufsaetze.js';
+import { attachmentArtwork, knownAttachmentIds, planAttachmentChange, standardCount, apexConflictMessage } from './aufsaetze.js';
 import { availableInMode } from './mw4-ausruestung.js';
 import { appLanguage, contentLanguage, label, locale, text as t } from './app-sprache.js';
 import { MODE_LABELS, loadIntel, playMode, preferredMode, storeMode } from './eupdate-2-daten.js';
@@ -9,6 +9,7 @@ import { currentView, navigate } from './navigation.js';
 import { weaponCheck } from './waffencheck.js';
 import { WEAPON_DISTANCES, distanceOptions, weaponProfile } from './waffenprofil.js';
 import { storePrivateWeapon } from './private-loadouts.js';
+import { chooseWeaponSkin } from './waffenskin-dialog.js';
 import { weaponSkin } from './waffenskin-katalog.js';
 import { renderWeaponSkins } from './waffenskin-renderer.js';
 import { arrow, graffiti, ico, modeChooser, operator, pageHero } from './bubble-elements.js';
@@ -37,6 +38,13 @@ const assess = () => t('Analyse starten', 'Start analysis', 'Iniciar análisis',
 
 function saveDraft() {
   try { localStorage.setItem(KEY, JSON.stringify(draft)); } catch {}
+}
+
+export function forgetPrivateWeapon(id) {
+  if (draft.reference?.id !== id) return;
+  delete draft.reference;
+  saveDraft();
+  renderReport();
 }
 
 function normalizePart(w, id, allowed) {
@@ -89,20 +97,11 @@ function source(ref) {
 const summary = copy => typeof copy === 'string' ? copy : copy?.[contentLanguage] || copy?.de || '';
 
 
-const PART_SPRITES = {
-  optic: [0,0], muzzle: [1,0], barrel: [2,0], underbarrel: [3,0],
-  magazine: [0,1], grip: [1,1], stock: [2,1], laser: [3,1],
-  ammo: [0,2], bolt: [1,2], comb: [2,2], trigger: [3,2],
-  guard: [0,3], apex: [1,3], cylinder: [1,2],
-};
 const FEATURED_SLOTS = ['muzzle', 'barrel', 'optic', 'grip', 'stock'];
 const gunsInMode = () => WM.filter(w => w.game === 'mw4' && availableInMode(w, weaponMode()));
 const pickWeapon = () => t('Waffe auswählen', 'Choose weapon', 'Elige un arma', 'Выбрать оружие');
 
-function partArt(slot) {
-  const [col, row] = PART_SPRITES[slot] || [1,3];
-  return `<span aria-hidden="true" class="quick-part-art" style="--sprite-x:${col * 100 / 3}%;--sprite-y:${row * 100 / 3}%"></span>`;
-}
+const partArt = slot => attachmentArtwork(slot, 'quick-part-art');
 
 function signal(icon, value) {
   return `<li><span class="quick-signal-icon signal-${icon}">${ico(icon)}</span><span>${value}</span></li>`;
@@ -194,14 +193,14 @@ export function renderQuickCheck() {
   const sameFocus = document.activeElement?.id;
   root.innerHTML = `${pageHero(t('WAFFENCHECK', 'WEAPON CHECK', 'ANALIZA TU ARMA', 'ПРОВЕРКА ОРУЖИЯ'), 'gold')}
     ${modeChooser(mode)}
-    <button type="button" id="quickPickWeapon" class="v2-tile v2-meta-tile v2-quick-weapon tone-gold"${guns.length ? '' : ' disabled'}>
+    <button type="button" id="quickPickWeapon" class="v2-tile v2-meta-tile v2-weapon-split v2-quick-weapon tone-gold"${guns.length ? '' : ' disabled'}>
       <span class="v2-meta-spatter" aria-hidden="true">${ico('crown')}</span>
       <span class="meta-tile-copy">
         <span class="v2-tile-label">${ico('crown')}${pickWeapon()}</span>
         <strong class="quick-weapon-title">${html(w ? name(w) : t('Keine Waffe verfügbar', 'No weapon available', 'No hay armas disponibles', 'Нет доступного оружия'))}</strong>
         ${w ? `<span class="v2-rank-brush">${t('Aktueller Build', 'Current build', 'Configuración actual', 'Текущая сборка')}</span>` : ''}
       </span>
-      ${w ? `<span class="v2-feature-weapon">${art(w, draft.skin, { priority: true })}</span>` : ''}
+      ${w ? `<span class="v2-feature-weapon weapon-stage" data-skin-foil="${html(draft.skin)}">${art(w, draft.skin, { priority: true })}</span>` : ''}
       ${arrow()}
     </button>
     <section class="v2-panel quick-attachments"><div class="quick-heading"><h2>${ico('settings')}${label('Aufsätze')}</h2>
@@ -219,6 +218,7 @@ export function renderQuickCheck() {
         ${mode === 'dmz' ? `<label class="quick-toggle"><input type="checkbox" id="quickCheckLoot"${draft.loot ? ' checked' : ''}>
           ${t('Im Match gefunden', 'Looted in a match', 'Encontrada en partida', 'Найдено в матче')}</label>` : ''}
         </div></details>
+      ${w ? `<button class="v2-action" type="button" id="quickPickSkin">${label('Skin wählen')}</button>` : ''}
       <button class="v2-action" type="button" data-open-private-loadouts>${label('Meine Loadouts')}</button>
     </div>`;
   renderWeaponSkins(root);
@@ -226,35 +226,71 @@ export function renderQuickCheck() {
   if (sameFocus) document.getElementById(sameFocus)?.focus({ preventScroll: true });
 }
 
-function openWeapon() {
-  const guns = gunsInMode();
-  const classes = [...new Set(guns.map(w => w.cls))];
-  modal(head(pickWeapon(), MODE_LABELS[preferredMode()]) + `<form id="quickWeaponForm" class="v2-form">
-    <label>${label('Waffe')}<select id="quickCheckWeapon" name="weapon" required>${classes.map(cls =>
-      `<optgroup label="${html(label(CLASS[cls]))}">${guns.filter(gun => gun.cls === cls).map(gun => option(gun.id, name(gun), draft.id)).join('')}</optgroup>`).join('')}</select></label>
-    <button type="submit" class="v2-action solid gold">${label('Übernehmen')}</button></form>`);
+
+function renderWeaponOptions() {
+  const target = el('quickWeaponResults');
+  if (!target) return;
+  const term = el('quickWeaponSearch').value.trim().toLocaleLowerCase(locale);
+  const guns = gunsInMode().filter(w => Object.values(weaponNames(w)).some(value => value.toLocaleLowerCase(locale).includes(term)));
+  target.innerHTML = guns.map(w => {
+    const selected = draft.id === w.id;
+    return `<button type="button" class="weapon-option${selected ? ' is-selected' : ''}" data-check-weapon="${html(w.id)}" aria-pressed="${selected}">
+      <span class="weapon-picture weapon-stage">${art(w, selected ? draft.skin : '')}</span>
+      <span class="weapon-option-meta"><strong class="weapon-name">${html(name(w))}</strong><small>${html(label(CLASS[w.cls]))}</small>
+      ${selected ? `<em>${t('Ausgewählt', 'Selected', 'Seleccionada', 'Выбрано')} ✓</em>` : ''}</span></button>`;
+  }).join('') || `<p class="empty">${t('Keine Waffe gefunden.', 'No weapons found.', 'No se encontraron armas.', 'Оружие не найдено.')}</p>`;
+  renderWeaponSkins(target, true, 560);
 }
-function selectSlot() {
-  const form = el('quickPartForm');
-  if (!form) return;
+
+function openWeapon() {
+  const search = t('Waffe suchen', 'Search weapons', 'Buscar arma', 'Поиск оружия');
+  modal(head(pickWeapon(), MODE_LABELS[preferredMode()]) +
+    `<div class="weapon-picker-tools"><input id="quickWeaponSearch" class="field search" type="search" aria-label="${search}"
+      placeholder="${search} …" autocomplete="off"></div><div class="weapon-options" id="quickWeaponResults"></div>`, 'weapons');
+  renderWeaponOptions();
+}
+
+function selectWeapon(id) {
+  if (!gunsInMode().some(weapon => weapon.id === id)) return;
+  closeModal();
+  if (draft.id === id) return;
+  draft = { ...draft, id, ids: [], skin: '', reference: undefined };
+  updateDraft();
+  el('quickPickWeapon')?.focus({ preventScroll: true });
+}
+
+function renderPartOptions() {
+  const target = el('quickPartResults');
+  if (!target) return;
   const w = activeWeapon();
+  const slot = el('quickPartSlot').value;
+  const term = el('quickPartSearch').value.trim().toLocaleLowerCase(locale);
   const allowed = knownAttachmentIds(w, weaponMode());
-  const slot = form.elements.slot.value;
   const current = selectedParts(w, allowed).find(p => p.slot === slot)?.id;
-  const entries = [...allowed].map(id => ATTACHMENT_BY[id]).filter(p => p?.slot === slot)
+  const entries = [...allowed].map(id => ATTACHMENT_BY[id]).filter(p => p?.slot === slot && partName(p).toLocaleLowerCase(locale).includes(term))
     .sort((a, b) => partName(a).localeCompare(partName(b), locale));
-  form.elements.part.innerHTML = entries.map(p => option(p.id, partName(p), current)).join('');
+  target.innerHTML = entries.map(part => {
+    const selected = part.id === current;
+    return `<button type="button" class="attachment-option${selected ? ' selected' : ''}" aria-pressed="${selected}" data-check-attachment="${html(part.id)}">
+      ${attachmentArtwork(part.slot, 'attachment-option-art')}
+      <span><strong>${html(partName(part))}</strong><small>${html(category(part.slot))}</small></span><span aria-hidden="true">${selected ? '✓' : '+'}</span>
+    </button>`;
+  }).join('') || `<p class="empty">${t('Keine passenden Aufsätze.', 'No matching attachments.', 'No se encontraron accesorios.', 'Модули не найдены.')}</p>`;
+  el('quickPartError').textContent = '';
 }
 
 function openParts(selected) {
   const w = activeWeapon();
   if (!w) return;
   const slots = new Set([...knownAttachmentIds(w, weaponMode())].map(id => ATTACHMENT_BY[id]?.slot));
-  modal(head(choosePart(), name(w)) + `<form id="quickPartForm" class="v2-form">
-    <label>${label('Kategorie')}<select name="slot">${CAT.filter(([slot]) => slots.has(slot)).map(([slot]) => option(slot, category(slot), selected)).join('')}</select></label>
-    <label>${t('Aufsatz', 'Attachment', 'Accesorio', 'Модуль')}<select name="part" required></select></label>
-    <button type="submit" class="v2-action solid gold">${label('Übernehmen')}</button><p role="alert" id="quickPartError"></p></form>`);
-  selectSlot();
+  const search = t('Aufsatz suchen', 'Search attachments', 'Buscar accesorio', 'Поиск модуля');
+  modal(head(choosePart(), name(w)) + `<div class="v2-form quick-part-picker">
+    <label>${label('Kategorie')}<select id="quickPartSlot" class="field">${CAT.filter(([slot]) => slots.has(slot))
+      .map(([slot]) => option(slot, category(slot), selected)).join('')}</select></label>
+    <label>${search}<input type="search" id="quickPartSearch" class="field" autocomplete="off"></label>
+    <p role="alert" id="quickPartError"></p>
+    <div class="attachment-options" id="quickPartResults"></div></div>`);
+  renderPartOptions();
 }
 
 function updateDraft() {
@@ -371,7 +407,7 @@ export function selectQuickCheckMode(mode) {
 }
 
 document.addEventListener('change', event => {
-  if (event.target.name === 'slot' && event.target.form?.id === 'quickPartForm') selectSlot();
+  if (event.target.id === 'quickPartSlot') renderPartOptions();
   if (currentView() !== 'checker') return;
   const { id, value, checked } = event.target;
   if (id === 'quickCheckRange') {
@@ -390,6 +426,18 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.id === 'quickPickWeapon') openWeapon();
+  if (button.id === 'quickPickSkin' && activeWeapon()) chooseWeaponSkin(activeWeapon(), draft.skin, skin => {
+    draft.skin = skin;
+    saveDraft();
+    renderQuickCheck();
+  });
+  if (button.dataset.checkWeapon) selectWeapon(button.dataset.checkWeapon);
+  if (button.dataset.checkAttachment && equip(button.dataset.checkAttachment)) {
+    const slot = el('quickPartSlot').value;
+    closeModal();
+    updateDraft();
+    document.querySelector('[data-check-slot="' + slot + '"]')?.focus({ preventScroll: true });
+  }
   if (button.id === 'quickAddPart' || button.dataset.checkSlot) openParts(button.dataset.checkSlot);
   if (button.id === 'quickCheckRun') void analyse();
   if (button.id === 'quickSavePrivate') savePrivate();
@@ -410,25 +458,7 @@ document.addEventListener('click', event => {
   }
 });
 
-document.addEventListener('submit', event => {
-  if (event.target.id === 'quickWeaponForm') {
-    event.preventDefault();
-    const id = event.target.elements.weapon.value;
-    if (!gunsInMode().some(weapon => weapon.id === id)) return;
-    closeModal();
-    if (draft.id !== id) {
-      draft = { ...draft, id, ids: [], skin: '', reference: undefined };
-      updateDraft();
-      el('quickPickWeapon')?.focus({ preventScroll: true });
-    }
-    return;
-  }
-  if (event.target.id !== 'quickPartForm') return;
-  event.preventDefault();
-  if (equip(event.target.elements.part.value)) {
-    const slot = event.target.elements.slot.value;
-    closeModal();
-    updateDraft();
-    document.querySelector('[data-check-slot="' + slot + '"]')?.focus({ preventScroll: true });
-  }
+document.addEventListener('input', event => {
+  if (event.target.id === 'quickWeaponSearch') renderWeaponOptions();
+  if (event.target.id === 'quickPartSearch') renderPartOptions();
 });
